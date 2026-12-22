@@ -1,0 +1,283 @@
+//! Loads the source pages, politely and with a bounded number of retries.
+use crate::{Result, clubs};
+use serde_json::Value;
+use std::{collections::BTreeMap, path::Path, time::Duration};
+
+const AGENT: &str = "football-forecast-updater/2.0 (open-source static site)";
+pub const IT: &str = "https://it.wikipedia.org/w/api.php";
+const EN: &str = "https://en.wikipedia.org/w/api.php";
+
+pub struct Reply {
+    pub status: u16,
+    pub retry_after: Option<u64>,
+    pub body: Vec<u8>,
+}
+
+type Params = Vec<(String, String)>;
+
+/// How requests leave the program. Tests replace both parts.
+pub struct Web {
+    pub send: Box<dyn Fn(&str, &Params) -> std::result::Result<Reply, String>>,
+    pub sleep: Box<dyn Fn(Duration)>,
+}
+
+impl Web {
+    pub fn new() -> Web {
+        let agent: ureq::Agent = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(30)))
+            .http_status_as_error(false)
+            .user_agent(AGENT)
+            .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
+            .build().into();
+        let send = move |url: &str, params: &Params| {
+            let reply = if params.is_empty() { agent.get(url).call() } else { agent.post(url).send_form(params.iter().map(|(k, v)| (k, v))) };
+            let mut reply = reply.map_err(|e| e.to_string())?;
+            let retry_after = reply.headers().get("retry-after").and_then(|h| h.to_str().ok()?.parse().ok());
+            let body = reply.body_mut().with_config().limit(64 << 20).read_to_vec().map_err(|e| e.to_string())?;
+            Ok(Reply { status: reply.status().as_u16(), retry_after, body })
+        };
+        Web { send: Box::new(send), sleep: Box::new(std::thread::sleep) }
+    }
+
+    /// A page without parameters, or a MediaWiki query with them.
+    pub fn json(&self, url: &str, params: &[(String, String)]) -> Result<Value> {
+        let mut form = params.to_vec();
+        if !form.is_empty() {
+            form.extend([("format", "json"), ("formatversion", "2"), ("maxlag", "5")].map(|(k, v)| (k.into(), v.into())));
+        }
+        let mut reason = String::new();
+        for attempt in 0..3 {
+            let mut wait = None;
+            match (self.send)(url, &form) {
+                Err(e) => reason = e,
+                Ok(r) if r.status == 429 || r.status >= 500 => (reason, wait) = (format!("status {}", r.status), r.retry_after),
+                Ok(r) if r.status != 200 => return Err(format!("{url}: status {}", r.status).into()),
+                Ok(r) => {
+                    let payload: Value = serde_json::from_slice(&r.body).map_err(|e| format!("{url}: {e}"))?;
+                    match payload["error"]["code"].as_str() {
+                        None if payload.get("error").is_none() => return Ok(payload),
+                        Some(code @ ("maxlag" | "ratelimited" | "readonly")) => (reason, wait) = (code.into(), r.retry_after),
+                        _ => return Err(format!("{url}: {}", payload["error"]).into()),
+                    }
+                }
+            }
+            if attempt < 2 {
+                (self.sleep)(Duration::from_secs(wait.unwrap_or(1 << attempt).min(120)));
+            }
+        }
+        Err(format!("{url}: failed after three attempts: {reason}").into())
+    }
+}
+
+pub fn params(list: &[(&str, &str)]) -> Params {
+    list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+}
+
+/// Adds the continuation marks of a partial answer. Returns whether there are any.
+pub fn follow(form: &mut Params, payload: &Value) -> bool {
+    let Some(marks) = payload["continue"].as_object() else { return false };
+    for (k, v) in marks {
+        let v = v.as_str().map_or_else(|| v.to_string(), String::from);
+        match form.iter_mut().find(|p| p.0 == *k) {
+            Some(old) => old.1 = v,
+            None => form.push((k.clone(), v)),
+        }
+    }
+    true
+}
+
+pub struct Page {
+    pub title: String,
+    pub timestamp: Option<String>,
+    pub text: String,
+}
+
+fn page_of(p: &Value) -> Page {
+    let rev = &p["revisions"][0];
+    let text = |v: &Value| v.as_str().map(String::from);
+    Page { title: text(&p["title"]).unwrap_or_default(), timestamp: text(&rev["timestamp"]), text: text(&rev["slots"]["main"]["content"]).unwrap_or_default() }
+}
+
+fn pages_of(payload: &Value) -> impl Iterator<Item = &Value> {
+    payload["query"]["pages"].as_array().into_iter().flatten()
+}
+
+/// Every requested article. A missing or renamed one is an error.
+pub fn italian(web: &Web, titles: &[String]) -> Result<Vec<Page>> {
+    let mut pages: BTreeMap<String, Page> = BTreeMap::new();
+    loop {
+        let pending: Vec<&str> = titles.iter().filter(|t| !pages.contains_key(*t)).map(String::as_str).collect();
+        if pending.is_empty() {
+            return Ok(pages.into_values().collect());
+        }
+        let before = pages.len();
+        let mut form = params(&[("action", "query"), ("prop", "revisions"), ("rvprop", "content|timestamp"), ("rvslots", "main"), ("titles", &pending.join("|"))]);
+        for step in 0.. {
+            let payload = web.json(IT, &form)?;
+            for p in pages_of(&payload) {
+                let page = page_of(p);
+                if !titles.contains(&page.title) || p.get("missing").is_some() {
+                    return Err(format!("Unexpected or missing Italian page: {}", page.title).into());
+                }
+                if p["revisions"][0]["slots"]["main"].get("content").is_some() {
+                    pages.insert(page.title.clone(), page);
+                }
+            }
+            if !follow(&mut form, &payload) {
+                break;
+            }
+            if step == 50 {
+                return Err("Endless MediaWiki continuation".into());
+            }
+        }
+        if pages.len() == before {
+            return Err(format!("Truncated Italian batch: {pending:?}").into());
+        }
+    }
+}
+
+pub struct League {
+    pub title: String,
+    pub revision: u64,
+    pub timestamp: Option<String>,
+    pub text: String,
+}
+
+pub struct Feed {
+    pub season: String,
+    pub tier: u8,
+    pub url: String,
+    pub data: Value,
+}
+
+pub struct Inputs {
+    pub pages: Vec<Page>,
+    pub league: League,
+    pub feeds: Vec<Feed>,
+}
+
+/// Reads the saved sample when `cache` is given, the live sources otherwise.
+pub fn load(web: &Web, cache: Option<&Path>) -> Result<Inputs> {
+    let saved = |dir: &Path, name: &str| -> Result<Value> {
+        let data: Value = serde_json::from_slice(&std::fs::read(dir.join(format!("{name}.json")))?)?;
+        if data.get("error").is_some() || data.get("continue").is_some() {
+            return Err(format!("Incomplete saved response: {name}").into());
+        }
+        Ok(data)
+    };
+    let (pages, league) = if let Some(dir) = cache {
+        let mut pages = vec![];
+        for season in ["2025-26", "2026-27"] {
+            pages.extend(pages_of(&saved(dir, &format!("it_clubs_{season}"))?).map(page_of));
+        }
+        let p = &saved(dir, "en_league_2026-27")?["parse"];
+        let text = |k: &str| p[k].as_str().map(String::from);
+        (pages, League { title: text("title").ok_or("no league title")?, revision: p["revid"].as_u64().ok_or("no league revision")?, timestamp: text("revisionTimestamp"), text: text("wikitext").ok_or("no league text")? })
+    } else {
+        let titles: Vec<String> = clubs::prior_pages().into_iter().chain(clubs::current_pages()).map(|p| p.1).collect();
+        let pages = italian(web, &titles)?;
+        let payload = web.json(EN, &params(&[("action", "query"), ("titles", "2026–27 Serie A"), ("prop", "revisions"), ("rvslots", "main"), ("rvprop", "ids|timestamp|content"), ("redirects", "1")]))?;
+        let p = &payload["query"]["pages"][0];
+        let revision = p["revisions"][0]["revid"].as_u64().ok_or("no English league page")?;
+        if payload.get("continue").is_some() {
+            return Err("Incomplete English league revision".into());
+        }
+        let page = page_of(p);
+        (pages, League { title: page.title, revision, timestamp: page.timestamp, text: page.text })
+    };
+    let mut feeds = vec![];
+    for year in 2021..=2026 {
+        for tier in [1, 2] {
+            if tier == 2 && !(2024..=2025).contains(&year) {
+                continue;
+            }
+            let season = format!("{year}-{}", (year + 1) % 100);
+            let url = format!("https://raw.githubusercontent.com/openfootball/football.json/master/{season}/it.{tier}.json");
+            let data = match cache {
+                Some(dir) => saved(dir, &format!("openfootball_it{tier}_{season}"))?,
+                None => web.json(&url, &[])?,
+            };
+            feeds.push(Feed { season, tier, url, data });
+        }
+    }
+    Ok(Inputs { pages, league, feeds })
+}
+
+/// Lead texts of player articles by requested title. Missing ones are normal for young players.
+pub fn biographies(web: &Web, titles: &[String]) -> Result<BTreeMap<String, String>> {
+    let mut found = BTreeMap::new();
+    for part in titles.chunks(50) {
+        let mut form = params(&[("action", "query"), ("prop", "revisions"), ("rvprop", "content"), ("rvslots", "main"), ("rvsection", "0"), ("redirects", "1"), ("titles", &part.join("|"))]);
+        let (mut pages, mut moved) = (BTreeMap::new(), BTreeMap::new());
+        for _ in 0..12 {
+            let payload = web.json(IT, &form)?;
+            for m in ["normalized", "redirects"].iter().filter_map(|s| payload["query"][s].as_array()).flatten() {
+                moved.insert(m["from"].as_str().unwrap_or_default().to_string(), m["to"].as_str().unwrap_or_default().to_string());
+            }
+            pages.extend(pages_of(&payload).map(page_of).filter(|p| !p.text.is_empty()).map(|p| (p.title, p.text)));
+            if !follow(&mut form, &payload) {
+                break;
+            }
+        }
+        for title in part {
+            let end = (0..3).fold(title, |t, _| moved.get(t).unwrap_or(t));
+            if let Some(text) = pages.get(end) {
+                found.insert(title.clone(), text.clone());
+            }
+        }
+    }
+    Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use std::{cell::RefCell, rc::Rc};
+
+    type Log<T> = Rc<RefCell<Vec<T>>>;
+
+    fn scripted(mut replies: Vec<(u16, Option<u64>, Value)>) -> (Web, Log<Params>, Log<u64>) {
+        replies.reverse();
+        let (replies, sent, slept) = (RefCell::new(replies), Log::default(), Log::default());
+        let (a, b) = (sent.clone(), slept.clone());
+        let send = move |_: &str, p: &Params| {
+            a.borrow_mut().push(p.clone());
+            let (status, retry_after, body) = replies.borrow_mut().pop().expect("no more requests");
+            Ok(Reply { status, retry_after, body: body.to_string().into_bytes() })
+        };
+        (Web { send: Box::new(send), sleep: Box::new(move |d| b.borrow_mut().push(d.as_secs())) }, sent, slept)
+    }
+
+    #[test]
+    fn waits_as_long_as_the_server_asks() {
+        let (web, sent, slept) = scripted(vec![(429, Some(7), json!({})), (200, Some(9), json!({"error": {"code": "maxlag"}})), (200, None, json!({"ok": true}))]);
+        assert_eq!(web.json(IT, &params(&[("action", "query")])).unwrap(), json!({"ok": true}));
+        assert_eq!(*slept.borrow(), [7, 9]);
+        assert!(sent.borrow().iter().all(|p| p.contains(&("maxlag".into(), "5".into()))));
+    }
+
+    #[test]
+    fn gives_up_after_three_attempts_and_at_once_on_a_real_error() {
+        let busy = || (200, None, json!({"error": {"code": "maxlag"}}));
+        let (web, _, slept) = scripted(vec![busy(), busy(), busy()]);
+        assert!(web.json(IT, &[]).unwrap_err().to_string().contains("three attempts"));
+        assert_eq!(*slept.borrow(), [1, 2]);
+        let (web, sent, _) = scripted(vec![(200, None, json!({"error": {"code": "badvalue"}}))]);
+        assert!(web.json(IT, &[]).unwrap_err().to_string().contains("badvalue"));
+        assert_eq!(sent.borrow().len(), 1);
+    }
+
+    #[test]
+    fn follows_partial_answers_and_asks_again_for_missing_texts() {
+        let page = |t: &str| json!({"title": t, "revisions": [{"slots": {"main": {"content": "sample"}}}]});
+        let (web, sent, _) = scripted(vec![
+            (200, None, json!({"query": {"pages": [page("A")]}, "continue": {"continue": "x"}})),
+            (200, None, json!({"query": {"pages": [{"title": "B"}]}})),
+            (200, None, json!({"query": {"pages": [page("B")]}})),
+        ]);
+        assert_eq!(italian(&web, &["A".into(), "B".into()]).unwrap().len(), 2);
+        let sent = sent.borrow();
+        assert!(sent[1].contains(&("continue".into(), "x".into())) && sent[2].contains(&("titles".into(), "B".into())));
+    }
+}

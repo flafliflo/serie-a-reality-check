@@ -11,14 +11,14 @@ pub struct Team {
     pub colors: Vec<String>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Scorer {
     pub player: String,
     pub minute: String,
     pub kind: String,
 }
 
-#[derive(Clone, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Scorers {
     pub home: Vec<Scorer>,
     pub away: Vec<Scorer>,
@@ -66,7 +66,7 @@ pub struct History {
     pub seasons: Vec<PastSeason>,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LastSeason {
     pub competition: String,
     pub apps: u32,

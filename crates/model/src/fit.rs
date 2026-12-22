@@ -8,7 +8,7 @@ pub const CUTOFF: &str = "2026-08-22";
 /// Year in which the forecast season starts.
 pub const THIS_YEAR: i32 = 2026;
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub half_life: f64,

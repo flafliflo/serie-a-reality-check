@@ -1,33 +1,146 @@
 //! Updates the data files the website is built from.
-use model::{fit::Settings, forecast, players, types::*};
-use serde::{Serialize, de::DeserializeOwned};
-use std::path::Path;
+//!   cargo run --release -p update                 live sources
+//!   cargo run --release -p update -- --offline    saved sample in .cache/raw
+//!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
+mod backtest;
+mod clubs;
+mod extras;
+mod fetch;
+mod parse;
+mod season;
+mod squads;
+mod wikitext;
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+use model::{fit::Settings, forecast, players, site::Extras, types::Season};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::{fs, path::Path, time::SystemTime};
 
-fn read<T: DeserializeOwned>(dir: &Path, name: &str) -> Result<T> {
-    let path = dir.join(format!("{name}.json"));
-    let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(serde_json::from_slice(&bytes).map_err(|e| format!("{}: {e}", path.display()))?)
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+const DATA: &str = "data";
+
+fn load<T: DeserializeOwned>(name: &str) -> Result<T> {
+    let path = format!("{DATA}/{name}.json");
+    parse_json(&fs::read(&path).map_err(|e| format!("{path}: {e}"))?, name)
 }
 
-fn write<T: Serialize>(dir: &Path, name: &str, value: &T) -> Result<()> {
-    std::fs::write(dir.join(format!("{name}.json")), serde_json::to_vec(value)?)?;
-    Ok(())
+fn parse_json<T: DeserializeOwned>(bytes: &[u8], name: &str) -> Result<T> {
+    Ok(serde_json::from_slice(bytes).map_err(|e| format!("{name}: {e}"))?)
 }
 
-#[derive(serde::Deserialize)]
-struct Backtest {
+fn bytes(value: &impl Serialize) -> Result<Vec<u8>> {
+    let mut out = serde_json::to_vec(value)?;
+    out.push(b'\n');
+    Ok(out)
+}
+
+/// New files that are written only when all of them are complete.
+#[derive(Default)]
+struct Files(Vec<(&'static str, Vec<u8>)>);
+
+impl Files {
+    fn changed(&self) -> bool {
+        self.0.iter().any(|(name, new)| fs::read(format!("{DATA}/{name}.json")).ok().as_ref() != Some(new))
+    }
+
+    fn save(self) -> Result<()> {
+        fs::create_dir_all(DATA)?;
+        let paths = |name: &str| (format!("{DATA}/{name}.json.new"), format!("{DATA}/{name}.json"));
+        for (name, content) in &self.0 {
+            fs::write(paths(name).0, content)?;
+        }
+        for (name, _) in &self.0 {
+            let (new, path) = paths(name);
+            fs::rename(new, path)?;
+        }
+        Ok(())
+    }
+}
+
+/// UTC time as ISO text.
+fn iso(seconds: u64) -> String {
+    let (days, rest) = ((seconds / 86_400) as i64, seconds % 86_400);
+    // Civil date from a day count, after Howard Hinnant.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!("{y}-{m:02}-{d:02}T{:02}:{:02}:{:02}+00:00", rest / 3600, rest / 60 % 60, rest % 60)
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Stamp {
+    generated_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Tuned {
     settings: Settings,
 }
 
+fn update(offline: bool) -> Result<()> {
+    let web = fetch::Web::new();
+    let inputs = fetch::load(&web, offline.then_some(Path::new(".cache/raw")))?;
+    let first = !Path::new(DATA).join("season.json").exists();
+    let previous = if first { season::Previous::default() } else {
+        let old: Season = load("season")?;
+        season::Previous { players: load("players")?, played: old.matches.into_iter().filter(|m| m.score().is_some()).map(|m| m.id).collect() }
+    };
+    let mut docs = season::documents(&inputs, &previous)?;
+
+    let old: Option<Extras> = load("extras").ok();
+    let kept = old.as_ref().map(bytes).transpose()?;
+    let extra = match extras::build((!offline).then_some(&web), &inputs.pages, &docs.players.players, old.map(|e| e.careers).unwrap_or_default()) {
+        Ok(new) => bytes(&new)?,
+        Err(e) => {
+            println!("::warning::Kept previous transfers and careers: {e}");
+            kept.ok_or(e)?
+        }
+    };
+
+    docs.season.generated_at = if first { None } else { load::<Stamp>("season")?.generated_at };
+    let collect = |docs: &season::Documents| -> Result<Files> {
+        Ok(Files(vec![("season", bytes(&docs.season)?), ("players", bytes(&docs.players)?), ("history", bytes(&docs.history)?), ("validation", bytes(&docs.validation)?), ("extras", extra.clone())]))
+    };
+    let mut files = collect(&docs)?;
+    let changed = files.changed();
+    if changed {
+        docs.season.generated_at = Some(iso(SystemTime::now().duration_since(SystemTime::UNIX_EPOCH)?.as_secs()));
+        files = collect(&docs)?;
+    }
+    let [(_, season), (_, squads), (_, history), ..] = &files.0[..] else { unreachable!("five files") };
+    let season: Season = parse_json(season, "season")?;
+    let tuned: Tuned = load("backtest")?;
+    let (f, cv) = forecast::forecast(&parse_json(history, "history")?, &season, &tuned.settings, forecast::DRAWS)?;
+    let p = players::project(&parse_json(squads, "players")?, &season, &f.matchups, &cv);
+    files.0.extend([("forecast", bytes(&f)?), ("projections", bytes(&p)?)]);
+    files.save()?;
+    println!("{} matches played, {} warnings. {}", f.based_on_matches, docs.validation.warnings.len(), if changed { "The data has changed." } else { "Nothing new." });
+    Ok(())
+}
+
 fn main() -> Result<()> {
-    let out = std::env::args().nth(1).unwrap_or_else(|| "data".into());
-    let (data, out) = (Path::new("data"), Path::new(&out));
-    let season: Season = read(data, "season")?;
-    let cfg: Backtest = read(data, "backtest")?;
-    let (f, cv) = forecast::forecast(&read(data, "history")?, &season, &cfg.settings, forecast::DRAWS)?;
-    let p = players::project(&read(data, "players")?, &season, &f.matchups, &cv);
-    write(out, "forecast", &f)?;
-    write(out, "projections", &p)
+    match std::env::args().nth(1).as_deref() {
+        None => update(false),
+        Some("--offline") => update(true),
+        Some("backtest") => {
+            let result = backtest::run(&load("history")?, &load("season")?, &load("players")?)?;
+            Files(vec![("backtest", bytes(&result)?)]).save()
+        }
+        Some(other) => Err(format!("unknown argument {other}").into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn time_stamps() {
+        assert_eq!(super::iso(0), "1970-01-01T00:00:00+00:00");
+        assert_eq!(super::iso(1_798_000_000), "2026-12-23T04:26:40+00:00");
+    }
 }
