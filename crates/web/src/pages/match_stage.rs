@@ -6,6 +6,7 @@ use crate::{
     fmt::day,
     i18n::{code, lang, pick},
     parts::{Crest, Outlook},
+    tour::{Tour, TourCredits, shots},
 };
 use leptos::{
     html::{Button, Iframe},
@@ -17,6 +18,7 @@ use model::site::SiteMatch;
 enum Phase {
     Idle,
     Flying,
+    Tour,
     Landed,
     Result,
     Video,
@@ -40,8 +42,15 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
             Phase::Result
         })
     });
+    let arrive = Callback::new(move |landed: bool| if landed && !shots(&m.home).is_empty() { phase.set(Phase::Tour) } else { finish.run(landed) });
+    // The last picture stays behind the player until YouTube has something to show.
+    let toured = RwSignal::new(false);
+    let toured_out = Callback::new(move |_: bool| {
+        toured.set(true);
+        finish.run(true)
+    });
     let key = window_event_listener(leptos::ev::keydown, move |e| {
-        if e.key() == "Escape" && phase.get_untracked() == Phase::Flying {
+        if e.key() == "Escape" && matches!(phase.get_untracked(), Phase::Flying | Phase::Tour) {
             finish.run(false)
         }
     });
@@ -71,10 +80,13 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
             <Show when=move ||phase.get()==Phase::Idle || (phase.get()==Phase::Flying && progress.get()==0.)>
                 <div class="flight-orbit" class:flight-still=still aria-hidden="true"></div>
             </Show>
-            <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Landed)>
-                <div class="flight-canvas" class:flight-finish=move ||{video.is_some() && progress.get()>0.975 && crate::flight::still_frame().is_none()}>
-                    <Flight home=&m.home away=&m.away done=finish progress/>
+            <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Tour|Phase::Landed)>
+                <div class="flight-canvas" class:flight-finish=move ||{video.is_some() && shots(&m.home).is_empty() && progress.get()>0.975 && crate::flight::still_frame().is_none()}>
+                    <Flight home=&m.home away=&m.away done=arrive progress/>
                 </div>
+            </Show>
+            <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Tour) || (phase.get()==Phase::Video && toured.get())>
+                <Tour home=m.home.clone() play=Signal::derive(move || phase.get()==Phase::Tour) done=toured_out/>
             </Show>
             <Show when=move ||matches!(phase.get(),Phase::Idle|Phase::Landed|Phase::Result)>
                 <div class="flight-intro">
@@ -93,9 +105,11 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                     </Show>
                 </div>
             </Show>
-            <Show when=move ||phase.get()==Phase::Flying>
+            <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Tour)>
                 <button node_ref=skip class="flight-skip pill quiet" type="button" on:click=move |_|finish.run(false)>{pick("Skip","Überspringen","Salta")}</button>
-                <div class="flight-caption"><strong>{move ||if progress.get()<0.31{pick("Italy","Italien","Italia")}else if progress.get()<0.64{city}else{stadium}}</strong>
+            </Show>
+            <Show when=move ||phase.get()==Phase::Flying>
+                <div class="flight-caption"><strong>{move ||if progress.get()<0.36{pick("Italy","Italien","Italia")}else if progress.get()<0.56{city}else{stadium}}</strong>
                     <span>{name(&m.home)}" – "{name(&m.away)}" · "{day(&m.date)}</span></div>
             </Show>
             {video.map(|v|{
@@ -112,6 +126,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
             </div><p>{notice()}</p>})}
             <p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
                 {pick("The stadium is our model.","Das Stadion ist unser Modell.","Lo stadio è un nostro modello.")}</p>
+            <TourCredits home=m.home.clone()/>
         </aside>
     }
 }

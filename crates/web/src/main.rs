@@ -22,6 +22,7 @@ mod shots;
 mod showdown;
 mod sim;
 mod stage;
+mod tour;
 mod words;
 
 use i18n::{LANGUAGES, code, lang, lang_signal, pick, set_lang, storage};

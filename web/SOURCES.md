@@ -44,4 +44,67 @@ Photos were cropped and scaled down. An edited file keeps the licence of its sou
 - `stadiums/*.json`: buildings, streets and pitches from [Overture Maps](https://docs.overturemaps.org/attribution/), which includes data © OpenStreetMap contributors. Licence: [ODbL](https://opendatacommons.org/licenses/odbl/). The files are simplified extracts and stay under the ODbL.
 - The stands are our own model on the real outline, not a scan. Stadium positions come from Italian Wikipedia.
 
+## Short films after the landing
+
+Photos from Wikimedia Commons, cropped and resized. The cropped versions keep the licence of the original.
+
+- `tour/MIL-1.webp`: [Curva Sud, San Siro](https://commons.wikimedia.org/wiki/File:Curva_sud_Milano_San_Siro_-_Milan_vs_Liverpool_7_december_2021.jpg), Vasil Evlogiev, CC BY-SA 4.0
+- `tour/MIL-2.webp`: [Milan Cathedral](https://commons.wikimedia.org/wiki/File:Milano%2C_Duomo_with_Milan_Cathedral_and_Galleria_Vittorio_Emanuele_II%2C_2016.jpg), Steffen Schmitz, CC BY-SA 4.0
+- `tour/MIL-3.webp`: [Sforza Castle](https://commons.wikimedia.org/wiki/File:Castello_Sforzesco_da_alto.jpg), zheng.yan, CC BY-SA 4.0
+- `tour/MIL-4.webp`: [Milan from above](https://commons.wikimedia.org/wiki/File:Milan_skyline_skyscrapers_of_Porta_Nuova_business_district_%28cropped%29.jpg), Francesco Ungaro, CC0
+- `tour/INT-1.webp`: [San Siro at night](https://commons.wikimedia.org/wiki/File:Inter-Como_Serie_A_2024-2025.jpg), Fra Casa, CC0
+- `tour/INT-2.webp`: [Milan Cathedral](https://commons.wikimedia.org/wiki/File:20110724_Milan_Cathedral_5260.jpg), Jakub Hałun, CC BY-SA 4.0
+- `tour/ROM-1.webp`: [Curva Sud, Stadio Olimpico](https://commons.wikimedia.org/wiki/File:AS_Roma%E2%80%98s_Curva_Sud_in_2020.jpg), Vincenzo.togni, CC BY-SA 4.0
+- `tour/ROM-2.webp`: [The Colosseum](https://commons.wikimedia.org/wiki/File:Rom_Colosseum_Sept_2021_3.jpg), Kasa Fue, CC BY-SA 4.0
+- `tour/ROM-3.webp`: [Rome from above](https://commons.wikimedia.org/wiki/File:Rome_Skyline_%288012016319%29.jpg), Bert Kaufmann from Roermond, Netherlands, CC BY-SA 2.0
+- `tour/LAZ-1.webp`: [Curva Nord, Stadio Olimpico](https://commons.wikimedia.org/wiki/File:Curva_Nord_Lazio_Elfsborg.jpg), Andrea 93, Public domain
+- `tour/NAP-1.webp`: [Stadio Maradona](https://commons.wikimedia.org/wiki/File:Stadio_San_Paolo_Napoli_2019.jpg), Tarkus42, CC BY-SA 4.0
+- `tour/NAP-2.webp`: [Castel dell'Ovo](https://commons.wikimedia.org/wiki/File:Castel_dell%27_Ovo.jpg), PaestumPaestum, CC BY-SA 4.0
+- `tour/NAP-3.webp`: [Naples and Vesuvius](https://commons.wikimedia.org/wiki/File:Naples_from_the_Castello_Sant_Elmo_with_Abbazia_San_Martino_the_port_and_the_Vesuv.jpg), Wolfgang Moroder, CC BY-SA 3.0
+- `tour/GEN-1.webp`: [Genoa supporters, Marassi](https://commons.wikimedia.org/wiki/File:Marassi_12.JPG), Andre86, Public domain
+- `tour/GEN-2.webp`: [The Lantern of Genoa](https://commons.wikimedia.org/wiki/File:La_Lanterna_di_Genova_al_Tramonto.jpg), Tassiano Daniele, CC BY-SA 3.0
+- `tour/GEN-3.webp`: [Genoa from above](https://commons.wikimedia.org/wiki/File:Aerial_view_-_Harbour_of_Genoa%2C_Italy_-_DSC01158.JPG), Daderot, CC0
+- `tour/JUV-1.webp`: [Tribuna Sud, Allianz Stadium](https://commons.wikimedia.org/wiki/File:Tribuna_%22sud%22_Juventus_Stadium.JPG), Pasqualeiannucci, CC BY-SA 3.0
+- `tour/JUV-2.webp`: [Mole Antonelliana](https://commons.wikimedia.org/wiki/File:Mole_Antonelliana_in_Turin.jpg), Wikibusters, CC BY-SA 4.0
+- `tour/JUV-3.webp`: [Turin from above](https://commons.wikimedia.org/wiki/File:Porta_Palazzo_%289535093595%29.jpg), Fulvio Spada from Torino, Italy, CC BY-SA 2.0
+- `tour/TOR-1.webp`: [Torino supporters](https://commons.wikimedia.org/wiki/File:Curva_Primavera.JPG), Granata94, CC BY-SA 3.0
+- `tour/TOR-3.webp`: [Turin from above](https://commons.wikimedia.org/wiki/File:TurinPanorama.JPG), Florinux, CC BY-SA 3.0
+- `tour/ATA-1.webp`: [Atalanta supporters](https://commons.wikimedia.org/wiki/File:Atalanta_Fans_before_a_Champions_League_match_against_Young_Boys.jpg), Vincenzo.togni, CC BY-SA 4.0
+- `tour/ATA-2.webp`: [Santa Maria Maggiore](https://commons.wikimedia.org/wiki/File:S_Maria_Maggiore_view_from_Campanone.jpg), Cherie.greene, CC BY 3.0
+- `tour/ATA-3.webp`: [Bergamo, the upper town](https://commons.wikimedia.org/wiki/File:The_Upper_City_of_Bergamo._View_from_Via_al_Castello._Italy.jpg), Ввласенко, CC BY-SA 3.0
+- `tour/BOL-1.webp`: [Stadio Dall'Ara at night](https://commons.wikimedia.org/wiki/File:The_Stadio_Renato_Dall%E2%80%98Ara_during_a_Serie_A_match_between_Bologna_FC_and_UC_Sampdoria.jpg), Vincenzo.togni, CC BY-SA 4.0
+- `tour/BOL-2.webp`: [Piazza Maggiore](https://commons.wikimedia.org/wiki/File:Piazza_Maggiore_-_Panoramica.jpg), Vanni Lazzari, CC BY-SA 4.0
+- `tour/BOL-3.webp`: [Bologna from above](https://commons.wikimedia.org/wiki/File:Bologna_Panorama.jpg), Ввласенко, CC BY-SA 3.0
+- `tour/COM-1.webp`: [Como supporters](https://commons.wikimedia.org/wiki/File:CurvaOvest.jpg), John Anto1, CC BY-SA 4.0
+- `tour/COM-2.webp`: [Como Cathedral](https://commons.wikimedia.org/wiki/File:Duomo_di_Como_-_panoramio_%282%29.jpg), Mister No, CC BY 3.0
+- `tour/COM-3.webp`: [Como and its lake](https://commons.wikimedia.org/wiki/File:Il_cuore_di_Como.jpg), Valerio emotion, CC BY-SA 4.0
+- `tour/FIO-1.webp`: [Fiorentina supporters](https://commons.wikimedia.org/wiki/File:Tifosi_fiorentina.jpg), Pedro Varela from Porto, Portugal, CC BY-SA 2.0
+- `tour/FIO-2.webp`: [Florence Cathedral](https://commons.wikimedia.org/wiki/File:Florence_Duomo_from_Michelangelo_hill.jpg), Petar Milošević, CC BY-SA 4.0
+- `tour/FIO-3.webp`: [Florence from above](https://commons.wikimedia.org/wiki/File:FlorenzVonOben.jpg), Joergsam, CC BY-SA 3.0
+- `tour/MON-1.webp`: [Curva Davide Pieri](https://commons.wikimedia.org/wiki/File:AC_Monza_Curva_Sud_%E2%80%93_Modo_Etiam_%282022%29.jpg), Nehme1499, CC BY-SA 4.0
+- `tour/MON-2.webp`: [Royal Villa of Monza](https://commons.wikimedia.org/wiki/File:Reggia_di_Monza.jpg), Diego Bonacina, CC BY-SA 4.0
+- `tour/MON-3.webp`: [Monza from above](https://commons.wikimedia.org/wiki/File:Monza_vista_duomo.jpg), Amstead23, CC BY-SA 4.0
+- `tour/PAR-1.webp`: [Stadio Tardini](https://commons.wikimedia.org/wiki/File:Stadio_Ennio_Tardini_2026.jpg), Brodolò1, CC0
+- `tour/PAR-2.webp`: [Parma Baptistery](https://commons.wikimedia.org/wiki/File:Battistero_di_Parma_-_Vista_Ingresso.jpg), Philip Schäfer, Public domain
+- `tour/PAR-3.webp`: [Parma from above](https://commons.wikimedia.org/wiki/File:Parma_dal_Duomo%2C_settembre_2014-1_%2815481932581%29.jpg), Città di Parma, CC BY-SA 2.0
+- `tour/LEC-1.webp`: [Lecce supporters, Via del Mare](https://commons.wikimedia.org/wiki/File:Coreografia_derby_Via_del_Mare.JPG), La Cara Salma, CC BY-SA 3.0
+- `tour/LEC-2.webp`: [Basilica of Santa Croce](https://commons.wikimedia.org/wiki/File:%22Eine_Perle_des_Barocks%22_-_Santa_Croce_in_Lecce._03.jpg), Holger Uwe Schmitt, CC BY-SA 4.0
+- `tour/LEC-3.webp`: [Lecce from above](https://commons.wikimedia.org/wiki/File:Lecce_-_Duomo_di_Lecce_-_2024-09-28_18-58-54_005.jpg), AngelaAncona99, CC BY-SA 4.0
+- `tour/SAS-1.webp`: [Mapei Stadium](https://commons.wikimedia.org/wiki/File:Das_Mapei_Stadium_von_Reggio_nell%60Emilia_%282026%29.jpg), Vincenzo.togni, CC BY 4.0
+- `tour/SAS-2.webp`: [Piazza San Prospero, Reggio Emilia](https://commons.wikimedia.org/wiki/File:Reggio_emilia_piazza_san_prospero_abside_duomo.jpg), Paolo da Reggio, Public domain
+- `tour/SAS-3.webp`: [Reggio Emilia from above](https://commons.wikimedia.org/wiki/File:Reggio_Emilia_profilo_panorama.JPG), Paolo Picciati, CC BY-SA 3.0
+- `tour/VEN-1.webp`: [Stadio Penzo](https://commons.wikimedia.org/wiki/File:Stadio_Pierluigi_Penzo.jpg), kallerna, CC BY-SA 4.0
+- `tour/VEN-2.webp`: [St Mark's Square](https://commons.wikimedia.org/wiki/File:Piazza_San_Marco_%28Venice%29_at_night-msu-2021-6449-.jpg), Matthias Süßen, CC BY-SA 4.0
+- `tour/VEN-3.webp`: [Grand Canal and Rialto Bridge](https://commons.wikimedia.org/wiki/File:Panorama_of_Canal_Grande_and_Ponte_di_Rialto%2C_Venice_-_September_2017.jpg), Martin Falbisoner, CC BY-SA 4.0
+- `tour/VEN-4.webp`: [Venice from above](https://commons.wikimedia.org/wiki/File:Canal_Grande_Aug_2020_2.jpg), Kasa Fue, CC BY-SA 4.0
+- `tour/CAG-1.webp`: [Unipol Domus](https://commons.wikimedia.org/wiki/File:CagliariBrescia2019.jpg), Sandrino 14, CC BY-SA 4.0
+- `tour/CAG-2.webp`: [Bastione di Saint Remy](https://commons.wikimedia.org/wiki/File:At_Cagliari%2C_Sardinia_2019_164.jpg), Mike Peel (www.mikepeel.net), CC BY-SA 4.0
+- `tour/CAG-3.webp`: [Cagliari from above](https://commons.wikimedia.org/wiki/File:%2BBlick_auf_die_Hauptsadt_Sardiniens%2C_Cagliari._06.jpg), Holger Uwe Schmitt, CC BY-SA 4.0
+- `tour/FRO-1.webp`: [Frosinone supporters](https://commons.wikimedia.org/wiki/File:Benito_Stirpe_Frosinone_Foggia_pubblico_coreografia_curva_Nord.jpg), Emiliano Francone, CC BY-SA 4.0
+- `tour/FRO-2.webp`: [Bell tower of the cathedral](https://commons.wikimedia.org/wiki/File:Campanile_di_Frosinone1.jpg), Guguitar, CC BY-SA 4.0
+- `tour/FRO-3.webp`: [Frosinone from above](https://commons.wikimedia.org/wiki/File:FotodiFrosinonebassa.jpg), syd00, grazie mario, CC BY-SA 3.0
+- `tour/UDI-1.webp`: [Stadio Friuli](https://commons.wikimedia.org/wiki/File:Stadio_Friuli_01-12-2024_%2813%29.jpg), Holapaco77, CC BY 4.0
+- `tour/UDI-2.webp`: [Loggia del Lionello](https://commons.wikimedia.org/wiki/File:Loggia_del_Lionello_%28Udine%29.jpg), Udine2812, CC BY-SA 4.0
+- `tour/UDI-3.webp`: [Udine from above](https://commons.wikimedia.org/wiki/File:Udine%2C_veduta_dal_Castello.jpg), Marchetto da Trieste, CC BY-SA 4.0
+
 The font is [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1, see [fonts/LICENSE.txt](fonts/LICENSE.txt).

@@ -1,0 +1,740 @@
+{
+ "MIL": [
+  {
+   "file": "MIL-1",
+   "name": [
+    "Curva Sud, San Siro",
+    "Curva Sud im San Siro",
+    "Curva Sud, San Siro"
+   ],
+   "by": "Vasil Evlogiev",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Curva sud Milano San Siro - Milan vs Liverpool 7 december 2021.jpg"
+  },
+  {
+   "file": "MIL-2",
+   "name": [
+    "Milan Cathedral",
+    "Mailänder Dom",
+    "Duomo di Milano"
+   ],
+   "by": "Steffen Schmitz",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Milano, Duomo with Milan Cathedral and Galleria Vittorio Emanuele II, 2016.jpg"
+  },
+  {
+   "file": "MIL-3",
+   "name": [
+    "Sforza Castle",
+    "Castello Sforzesco",
+    "Castello Sforzesco"
+   ],
+   "by": "zheng.yan",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Castello Sforzesco da alto.jpg"
+  },
+  {
+   "file": "MIL-4",
+   "name": [
+    "Milan from above",
+    "Mailand von oben",
+    "Milano dall'alto"
+   ],
+   "by": "Francesco Ungaro",
+   "licence": "CC0",
+   "source": "File:Milan skyline skyscrapers of Porta Nuova business district (cropped).jpg"
+  }
+ ],
+ "INT": [
+  {
+   "file": "INT-1",
+   "name": [
+    "San Siro at night",
+    "San Siro am Abend",
+    "San Siro di sera"
+   ],
+   "by": "Fra Casa",
+   "licence": "CC0",
+   "source": "File:Inter-Como Serie A 2024-2025.jpg"
+  },
+  {
+   "file": "INT-2",
+   "name": [
+    "Milan Cathedral",
+    "Mailänder Dom",
+    "Duomo di Milano"
+   ],
+   "by": "Jakub Hałun",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:20110724 Milan Cathedral 5260.jpg"
+  },
+  {
+   "file": "MIL-3",
+   "name": [
+    "Sforza Castle",
+    "Castello Sforzesco",
+    "Castello Sforzesco"
+   ],
+   "by": "zheng.yan",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Castello Sforzesco da alto.jpg"
+  },
+  {
+   "file": "MIL-4",
+   "name": [
+    "Milan from above",
+    "Mailand von oben",
+    "Milano dall'alto"
+   ],
+   "by": "Francesco Ungaro",
+   "licence": "CC0",
+   "source": "File:Milan skyline skyscrapers of Porta Nuova business district (cropped).jpg"
+  }
+ ],
+ "ROM": [
+  {
+   "file": "ROM-1",
+   "name": [
+    "Curva Sud, Stadio Olimpico",
+    "Curva Sud im Olimpico",
+    "Curva Sud, Stadio Olimpico"
+   ],
+   "by": "Vincenzo.togni",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:AS Roma‘s Curva Sud in 2020.jpg"
+  },
+  {
+   "file": "ROM-2",
+   "name": [
+    "The Colosseum",
+    "Kolosseum",
+    "Colosseo"
+   ],
+   "by": "Kasa Fue",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Rom Colosseum Sept 2021 3.jpg"
+  },
+  {
+   "file": "ROM-3",
+   "name": [
+    "Rome from above",
+    "Rom von oben",
+    "Roma dall'alto"
+   ],
+   "by": "Bert Kaufmann from Roermond, Netherlands",
+   "licence": "CC BY-SA 2.0",
+   "source": "File:Rome Skyline (8012016319).jpg"
+  }
+ ],
+ "LAZ": [
+  {
+   "file": "LAZ-1",
+   "name": [
+    "Curva Nord, Stadio Olimpico",
+    "Curva Nord im Olimpico",
+    "Curva Nord, Stadio Olimpico"
+   ],
+   "by": "Andrea 93",
+   "licence": "Public domain",
+   "source": "File:Curva Nord Lazio Elfsborg.jpg"
+  },
+  {
+   "file": "ROM-2",
+   "name": [
+    "The Colosseum",
+    "Kolosseum",
+    "Colosseo"
+   ],
+   "by": "Kasa Fue",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Rom Colosseum Sept 2021 3.jpg"
+  },
+  {
+   "file": "ROM-3",
+   "name": [
+    "Rome from above",
+    "Rom von oben",
+    "Roma dall'alto"
+   ],
+   "by": "Bert Kaufmann from Roermond, Netherlands",
+   "licence": "CC BY-SA 2.0",
+   "source": "File:Rome Skyline (8012016319).jpg"
+  }
+ ],
+ "NAP": [
+  {
+   "file": "NAP-1",
+   "name": [
+    "Stadio Maradona",
+    "Stadio Maradona",
+    "Stadio Maradona"
+   ],
+   "by": "Tarkus42",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Stadio San Paolo Napoli 2019.jpg"
+  },
+  {
+   "file": "NAP-2",
+   "name": [
+    "Castel dell'Ovo",
+    "Castel dell'Ovo",
+    "Castel dell'Ovo"
+   ],
+   "by": "PaestumPaestum",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Castel dell' Ovo.jpg"
+  },
+  {
+   "file": "NAP-3",
+   "name": [
+    "Naples and Vesuvius",
+    "Neapel und der Vesuv",
+    "Napoli e il Vesuvio"
+   ],
+   "by": "Wolfgang Moroder",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:Naples from the Castello Sant Elmo with Abbazia San Martino the port and the Vesuv.jpg"
+  }
+ ],
+ "GEN": [
+  {
+   "file": "GEN-1",
+   "name": [
+    "Genoa supporters, Marassi",
+    "Genoa-Fans im Marassi",
+    "Tifosi del Genoa, Marassi"
+   ],
+   "by": "Andre86",
+   "licence": "Public domain",
+   "source": "File:Marassi 12.JPG"
+  },
+  {
+   "file": "GEN-2",
+   "name": [
+    "The Lantern of Genoa",
+    "Leuchtturm La Lanterna",
+    "La Lanterna"
+   ],
+   "by": "Tassiano Daniele",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:La Lanterna di Genova al Tramonto.jpg",
+   "tall": true
+  },
+  {
+   "file": "GEN-3",
+   "name": [
+    "Genoa from above",
+    "Genua von oben",
+    "Genova dall'alto"
+   ],
+   "by": "Daderot",
+   "licence": "CC0",
+   "source": "File:Aerial view - Harbour of Genoa, Italy - DSC01158.JPG"
+  }
+ ],
+ "JUV": [
+  {
+   "file": "JUV-1",
+   "name": [
+    "Tribuna Sud, Allianz Stadium",
+    "Tribuna Sud im Allianz Stadium",
+    "Tribuna Sud, Allianz Stadium"
+   ],
+   "by": "Pasqualeiannucci",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:Tribuna \"sud\" Juventus Stadium.JPG"
+  },
+  {
+   "file": "JUV-2",
+   "name": [
+    "Mole Antonelliana",
+    "Mole Antonelliana",
+    "Mole Antonelliana"
+   ],
+   "by": "Wikibusters",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Mole Antonelliana in Turin.jpg",
+   "tall": true
+  },
+  {
+   "file": "JUV-3",
+   "name": [
+    "Turin from above",
+    "Turin von oben",
+    "Torino dall'alto"
+   ],
+   "by": "Fulvio Spada from Torino, Italy",
+   "licence": "CC BY-SA 2.0",
+   "source": "File:Porta Palazzo (9535093595).jpg"
+  }
+ ],
+ "TOR": [
+  {
+   "file": "TOR-1",
+   "name": [
+    "Torino supporters",
+    "Torino-Fans",
+    "Tifosi del Torino"
+   ],
+   "by": "Granata94",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:Curva Primavera.JPG"
+  },
+  {
+   "file": "JUV-2",
+   "name": [
+    "Mole Antonelliana",
+    "Mole Antonelliana",
+    "Mole Antonelliana"
+   ],
+   "by": "Wikibusters",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Mole Antonelliana in Turin.jpg",
+   "tall": true
+  },
+  {
+   "file": "TOR-3",
+   "name": [
+    "Turin from above",
+    "Turin von oben",
+    "Torino dall'alto"
+   ],
+   "by": "Florinux",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:TurinPanorama.JPG"
+  }
+ ],
+ "ATA": [
+  {
+   "file": "ATA-1",
+   "name": [
+    "Atalanta supporters",
+    "Atalanta-Fans",
+    "Tifosi dell'Atalanta"
+   ],
+   "by": "Vincenzo.togni",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Atalanta Fans before a Champions League match against Young Boys.jpg"
+  },
+  {
+   "file": "ATA-2",
+   "name": [
+    "Santa Maria Maggiore",
+    "Santa Maria Maggiore",
+    "Santa Maria Maggiore"
+   ],
+   "by": "Cherie.greene",
+   "licence": "CC BY 3.0",
+   "source": "File:S Maria Maggiore view from Campanone.jpg"
+  },
+  {
+   "file": "ATA-3",
+   "name": [
+    "Bergamo, the upper town",
+    "Bergamo, die Oberstadt",
+    "Bergamo Alta"
+   ],
+   "by": "Ввласенко",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:The Upper City of Bergamo. View from Via al Castello. Italy.jpg"
+  }
+ ],
+ "BOL": [
+  {
+   "file": "BOL-1",
+   "name": [
+    "Stadio Dall'Ara at night",
+    "Stadio Dall'Ara am Abend",
+    "Stadio Dall'Ara di sera"
+   ],
+   "by": "Vincenzo.togni",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:The Stadio Renato Dall‘Ara during a Serie A match between Bologna FC and UC Sampdoria.jpg"
+  },
+  {
+   "file": "BOL-2",
+   "name": [
+    "Piazza Maggiore",
+    "Piazza Maggiore",
+    "Piazza Maggiore"
+   ],
+   "by": "Vanni Lazzari",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Piazza Maggiore - Panoramica.jpg"
+  },
+  {
+   "file": "BOL-3",
+   "name": [
+    "Bologna from above",
+    "Bologna von oben",
+    "Bologna dall'alto"
+   ],
+   "by": "Ввласенко",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:Bologna Panorama.jpg"
+  }
+ ],
+ "COM": [
+  {
+   "file": "COM-1",
+   "name": [
+    "Como supporters",
+    "Como-Fans",
+    "Tifosi del Como"
+   ],
+   "by": "John Anto1",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:CurvaOvest.jpg"
+  },
+  {
+   "file": "COM-2",
+   "name": [
+    "Como Cathedral",
+    "Dom von Como",
+    "Duomo di Como"
+   ],
+   "by": "Mister No",
+   "licence": "CC BY 3.0",
+   "source": "File:Duomo di Como - panoramio (2).jpg"
+  },
+  {
+   "file": "COM-3",
+   "name": [
+    "Como and its lake",
+    "Como und der See",
+    "Como e il suo lago"
+   ],
+   "by": "Valerio emotion",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Il cuore di Como.jpg"
+  }
+ ],
+ "FIO": [
+  {
+   "file": "FIO-1",
+   "name": [
+    "Fiorentina supporters",
+    "Fiorentina-Fans",
+    "Tifosi della Fiorentina"
+   ],
+   "by": "Pedro Varela from Porto, Portugal",
+   "licence": "CC BY-SA 2.0",
+   "source": "File:Tifosi fiorentina.jpg"
+  },
+  {
+   "file": "FIO-2",
+   "name": [
+    "Florence Cathedral",
+    "Dom von Florenz",
+    "Duomo di Firenze"
+   ],
+   "by": "Petar Milošević",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Florence Duomo from Michelangelo hill.jpg"
+  },
+  {
+   "file": "FIO-3",
+   "name": [
+    "Florence from above",
+    "Florenz von oben",
+    "Firenze dall'alto"
+   ],
+   "by": "Joergsam",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:FlorenzVonOben.jpg"
+  }
+ ],
+ "MON": [
+  {
+   "file": "MON-1",
+   "name": [
+    "Curva Davide Pieri",
+    "Curva Davide Pieri",
+    "Curva Davide Pieri"
+   ],
+   "by": "Nehme1499",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:AC Monza Curva Sud – Modo Etiam (2022).jpg"
+  },
+  {
+   "file": "MON-2",
+   "name": [
+    "Royal Villa of Monza",
+    "Königliche Villa von Monza",
+    "Reggia di Monza"
+   ],
+   "by": "Diego Bonacina",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Reggia di Monza.jpg"
+  },
+  {
+   "file": "MON-3",
+   "name": [
+    "Monza from above",
+    "Monza von oben",
+    "Monza dall'alto"
+   ],
+   "by": "Amstead23",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Monza vista duomo.jpg"
+  }
+ ],
+ "PAR": [
+  {
+   "file": "PAR-1",
+   "name": [
+    "Stadio Tardini",
+    "Stadio Tardini",
+    "Stadio Tardini"
+   ],
+   "by": "Brodolò1",
+   "licence": "CC0",
+   "source": "File:Stadio Ennio Tardini 2026.jpg"
+  },
+  {
+   "file": "PAR-2",
+   "name": [
+    "Parma Baptistery",
+    "Baptisterium von Parma",
+    "Battistero di Parma"
+   ],
+   "by": "Philip Schäfer",
+   "licence": "Public domain",
+   "source": "File:Battistero di Parma - Vista Ingresso.jpg",
+   "tall": true
+  },
+  {
+   "file": "PAR-3",
+   "name": [
+    "Parma from above",
+    "Parma von oben",
+    "Parma dall'alto"
+   ],
+   "by": "Città di Parma",
+   "licence": "CC BY-SA 2.0",
+   "source": "File:Parma dal Duomo, settembre 2014-1 (15481932581).jpg"
+  }
+ ],
+ "LEC": [
+  {
+   "file": "LEC-1",
+   "name": [
+    "Lecce supporters, Via del Mare",
+    "Lecce-Fans im Via del Mare",
+    "Tifosi del Lecce, Via del Mare"
+   ],
+   "by": "La Cara Salma",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:Coreografia derby Via del Mare.JPG"
+  },
+  {
+   "file": "LEC-2",
+   "name": [
+    "Basilica of Santa Croce",
+    "Basilika Santa Croce",
+    "Basilica di Santa Croce"
+   ],
+   "by": "Holger Uwe Schmitt",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:\"Eine Perle des Barocks\" - Santa Croce in Lecce. 03.jpg"
+  },
+  {
+   "file": "LEC-3",
+   "name": [
+    "Lecce from above",
+    "Lecce von oben",
+    "Lecce dall'alto"
+   ],
+   "by": "AngelaAncona99",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Lecce - Duomo di Lecce - 2024-09-28 18-58-54 005.jpg"
+  }
+ ],
+ "SAS": [
+  {
+   "file": "SAS-1",
+   "name": [
+    "Mapei Stadium",
+    "Mapei Stadium",
+    "Mapei Stadium"
+   ],
+   "by": "Vincenzo.togni",
+   "licence": "CC BY 4.0",
+   "source": "File:Das Mapei Stadium von Reggio nell`Emilia (2026).jpg"
+  },
+  {
+   "file": "SAS-2",
+   "name": [
+    "Piazza San Prospero, Reggio Emilia",
+    "Piazza San Prospero, Reggio Emilia",
+    "Piazza San Prospero, Reggio Emilia"
+   ],
+   "by": "Paolo da Reggio",
+   "licence": "Public domain",
+   "source": "File:Reggio emilia piazza san prospero abside duomo.jpg"
+  },
+  {
+   "file": "SAS-3",
+   "name": [
+    "Reggio Emilia from above",
+    "Reggio Emilia von oben",
+    "Reggio Emilia dall'alto"
+   ],
+   "by": "Paolo Picciati",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:Reggio Emilia profilo panorama.JPG"
+  }
+ ],
+ "VEN": [
+  {
+   "file": "VEN-1",
+   "name": [
+    "Stadio Penzo",
+    "Stadio Penzo",
+    "Stadio Penzo"
+   ],
+   "by": "kallerna",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Stadio Pierluigi Penzo.jpg"
+  },
+  {
+   "file": "VEN-2",
+   "name": [
+    "St Mark's Square",
+    "Markusplatz",
+    "Piazza San Marco"
+   ],
+   "by": "Matthias Süßen",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Piazza San Marco (Venice) at night-msu-2021-6449-.jpg"
+  },
+  {
+   "file": "VEN-3",
+   "name": [
+    "Grand Canal and Rialto Bridge",
+    "Canal Grande und Rialtobrücke",
+    "Canal Grande e ponte di Rialto"
+   ],
+   "by": "Martin Falbisoner",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Panorama of Canal Grande and Ponte di Rialto, Venice - September 2017.jpg"
+  },
+  {
+   "file": "VEN-4",
+   "name": [
+    "Venice from above",
+    "Venedig von oben",
+    "Venezia dall'alto"
+   ],
+   "by": "Kasa Fue",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Canal Grande Aug 2020 2.jpg"
+  }
+ ],
+ "CAG": [
+  {
+   "file": "CAG-1",
+   "name": [
+    "Unipol Domus",
+    "Unipol Domus",
+    "Unipol Domus"
+   ],
+   "by": "Sandrino 14",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:CagliariBrescia2019.jpg"
+  },
+  {
+   "file": "CAG-2",
+   "name": [
+    "Bastione di Saint Remy",
+    "Bastione di Saint Remy",
+    "Bastione di Saint Remy"
+   ],
+   "by": "Mike Peel (www.mikepeel.net)",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:At Cagliari, Sardinia 2019 164.jpg"
+  },
+  {
+   "file": "CAG-3",
+   "name": [
+    "Cagliari from above",
+    "Cagliari von oben",
+    "Cagliari dall'alto"
+   ],
+   "by": "Holger Uwe Schmitt",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:+Blick auf die Hauptsadt Sardiniens, Cagliari. 06.jpg"
+  }
+ ],
+ "FRO": [
+  {
+   "file": "FRO-1",
+   "name": [
+    "Frosinone supporters",
+    "Frosinone-Fans",
+    "Tifosi del Frosinone"
+   ],
+   "by": "Emiliano Francone",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Benito Stirpe Frosinone Foggia pubblico coreografia curva Nord.jpg"
+  },
+  {
+   "file": "FRO-2",
+   "name": [
+    "Bell tower of the cathedral",
+    "Glockenturm der Kathedrale",
+    "Campanile della cattedrale"
+   ],
+   "by": "Guguitar",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Campanile di Frosinone1.jpg",
+   "tall": true
+  },
+  {
+   "file": "FRO-3",
+   "name": [
+    "Frosinone from above",
+    "Frosinone von oben",
+    "Frosinone dall'alto"
+   ],
+   "by": "syd00, grazie mario",
+   "licence": "CC BY-SA 3.0",
+   "source": "File:FotodiFrosinonebassa.jpg"
+  }
+ ],
+ "UDI": [
+  {
+   "file": "UDI-1",
+   "name": [
+    "Stadio Friuli",
+    "Stadio Friuli",
+    "Stadio Friuli"
+   ],
+   "by": "Holapaco77",
+   "licence": "CC BY 4.0",
+   "source": "File:Stadio Friuli 01-12-2024 (13).jpg"
+  },
+  {
+   "file": "UDI-2",
+   "name": [
+    "Loggia del Lionello",
+    "Loggia del Lionello",
+    "Loggia del Lionello"
+   ],
+   "by": "Udine2812",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Loggia del Lionello (Udine).jpg"
+  },
+  {
+   "file": "UDI-3",
+   "name": [
+    "Udine from above",
+    "Udine von oben",
+    "Udine dall'alto"
+   ],
+   "by": "Marchetto da Trieste",
+   "licence": "CC BY-SA 4.0",
+   "source": "File:Udine, veduta dal Castello.jpg"
+  }
+ ]
+}
