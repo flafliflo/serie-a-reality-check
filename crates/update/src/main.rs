@@ -13,6 +13,7 @@ mod wikitext;
 
 use model::{fit::Settings, forecast, players, site::Extras, types::Season};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
 use std::{fs, path::Path, time::SystemTime};
 
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -22,6 +23,11 @@ const DATA: &str = "data";
 fn load<T: DeserializeOwned>(name: &str) -> Result<T> {
     let path = format!("{DATA}/{name}.json");
     parse_json(&fs::read(&path).map_err(|e| format!("{path}: {e}"))?, name)
+}
+
+/// None if there is no such file yet. A broken one is an error, because later checks compare with it.
+fn saved<T: DeserializeOwned>(name: &str) -> Result<Option<T>> {
+    if Path::new(DATA).join(format!("{name}.json")).exists() { load(name).map(Some) } else { Ok(None) }
 }
 
 fn parse_json<T: DeserializeOwned>(bytes: &[u8], name: &str) -> Result<T> {
@@ -34,6 +40,19 @@ fn bytes(value: &impl Serialize) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// For files in which every value is known. NaN and infinity would be written as null, so null is a failed calculation.
+fn numbers(value: &impl Serialize, name: &str) -> Result<Vec<u8>> {
+    fn complete(v: &Value) -> bool {
+        match v {
+            Value::Null => false,
+            Value::Array(list) => list.iter().all(complete),
+            Value::Object(map) => map.values().all(complete),
+            _ => true,
+        }
+    }
+    if complete(&serde_json::to_value(value)?) { bytes(value) } else { Err(format!("{name}: a number is not finite").into()) }
+}
+
 /// New files that are written only when all of them are complete.
 #[derive(Default)]
 struct Files(Vec<(&'static str, Vec<u8>)>);
@@ -43,7 +62,9 @@ impl Files {
         self.0.iter().any(|(name, new)| fs::read(format!("{DATA}/{name}.json")).ok().as_ref() != Some(new))
     }
 
-    fn save(self) -> Result<()> {
+    fn save(mut self) -> Result<()> {
+        // The season goes last. Until then the next update starts from the old one.
+        self.0.sort_by_key(|f| f.0 == "season");
         fs::create_dir_all(DATA)?;
         let paths = |name: &str| (format!("{DATA}/{name}.json.new"), format!("{DATA}/{name}.json"));
         for (name, content) in &self.0 {
@@ -89,11 +110,11 @@ fn update(offline: bool) -> Result<()> {
     let first = !Path::new(DATA).join("season.json").exists();
     let previous = if first { season::Previous::default() } else {
         let old: Season = load("season")?;
-        season::Previous { players: load("players")?, played: old.matches.into_iter().filter(|m| m.score().is_some()).map(|m| m.id).collect() }
+        season::Previous { players: saved("players")?.unwrap_or_default(), played: old.matches.into_iter().filter(|m| m.score().is_some()).map(|m| m.id).collect() }
     };
     let mut docs = season::documents(&inputs, &previous)?;
 
-    let old: Option<Extras> = load("extras").ok();
+    let old: Option<Extras> = saved("extras")?;
     let kept = old.as_ref().map(bytes).transpose()?;
     let extra = match extras::build((!offline).then_some(&web), &inputs.pages, &docs.players.players, old.map(|e| e.careers).unwrap_or_default()) {
         Ok(new) => bytes(&new)?,
@@ -118,7 +139,7 @@ fn update(offline: bool) -> Result<()> {
     let tuned: Tuned = load("backtest")?;
     let (f, cv) = forecast::forecast(&parse_json(history, "history")?, &season, &tuned.settings, forecast::DRAWS)?;
     let p = players::project(&parse_json(squads, "players")?, &season, &f.matchups, &cv);
-    files.0.extend([("forecast", bytes(&f)?), ("projections", bytes(&p)?)]);
+    files.0.extend([("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]);
     files.save()?;
     println!("{} matches played, {} warnings. {}", f.based_on_matches, docs.validation.warnings.len(), if changed { "The data has changed." } else { "Nothing new." });
     Ok(())
@@ -142,5 +163,13 @@ mod tests {
     fn time_stamps() {
         assert_eq!(super::iso(0), "1970-01-01T00:00:00+00:00");
         assert_eq!(super::iso(1_798_000_000), "2026-12-23T04:26:40+00:00");
+    }
+
+    #[test]
+    fn failed_calculations_are_not_saved() {
+        assert_eq!(super::numbers(&[0.5], "x").unwrap(), b"[0.5]\n");
+        for bad in [f64::NAN, f64::INFINITY] {
+            assert!(super::numbers(&[0.5, bad], "x").is_err());
+        }
     }
 }

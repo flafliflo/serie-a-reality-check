@@ -6,10 +6,13 @@ use std::{collections::BTreeMap, path::Path, time::Duration};
 const AGENT: &str = "football-forecast-updater/2.0 (open-source static site)";
 pub const IT: &str = "https://it.wikipedia.org/w/api.php";
 const EN: &str = "https://en.wikipedia.org/w/api.php";
+/// The longest pause in seconds that a server may ask for.
+const PATIENCE: u64 = 120;
 
 pub struct Reply {
     pub status: u16,
-    pub retry_after: Option<u64>,
+    /// The header as it was sent: seconds or a date.
+    pub retry_after: Option<String>,
     pub body: Vec<u8>,
 }
 
@@ -24,7 +27,7 @@ pub struct Web {
 impl Web {
     pub fn new() -> Web {
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(30)))
+            .timeout_global(Some(Duration::from_secs(120)))
             .http_status_as_error(false)
             .user_agent(AGENT)
             .tls_config(ureq::tls::TlsConfig::builder().provider(ureq::tls::TlsProvider::NativeTls).root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
@@ -32,7 +35,7 @@ impl Web {
         let send = move |url: &str, params: &Params| {
             let reply = if params.is_empty() { agent.get(url).call() } else { agent.post(url).send_form(params.iter().map(|(k, v)| (k, v))) };
             let mut reply = reply.map_err(|e| e.to_string())?;
-            let retry_after = reply.headers().get("retry-after").and_then(|h| h.to_str().ok()?.parse().ok());
+            let retry_after = reply.headers().get("retry-after").map(|h| String::from_utf8_lossy(h.as_bytes()).into_owned());
             let body = reply.body_mut().with_config().limit(64 << 20).read_to_vec().map_err(|e| e.to_string())?;
             Ok(Reply { status: reply.status().as_u16(), retry_after, body })
         };
@@ -62,7 +65,11 @@ impl Web {
                 }
             }
             if attempt < 2 {
-                (self.sleep)(Duration::from_secs(wait.unwrap_or(1 << attempt).min(120)));
+                let seconds = match wait {
+                    None => 1 << attempt,
+                    Some(text) => text.trim().parse().ok().filter(|s| *s <= PATIENCE).ok_or_else(|| format!("{url}: {reason}, gave up because the server asks to retry after '{text}'"))?,
+                };
+                (self.sleep)(Duration::from_secs(seconds));
             }
         }
         Err(format!("{url}: failed after three attempts: {reason}").into())
@@ -237,24 +244,33 @@ mod tests {
 
     type Log<T> = Rc<RefCell<Vec<T>>>;
 
-    fn scripted(mut replies: Vec<(u16, Option<u64>, Value)>) -> (Web, Log<Params>, Log<u64>) {
+    fn scripted(mut replies: Vec<(u16, Option<&'static str>, Value)>) -> (Web, Log<Params>, Log<u64>) {
         replies.reverse();
         let (replies, sent, slept) = (RefCell::new(replies), Log::default(), Log::default());
         let (a, b) = (sent.clone(), slept.clone());
         let send = move |_: &str, p: &Params| {
             a.borrow_mut().push(p.clone());
             let (status, retry_after, body) = replies.borrow_mut().pop().expect("no more requests");
-            Ok(Reply { status, retry_after, body: body.to_string().into_bytes() })
+            Ok(Reply { status, retry_after: retry_after.map(String::from), body: body.to_string().into_bytes() })
         };
         (Web { send: Box::new(send), sleep: Box::new(move |d| b.borrow_mut().push(d.as_secs())) }, sent, slept)
     }
 
     #[test]
     fn waits_as_long_as_the_server_asks() {
-        let (web, sent, slept) = scripted(vec![(429, Some(7), json!({})), (200, Some(9), json!({"error": {"code": "maxlag"}})), (200, None, json!({"ok": true}))]);
+        let (web, sent, slept) = scripted(vec![(429, Some("120"), json!({})), (200, Some("9"), json!({"error": {"code": "maxlag"}})), (200, None, json!({"ok": true}))]);
         assert_eq!(web.json(IT, &params(&[("action", "query")])).unwrap(), json!({"ok": true}));
-        assert_eq!(*slept.borrow(), [7, 9]);
+        assert_eq!(*slept.borrow(), [120, 9]);
         assert!(sent.borrow().iter().all(|p| p.contains(&("maxlag".into(), "5".into()))));
+    }
+
+    #[test]
+    fn gives_up_when_the_pause_is_too_long_or_a_date() {
+        for text in ["121", "Wed, 23 Dec 2026 07:28:00 GMT"] {
+            let (web, sent, slept) = scripted(vec![(429, Some(text), json!({}))]);
+            assert!(web.json(IT, &[]).unwrap_err().to_string().contains(text));
+            assert!(sent.borrow().len() == 1 && slept.borrow().is_empty());
+        }
     }
 
     #[test]

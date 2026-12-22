@@ -48,8 +48,9 @@ fn squad(text: &str, team: &str) -> Result<Squad> {
         let written = row.get("nome");
         let raw = written.replace("''", "");
         let raw = raw.trim();
+        // An empty line of the template that nobody has filled in yet.
         if raw.is_empty() {
-            return Err("a squad entry without a name".into());
+            continue;
         }
         let (target, display) = links(raw).first().copied().unwrap_or((raw, raw));
         let position = match row.get("ruolo") { "P" | "GK" => Some("GK"), "D" | "DF" => Some("DF"), "C" | "MF" => Some("MF"), "A" | "FW" => Some("FW"), _ => None };
@@ -87,6 +88,9 @@ pub fn rows(text: &str, team: &str, current: bool, warnings: &mut Vec<String>) -
         let name = only(templates(row, "Sortname"), "player name in a row")?;
         let stats = only(templates(row, "Sommastat"), "statistics in a row")?;
         let parts: Vec<String> = name.args.iter().map(|s| s.replace("''", "").trim().to_string()).collect();
+        if parts.is_empty() {
+            return Err("a statistics row without a name".into());
+        }
         let short = parts[..parts.len().min(2)].join(" ");
         let mut target = parts.get(2).filter(|p| !p.is_empty()).unwrap_or(&short).clone();
         let mut member = target.clone();
@@ -157,6 +161,14 @@ pub mod tests {
         assert_eq!((&forward.name[..], forward.apps, forward.goals, forward.yellow), ("Nicolás González", Some(4), Some(1), Some(0)));
         assert_eq!((forward.left_club, forward.position.as_deref(), forward.number), (true, Some("FW"), Some(4)));
         assert_eq!((&keeper.name[..], keeper.conceded, keeper.position.as_deref(), keeper.goals, keeper.left_club), ("L. Ferri", Some(0), Some("GK"), Some(0), false));
+    }
+
+    #[test]
+    fn only_statistics_need_a_name() {
+        let nameless = TABLE.replace("L.|Ferri|nolink=1", "nome=L.|cognome=Ferri");
+        assert!(rows(&nameless, "ATA", true, &mut vec![]).unwrap_err().to_string().contains("without a name"));
+        let unfilled = format!("{{{{Calciatore in rosa|n=|nazione=|nome=|ruolo=}}}}{TABLE}");
+        assert_eq!(rows(&unfilled, "ATA", true, &mut vec![]).unwrap().1.len(), 2);
     }
 
     #[test]

@@ -18,24 +18,29 @@ macro_rules! pattern {
 pub(crate) use pattern;
 
 pattern!(DAY, r"^(\d+)[º°]?\s+([a-z]+)$");
-pattern!(ISO, r"^\d{4}-\d{2}-\d{2}$");
+pattern!(ISO, r"^(\d{4})-(\d{2})-(\d{2})$");
 pattern!(CELL, r"^(\d+)\s*[-–]\s*(\d+)$");
 pattern!(MINUTE, r"^\d+(?:\s*\+\s*\d+)?$");
 pattern!(BREAK, r"(?i)<br\s*/?>");
 pattern!(NUMBER, r"\d+");
 
+fn is_day(y: u32, month: u32, d: u32) -> bool {
+    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let days = match month { 2 => 28 + u32::from(leap), 4 | 6 | 9 | 11 => 30, 1..=12 => 31, _ => 0 };
+    (1900..2100).contains(&y) && (1..=days).contains(&d)
+}
+
+fn is_iso_date(text: &str) -> bool {
+    ISO.captures(text).is_some_and(|c| matches!((c[1].parse(), c[2].parse(), c[3].parse()), (Ok(y), Ok(m), Ok(d)) if is_day(y, m, d)))
+}
+
 /// ISO date from an Italian day and month such as "23 agosto". None if it is not a real day.
 pub fn italian_date(day_month: &str, year: &str) -> Option<String> {
     let lower = day_month.to_lowercase();
     let found = DAY.captures(&lower)?;
-    let month = MONTHS.iter().position(|m| *m == &found[2])? + 1;
-    if year.len() != 4 {
-        return None;
-    }
-    let (y, d): (u32, u32) = (year.parse().ok()?, found[1].parse().ok()?);
-    let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
-    let days = match month { 2 => 28 + u32::from(leap), 4 | 6 | 9 | 11 => 30, _ => 31 };
-    (1..=days).contains(&d).then(|| format!("{y}-{month:02}-{d:02}"))
+    let month = MONTHS.iter().position(|m| *m == &found[2])? as u32 + 1;
+    let (y, d) = (year.parse().ok()?, found[1].parse().ok()?);
+    is_day(y, month, d).then(|| format!("{y}-{month:02}-{d:02}"))
 }
 
 /// Accepts `[2, 1]` and `{"ft": [2, 1]}`. No score yet is fine, a strange one is not.
@@ -174,7 +179,7 @@ pub fn fixtures(raw: &Value) -> Result<Vec<Fixture>> {
     raw["matches"].as_array().ok_or("a feed without matches")?.iter().map(|m| {
         let text = |k: &str| m[k].as_str().ok_or_else(|| format!("a fixture without {k}"));
         let (home, away, date) = (club_id(text("team1")?)?, club_id(text("team2")?)?, text("date")?);
-        if !ISO.is_match(date) {
+        if !is_iso_date(date) {
             return Err(format!("bad fixture date '{date}'").into());
         }
         Ok(Fixture { id: format!("{home}-{away}"), home: home.into(), away: away.into(), round: text("round")?.into(), date: date.into(), score: score(&m["score"])? })
@@ -322,5 +327,11 @@ mod tests {
     fn dates() {
         assert_eq!(italian_date("1º Febbraio", "2024").as_deref(), Some("2024-02-01"));
         assert_eq!(italian_date("30 febbraio", "2024"), None);
+        assert_eq!(italian_date("23 agosto", "0226"), None);
+        let feed = |date: &str| fixtures(&json!({"matches": [{"team1": "AS Roma", "team2": "SS Lazio", "round": "Matchday 1", "date": date}]}));
+        assert!(feed("2024-02-29").is_ok());
+        for date in ["2026-02-29", "2026-13-45", "2026-08-00", "2026-8-1"] {
+            assert!(feed(date).is_err(), "{date}");
+        }
     }
 }
