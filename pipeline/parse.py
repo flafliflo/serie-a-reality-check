@@ -2,6 +2,7 @@
 from datetime import date
 import re
 from itertools import chain
+from collections import Counter
 
 from .clubs import CLUBS, club_id
 from .wikitext import NOISE, links, templates
@@ -19,21 +20,31 @@ def score(value: list | dict | None) -> tuple[int, int] | None:
     return tuple(value)
 
 
-def grid(text: str) -> dict[str, tuple[int, int] | None]:
+def grid(text: str, warnings: list[str] | None = None) -> dict[str, tuple[int, int] | None]:
     results = {}
     for table in templates(NOISE.sub("", text), "#invoke:Sports table"):
         for field, raw in table.fields.items():
             if not field.startswith("match_"):
                 continue
-            _, home, away = field.upper().split("_")
-            mid = f"{club_id(home)}-{club_id(away)}"
+            try:
+                _, home, away = field.upper().split("_")
+                mid = f"{club_id(home)}-{club_id(away)}"
+            except ValueError as exc:
+                if warnings is None:
+                    raise
+                warnings.append(f"Ignored malformed English grid key {field}: {exc}")
+                continue
             value = next(links(raw), ("", raw))[1]
             if not value or re.fullmatch("[A-Za-z]", value):
                 results[mid] = None
             else:
                 match = re.fullmatch(r"(\d+)\s*[-–]\s*(\d+)", value)
                 if not match:
-                    raise ValueError(f"{mid}: invalid grid cell {raw!r}")
+                    if warnings is None:
+                        raise ValueError(f"{mid}: invalid grid cell {raw!r}")
+                    warnings.append(f"{mid}: ignored invalid grid cell {raw!r}")
+                    results[mid] = None
+                    continue
                 results[mid] = tuple(map(int, match.groups()))
     return results
 
@@ -69,25 +80,33 @@ def scorers(raw: str) -> list[dict]:
     return sorted(events, key=lambda e: (e["player"], e["minute"], e["kind"]))
 
 
-def match_boxes(text: str, team: str) -> list[dict]:
+def match_boxes(text: str, team: str, warnings: list[str] | None = None) -> list[dict]:
     boxes = []
     for box in templates(league_text(NOISE.sub("", text)), "Incontro di club"):
-        f = box.fields
-        home, away = (club_id(f["squadra " + side]) for side in "12")
-        if team not in (home, away) or home not in CLUBS or away not in CLUBS:
-            raise ValueError(f"{team}: unexpected league box {home}-{away}")
-        values = [f.get("punteggio " + side, "") for side in "12"]
-        result = None if values == ["", ""] else score([int(v) for v in values])
-        dm = re.fullmatch(r"(\d+)[º°]?\s+([a-z]+)", f.get("giornomese", "").lower())
-        day = None
-        if dm and f.get("anno", "").isdecimal():
-            day = date(int(f["anno"]), MONTHS.index(dm[2]) + 1, int(dm[1])).isoformat()
-        round_num = re.search(r"\d+", f.get("turno", ""))
-        boxes.append(dict(id=f"{home}-{away}", team=team, date=day, score=result,
-                          matchday=int(round_num[0]) if round_num else None,
-                          scorers={k: scorers(f.get("marcatori " + side, ""))
-                                   for k, side in (("home", "1"), ("away", "2"))}))
+        try:
+            boxes.append(parse_box(box.fields, team))
+        except (KeyError, ValueError, IndexError) as exc:
+            if warnings is None:
+                raise
+            warnings.append(f"{team}: ignored malformed match box ({exc})")
     return boxes
+
+
+def parse_box(f: dict, team: str) -> dict:
+    home, away = (club_id(f["squadra " + side]) for side in "12")
+    if team not in (home, away) or home not in CLUBS or away not in CLUBS:
+        raise ValueError(f"{team}: unexpected league box {home}-{away}")
+    values = [f.get("punteggio " + side, "") for side in "12"]
+    result = None if values == ["", ""] else score([int(v) for v in values])
+    dm = re.fullmatch(r"(\d+)[º°]?\s+([a-z]+)", f.get("giornomese", "").lower())
+    day = None
+    if dm and f.get("anno", "").isdecimal():
+        day = date(int(f["anno"]), MONTHS.index(dm[2]) + 1, int(dm[1])).isoformat()
+    round_num = re.search(r"\d+", f.get("turno", ""))
+    return dict(id=f"{home}-{away}", team=team, date=day, score=result,
+                      matchday=int(round_num[0]) if round_num else None,
+                      scorers={k: scorers(f.get("marcatori " + side, ""))
+                               for k, side in (("home", "1"), ("away", "2"))})
 
 
 def fixtures(raw: dict) -> list[dict]:
@@ -106,7 +125,11 @@ def combine(fixture: dict, primary: tuple | None, boxes: list[dict], warnings: l
     boxes = sorted(boxes, key=lambda b: b["team"] != fixture["home"])
     for b in boxes:
         sources["Italian " + b["team"]] = b["score"]
-    result = next((s for s in [primary, *(b["score"] for b in boxes), fixture["score"]] if s is not None), None)
+    votes = Counter(s for s in sources.values() if s is not None)
+    home = sources.get("Italian " + fixture["home"])
+    away = sources.get("Italian " + fixture["away"])
+    preference = [home if home == away else None, primary, home, away, fixture["score"]]
+    result = max((s for s in preference if s is not None), key=votes.get, default=None)
     if len({s for s in sources.values() if s is not None}) > 1 or (result and primary is None):
         warnings.append(f"{mid}: scores {sources}")
     if {b["team"] for b in boxes} != {fixture["home"], fixture["away"]} or len(boxes) != 2:

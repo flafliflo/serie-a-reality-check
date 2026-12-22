@@ -194,3 +194,47 @@ def test_replacement_failure_rolls_back(monkeypatch, tmp_path, inputs):
     with pytest.raises(OSError, match="locked destination"):
         build_data.build(tmp_path, out, True)
     assert {p.name: p.read_bytes() for p in out.iterdir()} == before
+
+
+@pytest.mark.parametrize(("english","italian","feed","winner"), [
+    ((0,10), [(4,0),(4,0)], None, (4,0)),
+    ((0,10), [(4,0),(4,0)], (0,10), (4,0)),
+    ((2,1), [(0,0),(2,1)], (0,0), (2,1)),
+    ((1,1), [(0,0),(2,1)], (3,0), (1,1)),
+    (None, [(0,0),(2,1)], (2,1), (2,1)),
+])
+def test_votes(english, italian, feed, winner):
+    f = dict(id="ATA-BOL", home="ATA", away="BOL", round="Matchday 1", date="2026-08-22", score=feed)
+    boxes = [dict(team=t, score=s, date=None, matchday=1, scorers={"home":[],"away":[]})
+             for t,s in zip(("ATA","BOL"),italian)]
+    warnings = []
+    m = combine(f,english,boxes,warnings)
+    assert (m["homeGoals"],m["awayGoals"]) == winner
+    assert any("scores" in w for w in warnings)
+
+
+def test_independent_page_recovery(inputs):
+    good = build_data.documents(inputs,{})
+    def damage(title):
+        page, = [p for p in inputs[0] if p["title"]==title]
+        page["revisions"][0]["slots"]["main"]["content"] = "{{broken"
+    damage(CLUBS["ATA"].title(2026))
+    damage(CLUBS["BOL"].title(2025))
+    with pytest.raises(ValueError,match="no prior player data"):
+        build_data.documents(inputs,{})
+    recovered = build_data.documents(inputs,good["season"],good["players"])
+    assert recovered["players"] == good["players"]
+    assert sum("retained previous" in w for w in recovered["validation"]["warnings"]) == 2
+    damage(CLUBS["COM"].title(2026))
+    damage(CLUBS["INT"].title(2026))
+    with pytest.raises(ValueError,match="three clubs"):
+        build_data.documents(inputs,good["season"],good["players"])
+
+
+def test_malformed_cell_and_box():
+    warnings = []
+    text = "{{#invoke:Sports table|main|match_ATA_BOL=oops|match_BOL_ATA=1–0}}"
+    assert grid(text,warnings)=={"ATA-BOL":None,"BOL-ATA":(1,0)}
+    boxes = match_boxes("=== Serie A ===\n{{Incontro di club|Sport=calcio}}"
+                        "{{Incontro di club|Squadra 1=Atalanta|Squadra 2=Bologna}}","ATA",warnings)
+    assert len(boxes)==1 and len(warnings)==2

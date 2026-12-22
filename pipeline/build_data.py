@@ -23,11 +23,17 @@ def source(name: str, url: str, licence: str, timestamp: str | None = None) -> d
     return dict(name=name, url=url, licence=licence, revisionTimestamp=timestamp)
 
 
-def documents(inputs: tuple, previous: dict) -> dict[str, dict]:
+def documents(inputs: tuple, previous: dict, old_players: dict | None = None) -> dict[str, dict]:
     pages, league, feeds = inputs
     warnings, sources, players = [], [], []
     teams = []
     boxes, prior = defaultdict(list), defaultdict(list)
+    old_players = old_players or {}
+    old_rows = defaultdict(list)
+    for record in old_players.get("players", []):
+        old_rows[record["teamId"]].append(record)
+    prior_pages = {}
+    failed = set()
     expected = {c.title(2026) for c in CLUBS.values()} | {f"{p} 2025-2026" for p in PRIOR_PAGES}
     if len(pages) != len(expected) or {p["title"] for p in pages} != expected:
         raise ValueError("Missing, duplicate or unexpected Italian club page")
@@ -35,26 +41,46 @@ def documents(inputs: tuple, previous: dict) -> dict[str, dict]:
         title = page["title"]
         base, season = title.rsplit(" ", 1)
         team = PRIOR_PAGES[base]
-        rev = page["revisions"][0]
-        text = rev["slots"]["main"]["content"]
+        rev = (page.get("revisions") or [{}])[0]
+        text = rev.get("slots", {}).get("main", {}).get("content") or ""
         current = season == "2026-2027"
-        competition, rows = player_rows(text, team, include_squad=current, warnings=warnings)
+        try:
+            competition, rows = player_rows(text, team, include_squad=current, warnings=warnings)
+            if current and (competition != "Serie A" or not any(r["apps"] is not None for r in rows)):
+                raise ValueError("missing Serie A statistics")
+            if not current and not rows and old_players.get("priorPages", {}).get(team, {}).get("rows"):
+                raise ValueError("previously populated prior-season table is empty")
+        except (ValueError, IndexError, KeyError) as exc:
+            failed.add(team)
+            if len(failed) > 3:
+                raise ValueError("Player tables failed for more than three clubs") from exc
+            if current and old_rows[team]:
+                competition, rows = "Serie A", [r.copy() for r in old_rows[team]]
+            elif not current and team in old_players.get("priorPages", {}):
+                saved = old_players["priorPages"][team]
+                competition, rows = saved["competition"], saved["rows"]
+            else:
+                raise ValueError(f"{title}: no prior player data for fallback") from exc
+            warnings.append(f"{title}: retained previous player records ({exc})")
         sources.append(source(title, "https://it.wikipedia.org/wiki/" + quote(title.replace(" ", "_")),
-                              "CC BY-SA 4.0", rev["timestamp"]))
+                              "CC BY-SA 4.0", rev.get("timestamp")))
         if current:
             if competition != "Serie A":
                 raise ValueError(f"{title}: expected Serie A statistics")
             teams.append(CLUBS[team].public())
             players.extend(rows)
-            for box in match_boxes(text, team):
+            for box in match_boxes(text, team, warnings):
                 boxes[box["id"]].append(box)
         else:
+            prior_pages[team] = dict(competition=competition, rows=rows)
             if len(rows) < 18:
                 warnings.append(f"{title}: only {len(rows)} prior-season player records")
             for row in rows:
                 if row["apps"] is not None:
                     prior[row["target"]].append((competition, row))
     for p in players:
+        if "target" not in p:
+            continue  # A retained current record already contains its prior-season join.
         spells = prior.get(p.pop("target"), [])
         p["lastSeason"] = None
         if spells:
@@ -67,7 +93,7 @@ def documents(inputs: tuple, previous: dict) -> dict[str, dict]:
                 warnings.append(f"{p['id']}: prior appearances in multiple competitions")
     sources.append(source(league["title"], f"https://en.wikipedia.org/?oldid={league['revid']}", "CC BY-SA 4.0",
                           league.get("revisionTimestamp")))
-    scores = grid(league["wikitext"])
+    scores = grid(league["wikitext"], warnings)
     matches, history = [], []
     for (season, tier), raw in sorted(feeds.items()):
         rows = fixtures(raw)
@@ -75,9 +101,11 @@ def documents(inputs: tuple, previous: dict) -> dict[str, dict]:
         sources.append(source(f"openfootball {comp} {season}", FEEDS[season, tier], "Public domain (CC0)"))
         if season == SEASON and tier == 1:
             ids = {r["id"] for r in rows}
-            if ids != scores.keys() or boxes.keys() - ids:
+            if scores.keys() - ids or boxes.keys() - ids or not scores:
                 raise ValueError("Grid, Italian boxes or fixtures contain inconsistent match identities")
-            matches = [combine(r, scores[r["id"]], boxes[r["id"]], warnings) for r in rows]
+            for mid in sorted(ids - scores.keys()):
+                warnings.append(f"{mid}: missing English grid cell")
+            matches = [combine(r, scores.get(r["id"]), boxes[r["id"]], warnings) for r in rows]
         else:
             missing = [r["id"] for r in rows if r["score"] is None]
             if missing:
@@ -90,7 +118,7 @@ def documents(inputs: tuple, previous: dict) -> dict[str, dict]:
     matches.sort(key=lambda m: (m["matchday"], m["id"]))
     report = validate(teams, matches, players, previous, warnings)
     return {"season": dict(season=SEASON, sources=sources, teams=teams, matches=matches),
-            "players": dict(players=players), "history": dict(columns=["date", "round", "home", "away", "homeGoals", "awayGoals"],
+            "players": dict(players=players, priorPages=prior_pages), "history": dict(columns=["date", "round", "home", "away", "homeGoals", "awayGoals"],
                                                                seasons=history), "validation": report}
 
 
@@ -122,19 +150,27 @@ def build(cache: Path, out: Path, offline: bool) -> bool:
 def build_locked(cache: Path, out: Path, offline: bool) -> bool:
     season_file = out / "season.json"
     old = json.loads(season_file.read_bytes()) if season_file.exists() else {}
-    docs = documents(load(cache, offline), old)
+    pf = out / "players.json"
+    docs = documents(load(cache, offline), old, json.loads(pf.read_bytes()) if pf.exists() else {})
     docs["season"]["generatedAt"] = old.get("generatedAt")
+    return publish(out, docs, timestamp=True)
+
+
+def publish(out: Path, docs: dict[str, dict], timestamp: bool = False) -> bool:
+    """Caller holds publication_lock for the complete read/compute/write cycle."""
     changed = {k for k, v in docs.items() if not (out / f"{k}.json").exists()
                or (out / f"{k}.json").read_bytes() != encode(v)}
-    if not changed and old.get("generatedAt"):
+    if not changed:
         return False
-    docs["season"]["generatedAt"] = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    if timestamp:
+        docs["season"]["generatedAt"] = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+        changed.add("season")
     out.mkdir(parents=True, exist_ok=True)
     staged = {}
     backups = {}
     published = []
     try:
-        for k in sorted(changed | {"season"}):
+        for k in sorted(changed):
             with NamedTemporaryFile(dir=out, delete=False) as tmp:
                 staged[k] = Path(tmp.name)
                 tmp.write(encode(docs[k]))

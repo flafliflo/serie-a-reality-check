@@ -84,6 +84,8 @@ def player_rows(text: str, team: str, include_squad: bool = False,
         players.append(dict(target=identity, id=f"{team}:{target.replace(' ', '_')}", name=display,
                             teamId=team, **metadata, leftClub=departed, apps=apps, goals=goals,
                             conceded=conceded, yellow=yellow, red=red))
+        if member in squad and member != target:
+            players[-1]["squadTarget"] = member
     if include_squad:
         if warnings is not None and unmatched:
             warnings.append(f"{team}: {len(unmatched)} statistics rows without a squad match: {', '.join(unmatched)}")
