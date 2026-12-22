@@ -57,8 +57,8 @@ Results and player statistics come from [Italian](https://it.wikipedia.org/wiki/
 `data/` that contain them are shared under the same licence. Page links and revisions are listed in `data/season.json`.
 Fixtures and past seasons come from [openfootball](https://github.com/openfootball/football.json), public domain.
 Videos and photos are listed with their authors and licences in [web/SOURCES.md](web/SOURCES.md).
-Club crests are trademarks of their clubs. Not all of them are the current ones: where no free file was found, the site
-shows a real former crest or a drawing of our own. [web/logos/SOURCES.md](web/logos/SOURCES.md) has the details.
+Club crests are trademarks of their clubs. Nine of them have no free licence and are not covered by the
+licences here. [web/logos/SOURCES.md](web/logos/SOURCES.md) has the details.
 The Inter typeface is under the SIL Open Font License.
 
 An independent fan project, not connected to Lega Serie A or any club. Not betting advice.

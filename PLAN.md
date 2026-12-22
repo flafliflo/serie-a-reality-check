@@ -48,8 +48,8 @@ same data from the same pages. One model now serves both the server and the live
 
 - Opening scenes: freely licensed videos from Wikimedia Commons, edited, with the odds drawn on top.
 - Serie A clips: official videos in YouTube's own player, loaded only after a click. Nothing is copied.
-- Crests: a current logo only where its shape is not protected. Otherwise a former crest or a drawing of our own. Another
-  file for a club can be placed in `web/logos/`.
+- Crests: the current logo where we have a file, otherwise a former crest or a drawing of our own. A file for a club can
+  be placed in `web/logos/`.
 
 ## Main risks
 
