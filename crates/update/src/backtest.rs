@@ -201,11 +201,11 @@ fn preseason(g: &Games, year: i32, cfg: &Settings, tables: &Tables, rules: &Rule
 }
 
 /// Compares the scoring rates known in August with a plain average per position.
-fn player_check(players: &Players, season: &Season) -> Value {
+fn player_check(players: &Players, season: &Season, rules: &Rules) -> Value {
     let level = Pair { p_home: 0., p_draw: 0., p_away: 0., exp_home: 1., exp_away: 1., cs_home: 0., cs_away: 0. };
     let ids = || season.teams.iter().map(|t| t.id.clone());
     let pairs = ids().map(|t| (t.clone(), ids().filter(|o| *o != t).map(|o| (o, level.clone())).collect())).collect();
-    let p = project(players, season, &pairs, &Map::new());
+    let p = project(players, season, &pairs, &Map::new(), rules);
     let deviance = |goals: f64, expected: f64| 2. * (if goals > 0. { goals * (goals / expected).ln() } else { 0. } - goals + expected);
     let (mut own, mut plain) = (vec![], vec![]);
     for row in &players.players {
@@ -268,7 +268,7 @@ pub fn run(history: &History, season: &Season, players: &Players, rules: &Rules)
         "eloTuning": elos.iter().map(|(v, k, d)| json!({"logLoss": v, "k": k, "draw": d})).collect::<Vec<_>>(),
         "evaluation": evaluation,
         "preseason": before,
-        "playerCheck": player_check(players, season),
+        "playerCheck": player_check(players, season, rules),
     }))
 }
 

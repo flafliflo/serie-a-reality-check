@@ -5,7 +5,6 @@ use crate::types::{History, Season};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-pub const CUTOFF: &str = "2026-08-22";
 /// Year in which the forecast season starts.
 pub const THIS_YEAR: i32 = 2026;
 
@@ -15,6 +14,11 @@ pub struct Settings {
     pub half_life: f64,
     pub shrinkage: f64,
     pub drift: f64,
+}
+
+/// Day of the first match. What happened before it is known to the preseason forecast.
+pub fn first_day(season: &Season) -> &str {
+    season.matches.iter().map(|m| m.date.as_str()).min().expect("a season has matches")
 }
 
 /// Days since 1 January 1970 for an ISO date.

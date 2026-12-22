@@ -13,7 +13,7 @@ GitHub Actions, six times a day -> crates/update -> data/*.json -> crates/xtask 
 
 The code is a Rust workspace:
 
-- `crates/update` reads Wikipedia and openfootball, compares the sources and refuses incomplete data. It also collects transfers and careers, runs the model and writes `data/`.
+- `crates/update` reads Wikipedia, OpenLigaDB and openfootball, compares the sources and refuses incomplete data. It also collects transfers and careers, runs the model and writes `data/`, one folder per competition. If one competition fails, the others are still updated.
 - `crates/model` fits a Dixon-Coles model, simulates 50,000 seasons and projects each player. This runs on GitHub's server.
 - `crates/web` is the site, made with Leptos and compiled to WebAssembly. It uses the same model to play the rest of the season 10,000 times live in the browser, with your own picks for the next games.
 - `crates/xtask` builds the site into `dist/` and serves it on your computer.
@@ -37,8 +37,8 @@ cargo run --release -p xtask -- serve
 The first line fetches new data and can be left out, because `data/` is part of the repository. The site is then on
 http://localhost:5190.
 
-Tests: `cargo test --release -p model -p update` and `cargo test -p web`. To repeat the accuracy check, which rewrites `data/backtest.json`:
-`cargo run --release -p update -- backtest`.
+Tests: `cargo test --release -p model -p update` and `cargo test -p web`. To repeat the accuracy check, which rewrites `backtest.json` of a competition:
+`cargo run --release -p update -- backtest serie-a`.
 
 The model is explained in [crates/model/README.md](crates/model/README.md), the decisions behind the project in
 [PLAN.md](PLAN.md).
@@ -51,14 +51,20 @@ December 2026 from matches played before 22 August 2026. Accuracy figures are on
 
 ## Sources and licence
 
-Results and player statistics come from [Italian](https://it.wikipedia.org/wiki/Serie_A_2026-2027) and
+Results and player statistics of the Serie A come from [Italian](https://it.wikipedia.org/wiki/Serie_A_2026-2027) and
 [English](https://en.wikipedia.org/wiki/2026%E2%80%9327_Serie_A) Wikipedia under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were combined and recalculated, and the files in
-`data/` that contain them are shared under the same licence. Page links and revisions are listed in `data/season.json`.
+`data/` that contain them are shared under the same licence. Page links and revisions are listed in the `season.json` of each folder.
 Fixtures and past seasons come from [openfootball](https://github.com/openfootball/football.json), public domain.
 
-Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills `data/statistics.json`, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
-`data/clips.json` holds the seconds at which each goal starts and ends in the official video of its match. They were noted by hand up to matchday 16; a goal without an entry simply has no button.
+Fixtures, results and part of the scorers of the Premier League and the Bundesliga: Data from
+[OpenLigaDB](https://www.openligadb.de), licensed under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+They were checked against the match reports in the clubs' season articles. The results and dates in
+`data/premier-league` and `data/bundesliga` are shared under the same licence. Squads, appearances and scorers there come
+from the season articles in the English Wikipedia, under CC BY-SA 4.0.
+
+Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, and counts appearances from line-ups for clubs without a table of them, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
+`data/serie-a/clips.json` holds the seconds at which each goal starts and ends in the official video of its match. They were noted by hand up to matchday 16; a goal without an entry simply has no button.
 
 `data/tour.json` lists the photos shown after a stadium flight: the stands, a landmark and the town, per home club.
 

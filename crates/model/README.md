@@ -2,7 +2,7 @@
 
 `cargo run --release -p update` fetches the sources and recalculates everything. With `-- --offline` it uses the pages
 saved in `.cache/raw`. `cargo run --release -p update -- backtest` repeats the tuning and the accuracy check. A normal
-update reads its settings from the committed `data/backtest.json`.
+update reads its settings from the committed `data/<competition>/backtest.json`.
 
 The same code runs in two places: once per update on GitHub's server, and in the visitor's browser for the live
 simulation.

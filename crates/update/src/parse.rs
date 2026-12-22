@@ -204,6 +204,9 @@ pub struct Match {
     pub home_goals: Option<u8>,
     pub away_goals: Option<u8>,
     pub scorers: Option<Scorers>,
+    /// Exact start in UTC, once it is fixed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kickoff: Option<String>,
 }
 
 /// Settles on one result per match. The score most sources agree on wins.
@@ -266,6 +269,7 @@ pub fn combine(f: &Fixture, grid: Option<Score>, boxes: &[MatchBox], warnings: &
         home_goals: result.map(|s| s.0),
         away_goals: result.map(|s| s.1),
         scorers: selected.cloned(),
+        kickoff: None,
     })
 }
 

@@ -8,7 +8,7 @@ use std::{fs, io::{Read, Write}, net::TcpListener, path::{Path, PathBuf}, proces
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 fn read<T: DeserializeOwned>(name: &str) -> Result<T> {
-    let path = format!("data/{name}.json");
+    let path = format!("data/serie-a/{name}.json");
     let bytes = fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
     Ok(serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?)
 }
@@ -51,9 +51,9 @@ fn site_data() -> Result<(Site, Map<Career>)> {
         return Err("the season data is incomplete".into());
     }
     // Written by `update -- stats`. The site works without it.
-    let mut extra: model::live::Statistics = if Path::new("data/statistics.json").exists() { read("statistics")? } else { Default::default() };
-    let clips = read_clips(Path::new("data/clips.json"))?;
-    let mut videos = read_videos(Path::new("data/videos.json"))?;
+    let mut extra: model::live::Statistics = if Path::new("data/serie-a/statistics.json").exists() { read("statistics")? } else { Default::default() };
+    let clips = read_clips(Path::new("data/serie-a/clips.json"))?;
+    let mut videos = read_videos(Path::new("data/serie-a/videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
         let score = m.score();
         let scorers = m.scorers.unwrap_or_default();

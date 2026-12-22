@@ -5,60 +5,60 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
-const SEASON: &str = "2026-27";
-const WIKI: &str = "CC BY-SA 4.0";
+pub const SEASON: &str = "2026-27";
+pub const WIKI: &str = "CC BY-SA 4.0";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
-    name: String,
-    url: String,
-    licence: &'static str,
-    revision_timestamp: Option<String>,
+    pub name: String,
+    pub url: String,
+    pub licence: &'static str,
+    pub revision_timestamp: Option<String>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SeasonFile {
-    season: &'static str,
-    sources: Vec<Source>,
-    teams: Vec<Value>,
+    pub season: &'static str,
+    pub sources: Vec<Source>,
+    pub teams: Vec<Value>,
     pub matches: Vec<Match>,
     pub generated_at: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct PriorPage {
-    competition: String,
-    rows: Vec<Row>,
+    pub competition: String,
+    pub rows: Vec<Row>,
 }
 
 #[derive(Clone, Default, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct PlayersFile {
     pub players: Vec<Row>,
-    prior_pages: BTreeMap<String, PriorPage>,
+    pub prior_pages: BTreeMap<String, PriorPage>,
 }
 
 #[derive(Serialize)]
 pub struct HistoryFile {
-    columns: [&'static str; 6],
-    seasons: Vec<PastSeason>,
+    pub columns: [&'static str; 6],
+    pub seasons: Vec<PastSeason>,
 }
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct PastSeason {
-    season: String,
-    competition: &'static str,
-    fixtures: usize,
-    missing_results: usize,
-    results: Vec<(String, String, String, String, u8, u8)>,
+pub struct PastSeason {
+    pub season: String,
+    pub competition: &'static str,
+    pub fixtures: usize,
+    pub missing_results: usize,
+    pub results: Vec<(String, String, String, String, u8, u8)>,
 }
 
 #[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ClubCheck {
+pub struct ClubCheck {
     played: u32,
     wins: u32,
     draws: u32,
@@ -79,9 +79,9 @@ struct ClubCheck {
 
 #[derive(Serialize)]
 pub struct Report {
-    totals: Value,
+    pub totals: Value,
     pub warnings: Vec<String>,
-    clubs: BTreeMap<&'static str, ClubCheck>,
+    pub clubs: Value,
 }
 
 pub struct Documents {
@@ -99,7 +99,7 @@ pub struct Previous {
 }
 
 /// Percent-encoding for a path. Letters, digits and `_.-~/` stay.
-fn quote(text: &str) -> String {
+pub fn quote(text: &str) -> String {
     text.bytes().map(|b| if b.is_ascii_alphanumeric() || b"_.-~/".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
@@ -265,7 +265,7 @@ fn validate(matches: &[Match], players: &[Row], previous: &Previous, mut warning
         clubs.insert(club, t);
     }
     warnings.sort();
-    Ok(Report { totals: json!({"teams": CLUBS.len(), "matches": matches.len(), "played": played.len(), "players": players.len()}), warnings, clubs })
+    Ok(Report { totals: json!({"teams": CLUBS.len(), "matches": matches.len(), "played": played.len(), "players": players.len()}), warnings, clubs: serde_json::to_value(clubs)? })
 }
 
 #[cfg(test)]

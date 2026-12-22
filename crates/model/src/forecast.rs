@@ -1,5 +1,5 @@
 //! Builds the published forecast: one fit and 50,000 seasons per matchday.
-use crate::fit::{CUTOFF, Games, Likelihood, Posterior, Settings, THIS_YEAR, day_number, fit};
+use crate::fit::{Games, Likelihood, Posterior, Settings, THIS_YEAR, day_number, first_day, fit};
 use crate::math::round;
 use crate::rules::Rules;
 use crate::sim::{Scores, Simulator, State, Tie, run_parallel, win_points};
@@ -18,7 +18,7 @@ pub fn forecast(history: &History, season: &Season, rules: &Rules, cfg: &Setting
     let prior = games.prior(THIS_YEAR, &ids, cfg.shrinkage);
     let played: Vec<&Match> = season.matches.iter().filter(|m| m.score().is_some()).collect();
     let latest = played.iter().map(|m| m.matchday).max().unwrap_or(0);
-    let cutoff = day_number(CUTOFF);
+    let cutoff = day_number(first_day(season));
     let rounds: Vec<usize> = games.list.iter().map(|g| {
         let same = |m: &&&Match| m.home == games.codes[g.h] && m.away == games.codes[g.a];
         if g.year == THIS_YEAR { played.iter().find(same).map_or(0, |m| m.matchday) } else { 0 }
@@ -114,7 +114,7 @@ pub fn forecast(history: &History, season: &Season, rules: &Rules, cfg: &Setting
         matchday: latest,
         draws,
         model_version: "dc-2".into(),
-        preseason: Preseason { reconstructed: true, cutoff: CUTOFF.into(), teams: preseason },
+        preseason: Preseason { reconstructed: true, cutoff: first_day(season).into(), teams: preseason },
         current: Current { teams: current },
         snapshots,
         performance,
@@ -137,7 +137,7 @@ mod tests {
                 let k = 1 + i / 5;
                 let score = (k <= 2).then_some((if changed && i == 6 { 8 } else { (i % 3) as u8 }, 0));
                 results.push(("2025-10-01".into(), "Matchday 1".into(), h.into(), a.into(), (i % 3) as u8, (i / 2 % 3) as u8));
-                matches.push(Match { id: format!("{h}-{a}"), matchday: k, date: format!("2026-09-0{k}"), home: h.into(), away: a.into(), home_goals: score.map(|s| s.0), away_goals: score.map(|s| s.1), scorers: None });
+                matches.push(Match { id: format!("{h}-{a}"), matchday: k, date: format!("2026-09-0{k}"), kickoff: None, home: h.into(), away: a.into(), home_goals: score.map(|s| s.0), away_goals: score.map(|s| s.1), scorers: None });
             }
         }
         let teams = codes.iter().map(|c| Team { id: c.to_string(), name: c.to_string(), colors: vec![] }).collect();

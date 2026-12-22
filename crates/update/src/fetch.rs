@@ -1,7 +1,7 @@
 //! Loads the source pages, politely and with a bounded number of retries.
-use crate::{Result, clubs};
+use crate::{Result, abroad, clubs, leagues};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, path::Path, time::Duration};
 
 const AGENT: &str = "football-forecast-updater/2.0 (open-source static site)";
 pub const IT: &str = "https://it.wikipedia.org/w/api.php";
@@ -208,6 +208,50 @@ pub fn load(web: &Web, cache: Option<&Path>) -> Result<Inputs> {
         }
     }
     Ok(Inputs { pages, league, feeds })
+}
+
+/// The sources of a league abroad. Last season's articles are only read for clubs that are not in `known`.
+/// `cache` keeps answers in a folder, for work on the reader.
+pub fn abroad(web: &Web, league: &leagues::League, known: &BTreeSet<String>, cache: Option<&Path>) -> Result<abroad::Inputs> {
+    let get = |name: &str, load: &dyn Fn() -> Result<Value>| -> Result<Value> {
+        let Some(path) = cache.map(|c| c.join(format!("{}-{name}.json", league.rules.id))) else { return load() };
+        if path.exists() {
+            return Ok(serde_json::from_slice(&std::fs::read(path)?)?);
+        }
+        let value = load()?;
+        std::fs::write(path, serde_json::to_vec(&value)?)?;
+        Ok(value)
+    };
+    let matches = get("matches", &|| web.json(&format!("https://api.openligadb.de/getmatchdata/{}/2026", league.feed), &[]))?;
+    let mut past = vec![];
+    for year in 2021..=2025 {
+        let season = format!("{year}-{}", (year + 1) % 100);
+        let data = get(&season, &|| web.json(&abroad::past_url(&season, league.past), &[]))?;
+        past.push((season, data));
+    }
+    let missing = league.articles().iter().any(|(id, now, _)| !now && !known.contains(*id));
+    let below = if missing { Some(get("below", &|| web.json(&abroad::past_url("2025-26", league.below_past), &[]))?) } else { None };
+    let titles: Vec<String> = league.articles().into_iter().filter(|(id, now, _)| *now || !known.contains(*id)).map(|a| a.2).chain(league.squads.iter().map(|s| s.1.to_string())).collect();
+    let pages = get("pages", &|| Ok(Value::Array(titles.chunks(12).map(|part| english(web, part)).collect::<Result<Vec<_>>>()?.into_iter().flatten().collect())))?;
+    let pages = pages.as_array().into_iter().flatten().map(|p| Page { title: p["title"].as_str().unwrap_or_default().into(), timestamp: p["timestamp"].as_str().map(String::from), text: p["text"].as_str().unwrap_or_default().into() }).collect();
+    Ok(abroad::Inputs { matches, past, below, pages })
+}
+
+/// English articles under the requested titles. Missing ones are left out.
+fn english(web: &Web, titles: &[String]) -> Result<Vec<Value>> {
+    let mut form = params(&[("action", "query"), ("prop", "revisions"), ("rvprop", "content|timestamp"), ("rvslots", "main"), ("redirects", "1"), ("titles", &titles.join("|"))]);
+    let (mut found, mut moved) = (BTreeMap::new(), BTreeMap::new());
+    for _ in 0..20 {
+        let payload = web.json(EN, &form)?;
+        for m in payload["query"]["redirects"].as_array().into_iter().flatten() {
+            moved.insert(m["to"].as_str().unwrap_or_default().to_string(), m["from"].as_str().unwrap_or_default().to_string());
+        }
+        found.extend(pages_of(&payload).map(page_of).filter(|p| !p.text.is_empty()).map(|p| (p.title.clone(), p)));
+        if !follow(&mut form, &payload) {
+            break;
+        }
+    }
+    Ok(found.into_values().map(|p| serde_json::json!({"title": moved.get(&p.title).unwrap_or(&p.title), "timestamp": p.timestamp, "text": p.text})).collect())
 }
 
 /// Lead texts of player articles by requested title. Missing ones are normal for young players.

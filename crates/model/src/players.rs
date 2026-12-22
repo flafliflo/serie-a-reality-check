@@ -1,11 +1,11 @@
 //! Scoring rates per appearance: position average, then last season, then this one.
 use crate::math::{gamma_quantile, ln_gamma, minimise, nbinom_at_least, round};
-use crate::types::*;
+use crate::{rules::Rules, types::*};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use unicode_normalization::UnicodeNormalization;
 
-/// Assumed worth of a Serie B goal. We could not measure it.
-const SERIE_B: f64 = 0.70;
+/// Assumed worth of a goal in the second division. We could not measure it.
+const SECOND_TIER: f64 = 0.70;
 
 /// Name without a trailing disambiguation such as "(footballer)".
 pub fn plain(name: &str) -> &str {
@@ -24,10 +24,10 @@ fn id_name(id: &str) -> String {
     id.split_once(':').map_or("", |p| p.1).replace('_', " ")
 }
 
-fn priors(data: &Players) -> Map<PositionPrior> {
+fn priors(data: &Players, rules: &Rules) -> Map<PositionPrior> {
     let current: HashMap<String, &str> = data.players.iter().filter_map(|p| Some((id_name(&p.id), p.position.as_deref()?))).collect();
     let mut pooled: BTreeMap<&str, (u32, u32, Option<&str>)> = BTreeMap::new();
-    for row in data.prior_pages.values().filter(|p| p.competition == "Serie A").flat_map(|p| &p.rows) {
+    for row in data.prior_pages.values().filter(|p| p.competition == rules.name).flat_map(|p| &p.rows) {
         let Some(apps) = row.apps.filter(|a| *a > 0) else { continue };
         let total = pooled.entry(&row.target).or_default();
         total.0 += row.goals.unwrap_or(0);
@@ -64,8 +64,8 @@ fn confidence(apps: u32, cv: f64) -> Confidence {
 }
 
 /// `defence_cv` is how uncertain each club's defence is. It stands in for the goalkeeper's own rating.
-pub fn project(data: &Players, season: &Season, pairs: &Map<Map<Pair>>, defence_cv: &Map<f64>) -> Projections {
-    let groups = priors(data);
+pub fn project(data: &Players, season: &Season, pairs: &Map<Map<Pair>>, defence_cv: &Map<f64>, rules: &Rules) -> Projections {
+    let groups = priors(data, rules);
     let means: Map<f64> = pairs.iter().map(|(t, own)| {
         let rates: Vec<f64> = own.iter().flat_map(|(o, p)| [p.exp_home, pairs[o][t].exp_away]).collect();
         (t.clone(), rates.iter().sum::<f64>() / rates.len() as f64)
@@ -92,7 +92,7 @@ pub fn project(data: &Players, season: &Season, pairs: &Map<Map<Pair>>, defence_
         let (mut shape, mut beta) = (prior.mean * prior.strength, prior.strength);
         if let Some(last) = &p.last_season {
             beta += f64::from(last.apps);
-            shape += f64::from(last.goals) * if last.competition == "Serie B" { SERIE_B } else { 1. };
+            shape += f64::from(last.goals) * if last.competition != rules.name { SECOND_TIER } else { 1. };
         }
         let before = shape / beta;
         let (a, g) = (f64::from(apps), f64::from(goals));
@@ -156,7 +156,7 @@ mod tests {
         let pair = Pair { p_home: 0.5, p_draw: 0.3, p_away: 0.2, exp_home: 1.5, exp_away: 1.1, cs_home: 0.3, cs_away: 0.2 };
         let pairs: Map<Map<Pair>> = [("A".into(), [("B".into(), pair.clone())].into()), ("B".into(), [("A".into(), pair)].into())].into();
         let season = Season { season: String::new(), teams: vec![], matches: vec![] };
-        let out = project(&data, &season, &pairs, &Map::new());
+        let out = project(&data, &season, &pairs, &Map::new(), &crate::rules::SERIE_A);
         let rate = out.players["A:Alice"].rates.as_ref().unwrap().current_rate;
         assert!(rate > 0. && rate < 0.5, "{rate}");
     }

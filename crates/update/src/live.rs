@@ -1,11 +1,10 @@
 //! Live scores and match statistics from Highlightly. The free plan allows 100 requests a day, so every request counts.
-use crate::{Result, clubs::CLUBS, iso};
-use model::live::*;
+use crate::{Result, iso};
+use model::{live::*, players::key};
 use serde_json::Value;
 use std::{collections::BTreeMap, path::Path, time::Duration};
 
 const BASE: &str = "https://soccer.highlightly.net";
-const LEAGUE: &str = "115669";
 const SEASON: &str = "2026";
 /// Requests that are never used, so that a manual run still works.
 const RESERVE: u32 = 8;
@@ -14,6 +13,25 @@ const SHIFT: u64 = 345 * 60;
 /// From kick-off to the final whistle, with added time.
 const GAME: u64 = 115 * 60;
 const LOOKS: u32 = 4;
+
+/// A competition as Highlightly knows it.
+pub struct Feed {
+    pub number: &'static str,
+    /// Id and name of every club.
+    pub clubs: Vec<(&'static str, &'static str)>,
+    /// Clubs whose appearances are counted from line-ups, because no table lists them.
+    pub counted: Vec<&'static str>,
+}
+
+impl Feed {
+    /// "1899 Hoffenheim" and "FC Koln" contain the names used here, "Bayern Munich" only the first word.
+    fn club(&self, name: &str) -> Option<&'static str> {
+        let name = key(name);
+        let whole = self.clubs.iter().find(|c| name.contains(&key(c.1)));
+        let mut first = self.clubs.iter().filter(|c| c.1.split(' ').next().is_some_and(|w| w.len() > 4 && name.contains(&key(w))));
+        whole.or_else(|| first.next().filter(|_| first.next().is_none())).map(|c| c.0)
+    }
+}
 
 pub struct Answer {
     pub status: u16,
@@ -75,16 +93,16 @@ impl Api {
         Err(format!("{path}: {reason}").into())
     }
 
-    fn day(&mut self, date: &str) -> Result<Vec<(u64, LiveGame)>> {
-        let page = self.get("/matches", &[("date", date), ("leagueId", LEAGUE), ("season", SEASON)])?;
-        Ok(page.iter().flat_map(|p| games(&p["data"])).collect())
+    fn day(&mut self, feed: &Feed, date: &str) -> Result<Vec<(u64, LiveGame)>> {
+        let page = self.get("/matches", &[("date", date), ("leagueId", feed.number), ("season", SEASON)])?;
+        Ok(page.iter().flat_map(|p| games(feed, &p["data"])).collect())
     }
 
-    fn season(&mut self) -> Result<Vec<(u64, LiveGame)>> {
+    fn season(&mut self, feed: &Feed) -> Result<Vec<(u64, LiveGame)>> {
         let mut all = vec![];
         for offset in ["0", "100", "200", "300"] {
-            let Some(page) = self.get("/matches", &[("leagueId", LEAGUE), ("season", SEASON), ("limit", "100"), ("offset", offset)])? else { break };
-            all.extend(games(&page["data"]));
+            let Some(page) = self.get("/matches", &[("leagueId", feed.number), ("season", SEASON), ("limit", "100"), ("offset", offset)])? else { break };
+            all.extend(games(feed, &page["data"]));
             if page["pagination"]["totalCount"].as_u64().unwrap_or(0) <= offset.parse::<u64>()? + 100 {
                 break;
             }
@@ -92,18 +110,32 @@ impl Api {
         Ok(all)
     }
 
-    fn figures(&mut self, number: u64, id: &str) -> Result<Figures> {
-        Ok(self.get(&format!("/statistics/{number}"), &[])?.map(|v| figures(&v, id)).unwrap_or_default())
+    fn figures(&mut self, feed: &Feed, number: u64, id: &str) -> Result<Figures> {
+        Ok(self.get(&format!("/statistics/{number}"), &[])?.map(|v| figures(feed, &v, id)).unwrap_or_default())
+    }
+
+    /// Statistics and everyone who played, with two requests.
+    fn details(&mut self, feed: &Feed, number: u64, id: &str) -> Result<(Figures, Option<Appearances>)> {
+        let Some(game) = self.get(&format!("/matches/{number}"), &[])? else { return Ok(Default::default()) };
+        let lineups = self.get(&format!("/lineups/{number}"), &[])?.unwrap_or_default();
+        Ok((figures(feed, &game[0]["statistics"], id), appearances(feed, &game[0]["events"], &lineups, id)))
     }
 }
 
-fn club(name: &str) -> Option<&'static str> {
-    let short = match name {
-        "AC Milan" => "Milan",
-        "AS Roma" => "Roma",
-        other => other,
+/// Starters and the players who came on. None unless both sides are complete.
+fn appearances(feed: &Feed, events: &Value, lineups: &Value, id: &str) -> Option<Appearances> {
+    let side = |club: &str, team: &Value| -> Option<Vec<String>> {
+        let mut out: Vec<String> = team["initialLineup"].as_array()?.iter().flat_map(|line| line.as_array().into_iter().flatten()).filter_map(|p| Some(p["name"].as_str()?.into())).collect();
+        if out.len() != 11 {
+            return None;
+        }
+        let changes = events.as_array()?.iter().filter(|e| e["type"] == "Substitution" && e["team"]["name"].as_str().and_then(|n| feed.club(n)) == Some(club));
+        // "substituted" is the player who comes on, "player" the one who goes.
+        out.extend(changes.filter_map(|e| Some(e["substituted"].as_str()?.to_string())));
+        Some(out)
     };
-    CLUBS.iter().find(|c| c.name == short).map(|c| c.id)
+    let (home, away) = id.split_once('-')?;
+    Some((side(home, &lineups["homeTeam"])?, side(away, &lineups["awayTeam"])?))
 }
 
 fn phase(text: &str) -> Phase {
@@ -118,9 +150,9 @@ fn phase(text: &str) -> Phase {
 }
 
 /// The games of an answer with their numbers. One that cannot be read is reported and left out.
-fn games(list: &Value) -> Vec<(u64, LiveGame)> {
+fn games(feed: &Feed, list: &Value) -> Vec<(u64, LiveGame)> {
     let read = |m: &Value| -> Option<(u64, LiveGame)> {
-        let side = |k: &str| club(m[k]["name"].as_str()?);
+        let side = |k: &str| feed.club(m[k]["name"].as_str()?);
         let kickoff = m["date"].as_str()?;
         seconds(kickoff)?;
         let score = m["state"]["score"]["current"].as_str().and_then(|s| {
@@ -146,9 +178,9 @@ fn games(list: &Value) -> Vec<(u64, LiveGame)> {
 }
 
 /// The figures the site shows. A figure that one side lacks is left out.
-fn figures(list: &Value, id: &str) -> Figures {
+fn figures(feed: &Feed, list: &Value, id: &str) -> Figures {
     let side = |id: &str| -> BTreeMap<String, f64> {
-        let team = list.as_array().into_iter().flatten().find(|t| t["team"]["name"].as_str().and_then(club) == Some(id));
+        let team = list.as_array().into_iter().flatten().find(|t| t["team"]["name"].as_str().and_then(|n| feed.club(n)) == Some(id));
         let values = team.and_then(|t| t["statistics"].as_array()).into_iter().flatten();
         values.filter_map(|s| Some((s["displayName"].as_str()?.to_lowercase(), s["value"].as_f64()?))).collect()
     };
@@ -235,13 +267,13 @@ fn merge(fresh: Vec<(u64, LiveGame)>, old: &[LiveGame]) -> Vec<(u64, LiveGame)> 
 }
 
 /// Watches the games of today. `publish` puts the new file online.
-pub fn watch(api: &mut Api, old: Option<Live>, clock: &dyn Fn() -> u64, sleep: &dyn Fn(Duration), publish: &dyn Fn(&Live) -> Result<()>) -> Result<()> {
+pub fn watch(api: &mut Api, feed: &Feed, old: Option<Live>, clock: &dyn Fn() -> u64, sleep: &dyn Fn(Duration), publish: &dyn Fn(&Live) -> Result<()>) -> Result<()> {
     let end = clock() + SHIFT;
     let today = iso(clock())[..10].to_string();
     let mut known: Vec<LiveGame> = old.map(|l| l.games).unwrap_or_default();
     let mut failures = 0;
     loop {
-        match api.day(&today) {
+        match api.day(feed, &today) {
             Ok(fresh) => {
                 failures = 0;
                 let mut games = merge(fresh, &known);
@@ -252,7 +284,7 @@ pub fn watch(api: &mut Api, old: Option<Live>, clock: &dyn Fn() -> u64, sleep: &
                 for (number, g) in &mut games {
                     if due(g) > g.looks && api.left > RESERVE {
                         g.looks = due(g);
-                        match api.figures(*number, &g.id) {
+                        match api.figures(feed, *number, &g.id) {
                             Ok(f) if !f.is_empty() => g.figures = f,
                             Ok(_) => {}
                             Err(e) => println!("::warning::{}: {e}", g.id),
@@ -299,20 +331,29 @@ pub fn publish(dir: &Path, live: &Live) -> Result<()> {
     Ok(())
 }
 
-/// Fetches statistics that finished games still lack, the newest first.
-pub fn complete(api: &mut Api, stats: &mut Statistics, played: &[(String, String)], now: u64) -> Result<usize> {
+/// Whether games of today still need the requests. The known kick-offs tell without asking.
+pub fn busy(stats: &Statistics, now: u64) -> bool {
+    stats.kickoffs.values().filter(|k| k.get(..10) == iso(now).get(..10)).filter_map(|k| seconds(k)).any(|k| now < k + 3 * 3600)
+}
+
+/// Fetches statistics and line-ups that finished games still lack, the newest first.
+pub fn complete(api: &mut Api, feed: &Feed, stats: &mut Statistics, played: &[(String, String)], now: u64) -> Result<usize> {
+    let counted = |id: &str| id.split('-').any(|c| feed.counted.contains(&c));
     let missing: Vec<&String> = {
-        let mut m: Vec<_> = played.iter().filter(|(_, id)| !stats.games.contains_key(id)).collect();
-        m.sort_by(|a, b| b.cmp(a));
+        let lacks = |id: &String| !stats.games.contains_key(id) || counted(id) && !stats.lineups.contains_key(id);
+        let mut m: Vec<_> = played.iter().filter(|(_, id)| lacks(id)).collect();
+        // Line-ups first: without them a club has no numbers for its players at all.
+        m.sort_by(|a, b| (counted(&b.1), b).cmp(&(counted(&a.1), a)));
         m.into_iter().map(|p| &p.1).collect()
     };
     let old = seconds(&format!("{}T00:00:00Z", stats.listed)).is_none_or(|s| now >= s + 3 * 86_400);
-    // On a match day the requests belong to the live scores. The known kick-offs tell without asking.
-    let busy = stats.kickoffs.values().filter(|k| k.get(..10) == iso(now).get(..10)).filter_map(|k| seconds(k)).any(|k| now < k + 3 * 3600);
-    if !old && (missing.is_empty() || busy) {
+    if !old && (missing.is_empty() || busy(stats, now)) {
         return Ok(0);
     }
-    let all = api.season()?;
+    if api.left <= RESERVE {
+        return Ok(0);
+    }
+    let all = api.season(feed)?;
     stats.listed = iso(now)[..10].into();
     stats.kickoffs.extend(all.iter().map(|(_, g)| (g.id.clone(), g.kickoff.clone())));
     // The list may name games of today that were not known before.
@@ -327,12 +368,19 @@ pub fn complete(api: &mut Api, stats: &mut Statistics, played: &[(String, String
         if api.left <= RESERVE {
             break;
         }
-        match api.figures(*number, id) {
-            Ok(f) if !f.is_empty() => {
-                stats.games.insert(id.clone(), f);
+        let found = if counted(id) { api.details(feed, *number, id) } else { api.figures(feed, *number, id).map(|f| (f, None)) };
+        match found {
+            Ok((f, who)) => {
+                if f.is_empty() && who.is_none() {
+                    println!("{id}: no statistics yet");
+                    continue;
+                }
+                if !f.is_empty() {
+                    stats.games.insert(id.clone(), f);
+                }
+                stats.lineups.extend(who.map(|w| (id.clone(), w)));
                 added += 1;
             }
-            Ok(_) => println!("{id}: no statistics yet"),
             // Keep what is already there.
             Err(e) => {
                 println!("::warning::{e}");
@@ -346,8 +394,13 @@ pub fn complete(api: &mut Api, stats: &mut Statistics, played: &[(String, String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clubs::CLUBS;
     use serde_json::json;
     use std::{cell::{Cell, RefCell}, rc::Rc};
+
+    fn italy() -> Feed {
+        Feed { number: "115669", clubs: CLUBS.iter().map(|c| (c.id, c.name)).collect(), counted: vec![] }
+    }
 
     fn row(home: &str, away: &str, date: &str, state: &str, clock: Option<u32>, score: Option<&str>) -> Value {
         json!({"id": 7, "date": date, "homeTeam": {"name": home}, "awayTeam": {"name": away}, "state": {"clock": clock, "description": state, "score": {"current": score}}})
@@ -368,11 +421,11 @@ mod tests {
     #[test]
     fn reads_games_and_skips_strangers() {
         let list = json!([row("AS Roma", "Juventus", T, "Second half", Some(63), Some("2 - 1")), row("Real Madrid", "Lazio", T, "Finished", None, None)]);
-        let found = games(&list);
+        let found = games(&italy(), &list);
         assert_eq!(found.len(), 1);
         let g = &found[0].1;
         assert_eq!((g.id.as_str(), g.phase, g.minute, g.score), ("ROM-JUV", Phase::Second, Some(63), Some((2, 1))));
-        assert!(CLUBS.iter().all(|c| club(c.name) == Some(c.id)));
+        assert!(CLUBS.iter().all(|c| italy().club(c.name) == Some(c.id)));
     }
 
     #[test]
@@ -384,7 +437,7 @@ mod tests {
         };
         // The away side comes first here, and only one side has a possession value.
         let list = json!([side("Juventus", json!([{"value": 1.5512, "displayName": "Expected Goals"}])), side("AS Roma", json!([{"value": 0.54, "displayName": "Possession"}, {"value": 1.64, "displayName": "Expected goals"}]))]);
-        let f = figures(&list, "ROM-JUV");
+        let f = figures(&italy(), &list, "ROM-JUV");
         assert_eq!(f["xg"], (1.64, 1.551));
         assert_eq!(f["shots"], (11., 11.));
         assert!(!f.contains_key("possession") && !f.contains_key("passes"));
@@ -427,7 +480,7 @@ mod tests {
                 Ok(Answer { status: 200, left: Some(100 - u.get()), body: body.to_string().into_bytes() })
             };
             let mut api = Api { send: Box::new(send), left: 100 };
-            watch(&mut api, old.clone(), &|| clock.get(), &|d| clock.set(clock.get() + d.as_secs()), &|l| { shown.borrow_mut().push(l.clone()); Ok(()) }).unwrap();
+            watch(&mut api, &italy(), old.clone(), &|| clock.get(), &|d| clock.set(clock.get() + d.as_secs()), &|l| { shown.borrow_mut().push(l.clone()); Ok(()) }).unwrap();
             old = shown.borrow().last().cloned();
         }
         let last = old.unwrap();
@@ -456,13 +509,13 @@ mod tests {
         let mut api = Api { send: Box::new(send), left: 100 };
         let mut stats = Statistics::default();
         let played = [("2026-11-08".to_string(), "INT-COM".to_string()), ("2026-12-19".into(), "ROM-JUV".into())];
-        assert_eq!(complete(&mut api, &mut stats, &played, seconds("2026-12-22T10:00:00Z").unwrap()).unwrap(), 1);
+        assert_eq!(complete(&mut api, &italy(), &mut stats, &played, seconds("2026-12-22T10:00:00Z").unwrap()).unwrap(), 1);
         assert_eq!(*asked.borrow(), ["/matches", "/statistics/1"]);
         assert_eq!(stats.games["ROM-JUV"]["corners"], (3., 3.));
         assert_eq!(stats.kickoffs.len(), 2);
         // Another game today: not a single request.
         stats.kickoffs.insert("TOR-LAZ".into(), "2026-12-22T17:00:00.000Z".into());
-        assert_eq!(complete(&mut api, &mut stats, &played, seconds("2026-12-22T12:00:00Z").unwrap()).unwrap(), 0);
+        assert_eq!(complete(&mut api, &italy(), &mut stats, &played, seconds("2026-12-22T12:00:00Z").unwrap()).unwrap(), 0);
         assert_eq!(asked.borrow().len(), 2);
     }
 
@@ -471,7 +524,23 @@ mod tests {
         let n = Rc::new(Cell::new(0));
         let m = n.clone();
         let mut api = Api { send: Box::new(move |_, _| { m.set(m.get() + 1); Ok(Answer { status: 401, left: None, body: vec![] }) }), left: 100 };
-        assert!(api.day("2026-12-20").unwrap_err().to_string().contains("refused"));
+        assert!(api.day(&italy(), "2026-12-20").unwrap_err().to_string().contains("refused"));
         assert_eq!(n.get(), 1);
+    }
+
+    #[test]
+    fn everyone_who_played_is_counted() {
+        let feed = Feed { number: "1", clubs: crate::leagues::GERMANY.clubs.iter().map(|c| (c.id, c.name)).collect(), counted: vec!["TSG"] };
+        for (name, id) in [("1899 Hoffenheim", "TSG"), ("Bayern Munich", "FCB"), ("FC Koln", "KOE"), ("Union Berlin", "FCU"), ("Borussia Monchengladbach", "BMG"), ("Borussia Dortmund", "BVB"), ("FSV Mainz 05", "M05")] {
+            assert_eq!(feed.club(name), Some(id));
+        }
+        let england = Feed { number: "1", clubs: crate::leagues::ENGLAND.clubs.iter().map(|c| (c.id, c.name)).collect(), counted: vec![] };
+        assert_eq!([england.club("Manchester United"), england.club("Manchester City"), england.club("Hertha")], [Some("MUN"), Some("MCI"), None]);
+        let eleven = |p: &str| json!({"initialLineup": [[{"name": format!("{p}0")}], (1..11).map(|i| json!({"name": format!("{p}{i}")})).collect::<Vec<_>>()]});
+        let events = json!([{"type": "Substitution", "team": {"name": "1899 Hoffenheim"}, "player": "H3", "substituted": "New Man"}, {"type": "Goal", "team": {"name": "FC Koln"}, "player": "A1"}]);
+        let lineups = json!({"homeTeam": eleven("H"), "awayTeam": eleven("A")});
+        let (home, away) = appearances(&feed, &events, &lineups, "TSG-KOE").unwrap();
+        assert_eq!((home.len(), home[11].as_str(), away.len()), (12, "New Man", 11));
+        assert!(appearances(&feed, &events, &json!({"homeTeam": eleven("H")}), "TSG-KOE").is_none());
     }
 }

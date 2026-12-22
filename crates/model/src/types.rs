@@ -36,6 +36,8 @@ pub struct Match {
     pub away_goals: Option<u8>,
     #[serde(default)]
     pub scorers: Option<Scorers>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kickoff: Option<String>,
 }
 
 impl Match {

@@ -47,11 +47,17 @@ pub struct Live {
     pub games: Vec<LiveGame>,
 }
 
-/// The file `data/statistics.json`.
+/// Names of everyone who played, home and away.
+pub type Appearances = (Vec<String>, Vec<String>);
+
+/// The file `statistics.json` of a competition.
 #[derive(Default, Serialize, Deserialize)]
 pub struct Statistics {
     /// Day of the last look at the fixture list.
     pub listed: String,
     pub kickoffs: BTreeMap<String, String>,
     pub games: BTreeMap<String, Figures>,
+    /// Only where no other source lists appearances.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lineups: BTreeMap<String, Appearances>,
 }
