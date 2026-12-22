@@ -643,6 +643,43 @@ table+.more-block{margin-top:48px}
   footer a{padding-block:12px}
 }
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
+
+/* The player occupies the entire stage after landing. */
+.flight-stage{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:16/9;background:#040917;color:var(--text)}
+.flight-stage iframe,.flight-canvas,.flight-canvas canvas,.flight-orbit,.flight-intro{position:absolute;inset:0;width:100%;height:100%;border:0}
+.flight-stage iframe{background:#000;animation:flight-in .32s ease-out}
+@keyframes flight-in{from{opacity:0}to{opacity:1}}
+.flight-orbit{display:grid;place-items:center;background:radial-gradient(ellipse at 47% 50%,#16283f,#060b17 63%,#02050b)}
+.flight-orbit:not(.flight-still)::before{content:"";width:min(50%,66vh);aspect-ratio:1;border-radius:50%;background:linear-gradient(110deg,transparent 29%,#060c1acd 89%),url(./flight-orbit.webp) center/cover;box-shadow:inset 2px 1px 8px #9edbff,0 0 18px #5689c352}
+.flight-intro{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-align:center;gap:clamp(8px,2vw,24px);padding:4%;background:linear-gradient(transparent 24%,#020710dc)}
+.flight-intro p,.flight-caption{font-variant-numeric:tabular-nums}
+.flight-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:clamp(12px,4vw,72px);width:min(100%,900px)}
+.flight-pair span{display:grid;justify-items:center;gap:8px;font-weight:650;font-size:clamp(16px,3vw,40px);line-height:1.05}
+.flight-pair .crest{width:clamp(44px,6vw,90px);height:clamp(44px,6vw,90px)}
+.flight-pair strong{font-size:clamp(32px,7vw,96px);letter-spacing:-.055em;font-variant-numeric:tabular-nums}
+.flight-intro .outlook{width:min(100%,460px)}
+.flight-canvas{transition:opacity .26s ease-in}
+.flight-canvas.flight-finish{opacity:0}
+.flight-skip{position:absolute;top:20px;right:20px}
+.flight-caption{position:absolute;bottom:7%;left:5%;display:grid;gap:6px;color:white;text-shadow:0 2px 12px #000}
+.flight-caption strong{font-size:clamp(24px,4vw,64px);line-height:1.05;letter-spacing:-.04em}
+.flight-notes{padding-block:16px;font-size:12px;line-height:1.55;color:var(--soft)}
+.flight-notes>div{font-size:15px;margin-bottom:6px}
+.flight-notes p a{text-decoration:underline}
+.flight-goals{margin:24px 0 48px}
+.flight-goals li{display:grid;grid-template-columns:1fr 66px 1fr;align-items:center;gap:12px;min-height:60px;border-top:1px solid var(--line)}
+.flight-scorer{grid-column:1;grid-row:1;display:flex;align-items:center;gap:8px;text-align:left}
+.flight-away .flight-scorer{grid-column:3}
+.flight-scorer small,.flight-minute b{display:block}
+.flight-minute{grid-column:2;grid-row:1;font-variant-numeric:tabular-nums}
+.marks-list li>a{display:flex;align-items:center;gap:inherit;width:100%}
+.marks-list li>a:hover strong{text-decoration:underline}
+@media(max-width:699px){
+  .flight-stage{min-height:70svh;aspect-ratio:auto}
+  .flight-orbit:not(.flight-still)::before{width:80%}
+  .flight-intro{padding:24px 12px;gap:20px}
+  .flight-caption{right:5%}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }

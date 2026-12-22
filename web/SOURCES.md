@@ -37,4 +37,11 @@ Photos were cropped and scaled down. An edited file keeps the licence of its sou
 | photos/duel-nap-rom.webp | [Calcio Franco Cordova Napoli - Roma 1973-74](https://commons.wikimedia.org/wiki/File:Calcio_Franco_Cordova_Napoli_-_Roma_1973-74.jpg) | Unknown, 1973/74, resized, black and white | Public domain according to Commons |
 | photos/duel-fio-rom.webp | [Serie A 1969-70 Ginulfi ACF - ASR](https://commons.wikimedia.org/wiki/File:Serie_A_1969-70_Ginulfi_ACF_-_ASR.jpg) | Unknown, 1969/70, resized, black and white | Public domain according to Commons |
 
+## Stadium flights
+
+- `stadiums/world.webp`, `stadiums/europe.webp`: NASA Blue Marble Next Generation, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs). Public domain.
+- `stadiums/*-far.webp`, `*-city.webp`, `*-near.webp`: contains modified Copernicus Sentinel data 2026, cut and resized from the [Sentinel-2 archive on AWS](https://registry.opendata.aws/sentinel-2-l2a-cogs/).
+- `stadiums/*.json`: buildings, streets and pitches from [Overture Maps](https://docs.overturemaps.org/attribution/), which includes data © OpenStreetMap contributors. Licence: [ODbL](https://opendatacommons.org/licenses/odbl/). The files are simplified extracts and stay under the ODbL.
+- The stands are our own model on the real outline, not a scan. Stadium positions come from Italian Wikipedia.
+
 The font is [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1, see [fonts/LICENSE.txt](fonts/LICENSE.txt).

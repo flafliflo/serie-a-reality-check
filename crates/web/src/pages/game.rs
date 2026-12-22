@@ -1,5 +1,7 @@
 use super::Missing;
-use crate::analysis::weaknesses;
+use super::match_stage::MatchStage;
+use crate::analysis::{timeline, weaknesses};
+use crate::buzz::{rate, reason};
 use crate::data::{fixture, game, name, site};
 use crate::eleven::{Lineup, lineup_note};
 use crate::fmt::{day, matchday, percent};
@@ -11,20 +13,51 @@ use crate::showdown::Meetings;
 use crate::t;
 use crate::words::metric;
 use leptos::prelude::*;
+use model::site::{GoalKind, SiteMatch};
+
+#[component]
+fn Played(m: &'static SiteMatch) -> impl IntoView {
+    let goals = timeline(site(), &m.home).into_iter().filter(|g| g.game.id == m.id);
+    let rating = rate(m);
+    view! {
+        <section class="wrap opening"><div class="narrow">
+            <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}</p>
+            <h2>{pick("Goals","Tore","Gol")}</h2>
+            {m.goals.is_empty().then(||if m.score==Some((0,0)){pick("No goals.","Keine Tore.","Nessun gol.")}else{pick("Scorers unavailable.","Torschützen fehlen.","Marcatori non disponibili.")})}
+            <ol class="flight-goals">{goals.map(|g|{
+                let kind = match g.goal.kind {
+                    GoalKind::Goal => "", GoalKind::Penalty => pick("Penalty", "Penalty", "Rigore"),
+                    GoalKind::Own => pick("Own goal", "Eigentor", "Autogol"),
+                };
+                let id = if g.ours { &m.home } else { &m.away };
+                view!{<li class:flight-away=!g.ours><span class="flight-scorer"><Crest id=id.clone()/><span class="sr">{name(id)}" "</span><span>{g.goal.player.clone()}<small>{kind}</small></span></span>
+                    <span class="flight-minute">{g.goal.minute.clone()}"′"<b>{format!("{} – {}",g.us,g.them)}</b></span></li>}
+            }).collect_view()}</ol>
+            {rating.map(|r|view!{<h3>{pick("Match rating","Spielnote","Voto partita")}" · "{crate::fmt::num(r.score,1)}" / 10"</h3>
+                <p class="soft">{r.reasons.iter().map(reason).collect::<Vec<_>>().join(" · ")}</p>})}
+            {fixture(&m.id).map(|_|view!{<h3>{pick("Pre-match forecast","Prognose vor dem Spiel","Pronostico prepartita")}</h3><Outlook id=&m.id plain=true/>})}
+            <h2>{pick("Earlier meetings","Bisherige Duelle","Precedenti")}</h2>
+            <Meetings a=&m.home b=&m.away before=m.date.as_str()/>
+        </div></section>
+    }
+}
 
 #[component]
 pub fn GamePage(id: String) -> impl IntoView {
-    let (Some(m), Some(f)) = (game(&id), fixture(&id)) else { return view! { <Missing/> }.into_any() };
+    let Some(m) = game(&id) else { return view! { <Missing/> }.into_any() };
+    if m.score.is_some() { return view! { <MatchStage m/><Played m/> }.into_any() }
     let sides = [(m.home.as_str(), m.away.as_str(), Venue::Home), (m.away.as_str(), m.home.as_str(), Venue::Away)];
     let tab = RwSignal::new("lineups");
-    let (x, y, p) = f.top_scores[0];
-    let p = percent(p);
+    let likely = fixture(&id).and_then(|f| f.top_scores.first()).map(|&(x, y, p)| {
+        let p = percent(p);
+        t!("Likeliest score {x}\u{2013}{y}, at {p}.", "Wahrscheinlichstes Ergebnis {x}:{y}, mit {p}.", "Risultato più probabile: {x}-{y} ({p}).")
+    });
     view! {
+        <MatchStage m/>
         <header class="wrap opening">
             <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}</p>
-            <h1 class="fixture" tabindex="-1"><Crest id=m.home.clone()/><span>{name(&m.home)}</span><i>"\u{2013}"</i><span>{name(&m.away)}</span><Crest id=m.away.clone()/></h1>
             <div class="narrow-box"><Outlook id=&m.id plain=true/></div>
-            <p class="fine">{t!("Likeliest score {x}\u{2013}{y}, at {p}.", "Wahrscheinlichstes Ergebnis {x}:{y}, mit {p}.", "Risultato più probabile: {x}-{y} ({p}).")}</p>
+            {likely.map(|text| view! { <p class="fine">{text}</p> })}
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("lineups", pick("Line-ups", "Aufstellungen", "Formazioni")), ("keys", pick("How to win", "So geht der Sieg", "Come si vince")), ("past", pick("Past games", "Bisherige Duelle", "Precedenti"))] value=tab on_pick=move |v| tab.set(v)/>
         </header>
         <section class="wrap">{move || if tab.get() == "lineups" {

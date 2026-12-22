@@ -7,6 +7,7 @@ mod clips;
 mod data;
 mod eleven;
 mod film;
+mod flight;
 mod fmt;
 mod hero;
 mod i18n;

@@ -59,3 +59,20 @@ same data from the same pages. One model now serves both the server and the live
 | A club page changes its layout | Its last good values stay until it can be read again |
 | Readers take estimates for facts | Ranges, plain words and a Method page |
 | A clip disappears or is blocked in a country | Every clip also links to YouTube |
+
+## Milestone: every match as a flight into its stadium
+
+**Goal.** Open a match and the camera drops from space to Italy, to the city, into the stadium. There the official
+highlights play at full width, followed by goals and statistics. During a match a panel shows the live score.
+
+- **Flight.** WebGL2 in Rust. NASA Blue Marble, Copernicus Sentinel-2, then buildings and streets from OpenStreetMap
+  with a stadium modelled on its real outline. Starts only after a click, can be skipped, and reduced motion goes
+  straight to the video.
+- **Video.** YouTube's own player, nothing drawn over it, started only once it is visible. Matches are paired with
+  videos of the league's channel by club names and score. Automatic pairing uses the YouTube Data API, whose key stays
+  in the repository's secrets; YouTube's rules exclude its feed and search pages for scripts.
+- Live: a GitHub Actions job polls Highlightly on match days with a key kept as a repository secret
+  and publishes `live.json` on its own branch. The free plan allows 100 requests a day, so scores
+  refresh every five to ten minutes. Wikipedia stays the record of final results.
+- **Done when** every played match opens with flight and score, a match without a video says so, and nothing breaks
+  without the keys.

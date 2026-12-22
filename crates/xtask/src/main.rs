@@ -13,6 +13,22 @@ fn read<T: DeserializeOwned>(name: &str) -> Result<T> {
     Ok(serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?)
 }
 
+fn read_videos(path: &Path) -> Result<Map<String>> {
+    #[derive(serde::Deserialize)]
+    struct Videos { videos: Map<String> }
+    let videos = match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice::<Videos>(&bytes)?.videos,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Map::new(),
+        Err(e) => return Err(e.into()),
+    };
+    for (game, id) in &videos {
+        if id.len() != 11 || !id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
+            return Err(format!("invalid YouTube id for {game}").into());
+        }
+    }
+    Ok(videos)
+}
+
 fn site_data() -> Result<(Site, Map<Career>)> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -24,6 +40,7 @@ fn site_data() -> Result<(Site, Map<Career>)> {
     if season.teams.len() != 20 || season.matches.len() != 380 {
         return Err("the season data is incomplete".into());
     }
+    let mut videos = read_videos(Path::new("data/videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
         let score = m.score();
         let scorers = m.scorers.unwrap_or_default();
@@ -33,7 +50,7 @@ fn site_data() -> Result<(Site, Map<Career>)> {
             minute: g.minute,
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },
         })).collect();
-        SiteMatch { id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
+        SiteMatch { video: videos.remove(&m.id), id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
     }).collect();
     let players = players.into_iter().map(|p| {
         let projection = projections.remove(&p.id).ok_or_else(|| format!("no projection for {}", p.id))?;

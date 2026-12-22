@@ -26,6 +26,8 @@ pub struct SiteMatch {
     pub home: String,
     pub away: String,
     pub score: Option<(u8, u8)>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<String>,
     pub goals: Vec<Goal>,
 }
 

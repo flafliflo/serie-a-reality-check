@@ -1,0 +1,117 @@
+use crate::{
+    browser::calm,
+    clips::notice,
+    data::name,
+    flight::{Flight, venue},
+    fmt::day,
+    i18n::{code, lang, pick},
+    parts::{Crest, Outlook},
+};
+use leptos::{
+    html::{Button, Iframe},
+    prelude::*,
+};
+use model::site::SiteMatch;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Idle,
+    Flying,
+    Landed,
+    Result,
+    Video,
+}
+
+#[component]
+pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
+    let phase = RwSignal::new(Phase::Idle);
+    let progress = RwSignal::new(0.);
+    let player = NodeRef::<Iframe>::new();
+    let skip = NodeRef::<Button>::new();
+    let (_, stadium, city) = venue(&m.home);
+    let title = format!("{} – {}", name(&m.home), name(&m.away));
+    let video = m.video.as_deref();
+    let finish = Callback::new(move |landed: bool| {
+        phase.set(if video.is_some() {
+            Phase::Video
+        } else if landed {
+            Phase::Landed
+        } else {
+            Phase::Result
+        })
+    });
+    let key = window_event_listener(leptos::ev::keydown, move |e| {
+        if e.key() == "Escape" && phase.get_untracked() == Phase::Flying {
+            finish.run(false)
+        }
+    });
+    on_cleanup(move || key.remove());
+    Effect::new(move |_| {
+        if let Some(button) = skip.get() {
+            let _ = button.focus();
+        }
+    });
+    Effect::new(move |_| {
+        if let Some(p) = player.get() {
+            let _ = p.focus();
+        }
+    });
+    let score = m.score.map(|(x, y)| format!("{x} – {y}"));
+    let still = calm();
+    let button = if still && video.is_some() {
+        pick("Play highlights", "Highlights abspielen", "Guarda gli highlights")
+    } else if still {
+        pick("Show match", "Spiel anzeigen", "Mostra partita")
+    } else {
+        pick("Fly to the stadium", "Ins Stadion fliegen", "Vola allo stadio")
+    };
+    view! {
+        <header class="flight-stage dark">
+            <h1 class="sr" tabindex="-1">{title.clone()}</h1>
+            <Show when=move ||phase.get()==Phase::Idle || (phase.get()==Phase::Flying && progress.get()==0.)>
+                <div class="flight-orbit" class:flight-still=still aria-hidden="true"></div>
+            </Show>
+            <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Landed)>
+                <div class="flight-canvas" class:flight-finish=move ||{video.is_some() && progress.get()>0.975 && crate::flight::still_frame().is_none()}>
+                    <Flight home=&m.home away=&m.away done=finish progress/>
+                </div>
+            </Show>
+            <Show when=move ||matches!(phase.get(),Phase::Idle|Phase::Landed|Phase::Result)>
+                <div class="flight-intro">
+                    <p>{day(&m.date)}</p>
+                    <div class="flight-pair">
+                        <span><Crest id=m.home.clone()/>{name(&m.home)}</span>
+                        <strong>{score.clone().unwrap_or_else(||"–".into())}</strong>
+                        <span><Crest id=m.away.clone()/>{name(&m.away)}</span>
+                    </div>
+                    <Show when=move ||phase.get()==Phase::Idle>
+                        <button class="pill" type="button" on:click=move |_|if still{finish.run(false)}else{phase.set(Phase::Flying)}>{button}</button>
+                    </Show>
+                    <Show when=move ||phase.get()!=Phase::Idle>
+                        {if m.score.is_some(){view!{<p>{pick("Highlights are not available yet.","Das Video ist noch nicht verfügbar.","Gli highlights non sono ancora disponibili.")}</p>}.into_any()}
+                        else{view!{<Outlook id=&m.id plain=true/>}.into_any()}}
+                    </Show>
+                </div>
+            </Show>
+            <Show when=move ||phase.get()==Phase::Flying>
+                <button node_ref=skip class="flight-skip pill quiet" type="button" on:click=move |_|finish.run(false)>{pick("Skip","Überspringen","Salta")}</button>
+                <div class="flight-caption"><strong>{move ||if progress.get()<0.31{pick("Italy","Italien","Italia")}else if progress.get()<0.64{city}else{stadium}}</strong>
+                    <span>{name(&m.home)}" – "{name(&m.away)}" · "{day(&m.date)}</span></div>
+            </Show>
+            {video.map(|v|{
+                let src=format!("https://www.youtube-nocookie.com/embed/{v}?autoplay=1&playsinline=1&rel=0&hl={}",code(lang()));
+                view!{<Show when=move ||phase.get()==Phase::Video>
+                    <iframe node_ref=player src=src.clone() title=title.clone() allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                </Show>}
+            })}
+        </header>
+        <aside class="wrap flight-notes">
+            {video.map(|v|view!{<div>
+                <Show when=move ||phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
+                <a class="link" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
+            </div><p>{notice()}</p>})}
+            <p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
+                {pick("The stadium is our model.","Das Stadion ist unser Modell.","Lo stadio è un nostro modello.")}</p>
+        </aside>
+    }
+}

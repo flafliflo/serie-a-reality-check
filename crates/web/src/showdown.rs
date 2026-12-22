@@ -81,8 +81,9 @@ pub fn Showdown(id: &'static str, #[prop(optional)] home: bool) -> impl IntoView
 
 /// Wins of both clubs and every result since 2021.
 #[component]
-pub fn Meetings(a: &'static str, b: &'static str) -> impl IntoView {
-    let old = meetings(a, b);
+pub fn Meetings(a: &'static str, b: &'static str, #[prop(optional)] before: Option<&'static str>) -> impl IntoView {
+    let mut old = meetings(a, b);
+    if let Some(date) = before {old.retain(|m|m.0 < date);}
     if old.is_empty() {
         return view! { <p class="soft center">{pick("No Serie A meeting since 2021.", "Seit 2021 kein Duell in der Serie A.", "Nessuna sfida in Serie A dal 2021.")}</p> }.into_any();
     }
