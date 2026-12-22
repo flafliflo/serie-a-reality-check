@@ -1,0 +1,83 @@
+name: Update and publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # Six checks a day, UTC, away from the busy top of the hour. Covers weekend and midweek rounds.
+    - cron: '23 5,11,15,18,21,23 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+          cache: pip
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+
+      # A failed fetch or a failed check leaves the data, and the published site, as they were.
+      - name: Fetch results and recalculate
+        if: github.event_name != 'push'
+        run: |
+          python -m pipeline.build_data
+          python -m model.build
+
+      - name: Test and build the site
+        working-directory: site
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Save new data
+        if: github.event_name != 'push'
+        run: |
+          git add data
+          if git diff --cached --quiet; then
+            echo "No new results."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update data"
+            git push
+          fi
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
