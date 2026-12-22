@@ -68,6 +68,7 @@ highlights play at full width, followed by goals and statistics. During a match 
 - **Flight.** WebGL2 in Rust. NASA Blue Marble, Copernicus Sentinel-2, then buildings and streets from OpenStreetMap
   with a stadium modelled on its real outline. Starts only after a click, can be skipped, and reduced motion goes
   straight to the video.
+- **Short film.** After the landing, free photos of the stands, a landmark and the town with a moving camera, then the video.
 - **Video.** YouTube's own player, nothing drawn over it, started only once it is visible. Matches are paired with
   videos of the league's channel by club names and score. Automatic pairing uses the YouTube Data API, whose key stays
   in the repository's secrets; YouTube's rules exclude its feed and search pages for scripts.
