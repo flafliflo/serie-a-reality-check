@@ -1,0 +1,22 @@
+name: Test the live data key
+on:
+  push:
+    branches: [live-probe]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install
+      - run: cargo build --release -p update
+      - env:
+          HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
+        run: target/release/update stats | tee result.txt
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp data/statistics.json statistics.json
+          git checkout -q --orphan out && git rm -rqf --cached . && git add -f result.txt statistics.json && git commit -qm "Statistics" && git push -qf origin out:probe-result
