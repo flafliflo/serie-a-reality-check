@@ -29,6 +29,15 @@ fn read_videos(path: &Path) -> Result<Map<String>> {
     Ok(videos)
 }
 
+/// Where the goals are in the videos: game, then minute with h (home) or a (away), then first and last second.
+fn read_clips(path: &Path) -> Result<Map<Map<(u16, u16)>>> {
+    let clips: Map<Map<(u16, u16)>> = if path.exists() { serde_json::from_slice(&fs::read(path)?)? } else { Map::new() };
+    match clips.iter().find(|(_, goals)| goals.values().any(|(a, b)| a >= b)) {
+        Some((game, _)) => Err(format!("a clip of {game} ends before it starts").into()),
+        None => Ok(clips),
+    }
+}
+
 fn site_data() -> Result<(Site, Map<Career>)> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -42,12 +51,15 @@ fn site_data() -> Result<(Site, Map<Career>)> {
     }
     // Written by `update -- stats`. The site works without it.
     let mut extra: model::live::Statistics = if Path::new("data/statistics.json").exists() { read("statistics")? } else { Default::default() };
+    let clips = read_clips(Path::new("data/clips.json"))?;
     let mut videos = read_videos(Path::new("data/videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
         let score = m.score();
         let scorers = m.scorers.unwrap_or_default();
+        let clips = clips.get(&m.id).filter(|_| videos.contains_key(&m.id));
         let goals = [(true, scorers.home), (false, scorers.away)].into_iter().flat_map(|(home, list)| list.into_iter().map(move |g| Goal {
             home,
+            clip: clips.and_then(|c| c.get(&format!("{}{}", g.minute, if home { 'h' } else { 'a' })).copied()),
             player: model::players::plain(&g.player).into(),
             minute: g.minute,
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },

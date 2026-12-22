@@ -2,6 +2,7 @@ use super::Missing;
 use super::match_stage::MatchStage;
 use crate::analysis::{timeline, weaknesses};
 use crate::buzz::{rate, reason};
+use crate::clips::{GoalClip, WatchGoal};
 use crate::data::{fixture, game, name, site};
 use crate::eleven::{Lineup, lineup_note};
 use crate::fmt::{day, matchday, percent};
@@ -20,19 +21,26 @@ use model::site::{GoalKind, SiteMatch};
 fn Played(m: &'static SiteMatch) -> impl IntoView {
     let goals = timeline(site(), &m.home).into_iter().filter(|g| g.game.id == m.id);
     let rating = rate(m);
+    let open = RwSignal::new(None::<usize>);
     view! {
         <section class="wrap opening"><div class="narrow">
             <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}</p>
             <h2>{pick("Goals","Tore","Gol")}</h2>
             {m.goals.is_empty().then(||if m.score==Some((0,0)){pick("No goals.","Keine Tore.","Nessun gol.")}else{pick("Scorers unavailable.","Torschützen fehlen.","Marcatori non disponibili.")})}
-            <ol class="flight-goals">{goals.map(|g|{
+            <ol class="flight-goals">{goals.enumerate().map(|(i, g)|{
+                let film = m.video.as_deref().zip(g.goal.clip);
+                let shown = Signal::derive(move || open.get() == Some(i));
+                let title = { let (who, minute) = (&g.goal.player, &g.goal.minute); t!("{who}, minute {minute}", "{who}, Minute {minute}", "{who}, minuto {minute}") };
+                let label = { let title = &title; t!("Watch the goal: {title}", "Tor ansehen: {title}", "Guarda il gol: {title}") };
                 let kind = match g.goal.kind {
                     GoalKind::Goal => "", GoalKind::Penalty => pick("Penalty", "Penalty", "Rigore"),
                     GoalKind::Own => pick("Own goal", "Eigentor", "Autogol"),
                 };
                 let id = if g.ours { &m.home } else { &m.away };
                 view!{<li class:flight-away=!g.ours><span class="flight-scorer"><Crest id=id.clone()/><span class="sr">{name(id)}" "</span><span>{g.goal.player.clone()}<small>{kind}</small></span></span>
-                    <span class="flight-minute">{g.goal.minute.clone()}"′"<b>{format!("{} – {}",g.us,g.them)}</b></span></li>}
+                    <span class="flight-minute">{g.goal.minute.clone()}"′"<b>{format!("{} – {}",g.us,g.them)}</b></span>
+                    {film.map(|_| view! { <WatchGoal open=shown label=label on_press=move || open.update(|o| *o = if *o == Some(i) { None } else { Some(i) })/> })}
+                    {film.map(|(video, clip)| view! { <Show when=move || shown.get()><GoalClip video clip title=title.clone() game=&m.id/></Show> })}</li>}
             }).collect_view()}</ol>
             {(!m.figures.is_empty()).then(||view!{<h2>{pick("Statistics","Statistik","Statistiche")}</h2><Duels figures=m.figures.clone()/>})}
             {rating.map(|r|view!{<h3>{pick("Match rating","Spielnote","Voto partita")}" · "{crate::fmt::num(r.score,1)}" / 10"</h3>

@@ -87,7 +87,7 @@ pub fn Matches() -> impl IntoView {
         </div></section>
         <section class="band press"><div class="wrap">
             <article class="paper" lang=code(lang())>
-                <header><span>{matchday(fc().matchday)}</span><h2>"Reality Check"</h2><span>{printed}</span></header>
+                <header><span>{matchday(fc().matchday)}</span><h2>"Calciometro"</h2><span>{printed}</span></header>
                 {stories.into_iter().map(|s| view! { <a class="story" href=s.link><h3>{s.title}</h3><p>{s.text}</p></a> }).collect_view()}
                 <footer>{pick("Headlines written by our model from the numbers, not by a newspaper.", "Diese Schlagzeilen schreibt unser Modell aus den Zahlen, keine Zeitung.", "Titoli scritti dal nostro modello in base ai numeri, non da un giornale.")}</footer>
             </article>

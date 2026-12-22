@@ -1,4 +1,4 @@
-# Serie A reality check
+# Calciometro
 
 Serie A 2026/27: the table predicted before the season against the one that happened, a forecast of how it ends, and
 how any player matches up against any opponent.

@@ -1,4 +1,4 @@
-use super::{math::*, mesh};
+use super::{math::*, mesh, stadium};
 use js_sys::Float32Array;
 use std::collections::HashMap;
 use wasm_bindgen::{JsCast, JsValue};
@@ -95,13 +95,13 @@ impl Scene {
         image.set_src(&format!("./stadiums/{file}.webp"));
         Ok(image)
     }
-    pub fn new(canvas: HtmlCanvasElement, gl: Gl, mut g: Ground, base: [HtmlImageElement; 2], home: [f32; 3], away: [f32; 3]) -> Result<Self> {
+    pub fn new(canvas: HtmlCanvasElement, gl: Gl, mut g: Ground, base: [HtmlImageElement; 2], home: [f32; 3], away: [f32; 3], id: &str) -> Result<Self> {
         let p = Program::new(&gl)?;
         let mut u = HashMap::new();
         for key in ["vp", "rays", "eye", "home", "away", "field", "pass", "progress", "opacity"] {
             u.insert(key, gl.get_uniform_location(&p.1, key).ok_or("uniform")?);
         }
-        let field = Field::new(&g);
+        let field = Field::new(&g, id);
         field.clear(&mut g);
         gl.uniform2f(u.get("field"), field.length as f32, field.width as f32);
         gl.uniform3fv_with_f32_array(u.get("home"), &home);
@@ -210,7 +210,7 @@ impl Scene {
         }
         // Spread uploads over the descent. A still requested at pitch level needs them immediately.
         if self.bowl.is_none() {
-            self.bowl = Some(Batch::new(gl, mesh::bowl(&self.ground, &self.field, id=="MIL"))?);
+            self.bowl = Some(Batch::new(gl, stadium::build(&self.ground, &self.field, id))?);
             self.city.push(Batch::new(gl, mesh::roads(&self.ground))?);
         }
         while self.built < self.ground.buildings.len() {

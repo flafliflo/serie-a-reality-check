@@ -1,4 +1,4 @@
-//! Serie A reality check: the website, running entirely in the browser.
+//! Calciometro: the website, running entirely in the browser.
 mod analysis;
 mod browser;
 mod buzz;
@@ -109,7 +109,7 @@ fn App() -> impl IntoView {
             _ => None,
         };
         let title = nav().into_iter().find(|n| n.0 == r.page).map(|n| n.1.to_string()).or_else(fixed).or_else(game).or_else(|| data::team(arg).map(|t| t.name.clone())).or_else(|| data::player(arg).map(|p| p.name.clone()));
-        document().set_title(&title.map_or("Serie A reality check".into(), |t| format!("{t} | Serie A reality check")));
+        document().set_title(&title.map_or("Calciometro: Serie A".into(), |t| format!("{t} | Calciometro")));
     });
     move || {
         let l = lang_signal().get();
@@ -118,7 +118,7 @@ fn App() -> impl IntoView {
             <a class="skip" href="#main" on:click=move |e| { e.prevent_default(); if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = h.focus(); } }>{pick("Skip to content", "Zum Inhalt", "Vai al contenuto")}</a>
             <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments" | "matches")>
                 <div class="wrap">
-                    <a class="brand" href="#/">"Serie A"<span>" reality check"</span></a>
+                    <a class="brand" href="#/"><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
                     // Before the menu for the keyboard, still last on screen.
                     <button type="button" class="burger" style="order:1" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
                     <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{nav().map(|(id, text)| view! { <a href=format!("#/{id}") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav>

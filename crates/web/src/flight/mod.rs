@@ -2,6 +2,7 @@
 mod gl;
 mod math;
 mod mesh;
+mod stadium;
 
 use crate::{browser::now_ms, data::team};
 use gl::Scene;
@@ -102,7 +103,7 @@ fn tick(slot: Slot, done: Finish, progress: RwSignal<f64>) {
                     run.sum = 0.;
                 }
             }
-            let t = if fine || run.waiting >= 6000. { run.still.unwrap_or(run.elapsed / 11000.).min(1.) } else { 0. };
+            let t = if fine || run.waiting >= 6000. { run.still.unwrap_or(run.elapsed / 13000.).min(1.) } else { 0. };
             run.scene.draw(t, run.id)?;
             progress.try_set(t);
             if run.still.is_some() && (fine || run.waiting >= 6000.) {
@@ -139,7 +140,7 @@ pub fn Flight(home: &'static str, away: &'static str, done: Finish, progress: Rw
                     return Ok(());
                 }
                 let g = serde_json::from_str(&text).map_err(|e| JsValue::from_str(&e.to_string()))?;
-                let scene = Scene::new(canvas.clone(), gl, g, base, colour(home), colour(away))?;
+                let scene = Scene::new(canvas.clone(), gl, g, base, colour(home), colour(away), id)?;
                 let listeners = Listeners {
                     canvas: canvas.clone(),
                     lost: Closure::new(move || done.run(false)),

@@ -172,6 +172,32 @@ pub fn ClubFilms(id: &'static str) -> impl IntoView {
     })
 }
 
+/// A goal in the video of its game. Loads from YouTube only after the visitor asked for it.
+#[component]
+pub fn GoalClip(video: &'static str, clip: (u16, u16), title: String, game: &'static str) -> impl IntoView {
+    let run = RwSignal::new(0);
+    let (start, end) = clip;
+    let src = move || format!("https://www.youtube-nocookie.com/embed/{video}?autoplay=1&playsinline=1&rel=0&start={start}&end={end}&hl={}", crate::i18n::code(crate::i18n::lang()));
+    view! {
+        <div class="goal-clip">
+            <div class="goal-screen dark">{move || { run.track(); view! { <iframe src=src() title=title.clone() allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe> } }}</div>
+            <p><button type="button" class="link" on:click=move |_| run.update(|n| *n += 1)>{pick("Watch again", "Nochmals ansehen", "Rivedi")}</button><a class="link" href=crate::router::href("match", game)>{pick("Go to the match", "Zum Spiel", "Vai alla partita")}</a></p>
+            <p class="fine">{notice()}</p>
+        </div>
+    }
+}
+
+/// The button that opens and closes a goal clip.
+#[component]
+pub fn WatchGoal(open: Signal<bool>, #[prop(into)] label: String, on_press: impl Fn() + 'static) -> impl IntoView {
+    view! {
+        <button type="button" class="watch-goal" aria-expanded=move || open.get().to_string() aria-label=label on:click=move |_| on_press()>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d=move || if open.get() { "M6 6l8 8M14 6l-8 8" } else { "M7 4.5v11l9-5.500z" }/></svg>
+            <span>{move || if open.get() { pick("Close", "Schliessen", "Chiudi") } else { pick("Watch", "Ansehen", "Guarda") }}</span>
+        </button>
+    }
+}
+
 pub fn notice() -> &'static str {
     pick(
         "Official Serie A videos. They load from YouTube when you press play, and YouTube then receives your IP address. Some may be blocked in your country.",

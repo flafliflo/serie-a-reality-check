@@ -53,6 +53,9 @@ pub struct Goal {
     pub minute: String,
     pub player: String,
     pub kind: GoalKind,
+    /// First and last second of the goal in the video of the game.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip: Option<(u16, u16)>,
 }
 
 #[derive(Serialize, Deserialize)]

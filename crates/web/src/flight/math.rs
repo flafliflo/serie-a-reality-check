@@ -11,7 +11,6 @@ pub struct Ground {
     pub lat: f64,
     pub lon: f64,
     pub pitch: [f64; 8],
-    pub ring: Vec<f64>,
     pub stands: Vec<Body>,
     pub buildings: Vec<Body>,
     pub roads: Vec<Vec<f64>>,
@@ -66,16 +65,22 @@ pub fn surface(g: &Ground, layer: usize, u: f64, v: f64) -> Point {
     enu(g, lat, lon)
 }
 
+/// Directions in which the stands are measured.
+const RAYS: usize = 240;
 pub struct Field {
     pub center: [f64; 2],
     pub axis: [f64; 2],
     pub length: f64,
     pub width: f64,
-    pub roof: f64,
-    use_ring: bool,
+    /// Highest point the camera has to clear.
+    pub top: f64,
+    /// Where the stand begins and ends in each direction. No stand: end is zero.
+    rays: Vec<[f64; 2]>,
+    /// San Siro is a box around the pitch.
+    boxed: bool,
 }
 impl Field {
-    pub fn new(g: &Ground) -> Self {
+    pub fn new(g: &Ground, id: &str) -> Self {
         let p = &g.pitch;
         let edge = |i: usize| [(p[i] - p[0]) / 10., (p[i + 1] - p[1]) / 10.];
         let (a, b) = (edge(2), edge(6));
@@ -86,20 +91,67 @@ impl Field {
             axis: [a[0] / l, a[1] / l],
             length: l / 2.,
             width: w / 2.,
-            roof: g.stands.iter().map(|s| s.height).fold(18., f64::max),
-            use_ring: true,
+            top: match id {
+                "MIL" => 69.,
+                "NAP" | "ROM" | "JUV" => 39.,
+                _ => 32.,
+            },
+            rays: Vec::new(),
+            boxed: id == "MIL",
         };
-        field.use_ring = (0..128).all(|i| {
-            let a = i as f64 * 2. * PI / 128.;
-            let radius = field.ring_radius(g, a);
-            radius.is_finite() && radius > field.inner(a) + 8.
-        });
+        let stands: Vec<Vec<Vec<[f64; 2]>>> =
+            g.stands.iter().map(|b| b.loops.iter().map(|r| r.chunks_exact(2).map(|p| field.local([p[0] / 10., p[1] / 10.])).collect()).collect()).collect();
+        let solid = |x: f64, y: f64| {
+            stands.iter().any(|loops| {
+                loops.iter().flat_map(|r| r.iter().zip(r.iter().cycle().skip(1))).filter(|(a, b)| (a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]).count() % 2 == 1
+            })
+        };
+        let raw: Vec<_> = (0..RAYS)
+            .map(|i| {
+                let a = 2. * PI * i as f64 / RAYS as f64;
+                let rim = field.rim(a);
+                let Some(start) = (0..45).map(|k| rim + f64::from(k)).find(|r| solid(r * a.cos(), r * a.sin())) else { return [rim, 0.] };
+                let (mut end, mut r) = (start, start);
+                while r < end + 5. && r < start + 62. {
+                    r += 1.;
+                    if solid(r * a.cos(), r * a.sin()) {
+                        end = r;
+                    }
+                }
+                if end - start < 5. { [rim, 0.] } else { [start, end] }
+            })
+            .collect();
+        // Stairs and players' tunnels leave notches in the survey. The middle of seven neighbours has none.
+        field.rays = (0..RAYS)
+            .map(|i| {
+                let near: Vec<_> = (0..7).map(|k| raw[(i + RAYS + k - 3) % RAYS]).collect();
+                let open = near.iter().filter(|r| r[1] == 0.).count();
+                if open > 3 {
+                    return [field.rim(2. * PI * i as f64 / RAYS as f64), 0.];
+                }
+                let middle = |k: usize| {
+                    let mut all: Vec<f64> = near.iter().filter(|r| r[1] > 0.).map(|r| r[k]).collect();
+                    all.sort_by(f64::total_cmp);
+                    all[all.len() / 2]
+                };
+                [middle(0).max(field.rim(2. * PI * i as f64 / RAYS as f64)), middle(1)]
+            })
+            .collect();
         field
     }
     pub fn point(&self, x: f64, y: f64, z: f64) -> Point {
         [self.center[0] + self.axis[0] * x - self.axis[1] * y, self.center[1] + self.axis[1] * x + self.axis[0] * y, z]
     }
-    /// Maps list the ground itself among the houses. Drop whatever stands inside the bowl we build.
+    /// The way back: metres along and across the pitch.
+    pub fn local(&self, p: [f64; 2]) -> [f64; 2] {
+        let (x, y) = (p[0] - self.center[0], p[1] - self.center[1]);
+        [x * self.axis[0] + y * self.axis[1], y * self.axis[0] - x * self.axis[1]]
+    }
+    /// The long side of the main stand: in Italy it has the evening sun behind it, except in Como.
+    pub fn main_side(&self, south: bool) -> f64 {
+        if south { -self.axis[0].signum() } else { self.axis[1].signum() }
+    }
+    /// Maps list the ground itself among the houses. Drop whatever stands inside the one we build.
     pub fn clear(&self, g: &mut Ground) {
         let mut houses = std::mem::take(&mut g.buildings);
         houses.retain(|b| {
@@ -107,37 +159,35 @@ impl Field {
             let n = (p.len() / 2) as f64;
             let middle = [p.iter().step_by(2).sum::<f64>() / n, p.iter().skip(1).step_by(2).sum::<f64>() / n];
             !p.chunks_exact(2).chain([&middle[..]]).any(|q| {
-                let (x, y) = (q[0] / 10. - self.center[0], q[1] / 10. - self.center[1]);
-                let a = (y * self.axis[0] - x * self.axis[1]).atan2(x * self.axis[0] + y * self.axis[1]);
-                x.hypot(y) < self.outer(g, a) * 0.97
+                let [x, y] = self.local([q[0] / 10., q[1] / 10.]);
+                if self.boxed { x.abs() < 134. && y.abs() < 116. } else { x.hypot(y) < self.edge(y.atan2(x)) * 0.98 }
             })
         });
         g.buildings = houses;
     }
-    // Intersect a ray from midfield with each edge of the surveyed convex ring.
-    fn ring_radius(&self, g: &Ground, a: f64) -> f64 {
-        let p = self.point(a.cos(), a.sin(), 0.);
-        let d = [p[0] - self.center[0], p[1] - self.center[1]];
-        let cross = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
-        let n = g.ring.len() / 2;
-        let mut radius = f64::INFINITY;
-        for i in 0..n {
-            let j = (i + 1) % n;
-            let o = [g.ring[2 * i] / 10. - self.center[0], g.ring[2 * i + 1] / 10. - self.center[1]];
-            let e = [(g.ring[2 * j] - g.ring[2 * i]) / 10., (g.ring[2 * j + 1] - g.ring[2 * i + 1]) / 10.];
-            let k = cross(d, e);
-            let (t, s) = (cross(o, e) / k, cross(o, d) / k);
-            if t > 0. && (0.0..=1.).contains(&s) {
-                radius = radius.min(t)
-            }
-        }
-        radius
-    }
-    pub fn inner(&self, a: f64) -> f64 {
+    /// The rectangle just outside the pitch, where the first row can be at the earliest.
+    fn rim(&self, a: f64) -> f64 {
         ((self.length + 6.) / a.cos().abs()).min((self.width + 5.) / a.sin().abs())
     }
-    pub fn outer(&self, g: &Ground, a: f64) -> f64 {
-        if self.use_ring { self.ring_radius(g, a) } else { ((self.length + 45.) / a.cos().abs()).min((self.width + 45.) / a.sin().abs()) }
+    fn ray(&self, a: f64, k: usize) -> f64 {
+        let x = a.rem_euclid(2. * PI) / (2. * PI) * RAYS as f64;
+        let i = x as usize % RAYS;
+        let (p, q) = (self.rays[i], self.rays[(i + 1) % RAYS]);
+        let t = x.fract();
+        if t > 1e-6 && (p[1] == 0.) != (q[1] == 0.) {
+            return if k == 1 { 0. } else { self.rim(a) };
+        }
+        p[k] + (q[k] - p[k]) * t
+    }
+    pub fn inner(&self, a: f64) -> f64 {
+        if self.boxed { self.rim(a) } else { self.ray(a, 0).max(self.rim(a)) }
+    }
+    pub fn outer(&self, a: f64) -> f64 {
+        if self.boxed { (104.5 / a.cos().abs()).min(82. / a.sin().abs()) } else { self.ray(a, 1) }
+    }
+    /// The outside of the ground, also where a corner is open.
+    pub fn edge(&self, a: f64) -> f64 {
+        self.outer(a).max(self.rim(a) + 10.)
     }
 }
 
@@ -147,30 +197,56 @@ pub struct Camera {
     pub right: Point,
     pub up: Point,
 }
+/// Smooth curve through the given points that never overshoots them.
+fn curve(xs: &[f64], ys: &[f64], x: f64) -> f64 {
+    let n = xs.len();
+    let slope = |i: usize| (ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]);
+    let tangent = |i: usize| {
+        if i == 0 || i == n - 1 {
+            return 0.;
+        }
+        let (a, b) = (slope(i - 1), slope(i));
+        if a * b <= 0. { 0. } else { 2. * a * b / (a + b) }
+    };
+    let i = (0..n - 2).find(|&i| x < xs[i + 1]).unwrap_or(n - 2);
+    let h = xs[i + 1] - xs[i];
+    let t = ((x - xs[i]) / h).clamp(0., 1.);
+    let (t2, t3) = (t * t, t * t * t);
+    ys[i] * (2. * t3 - 3. * t2 + 1.) + h * tangent(i) * (t3 - 2. * t2 + t) + ys[i + 1] * (3. * t2 - 2. * t3) + h * tangent(i + 1) * (t3 - t2)
+}
+/// Falls from space onto the town, circles the ground once in full view, then dives over the roof to the touchline.
 pub fn camera(f: &Field, t: f64) -> Camera {
     let t = t.clamp(0., 1.);
-    // Approach the roof in logarithmic altitude, cross the rim, then descend inside it.
-    let descent = smooth(t / 0.79);
-    let clearance = f.roof + 22.;
-    let z =
-        (16_000_000f64.ln() * (1. - descent) + clearance.ln() * descent + (3f64.ln() - clearance.ln()) * smooth((t - 0.79) / 0.21)).exp();
-    // North up in orbit; unwind to the actual pitch bearing on the way down.
-    let north = (PI / 2. - f.axis[1].atan2(f.axis[0]) + PI).rem_euclid(2. * PI) - PI;
-    let a = (north - 1.8) * smooth(1. - t / 0.5) + 1.8 * (1. - smooth((t - 0.44) / 0.44));
-    let orbit = 1. - smooth((t - 0.58) / 0.21);
-    let r = 0.25 * z * (1. - smooth(t / 0.45)) + orbit * (700. * (z / 2500.).tanh() + 150.) + 15.;
-    let eye = f.point(-a.cos() * r, -a.sin() * r, z);
-    let tilt = 0.19 * (1. - smooth(t / 0.44)) + 1.54 * smooth((t - 0.47) / 0.53);
-    let (dx, dy) = (f.axis[0] * a.cos() - f.axis[1] * a.sin(), f.axis[1] * a.cos() + f.axis[0] * a.sin());
-    Camera {
-        eye,
-        forward: [dx * tilt.sin(), dy * tilt.sin(), -tilt.cos()],
-        right: [dy, -dx, 0.],
-        up: [dx * tilt.cos(), dy * tilt.cos(), tilt.sin()],
+    let south = (-f.axis[0]).atan2(-f.axis[1]);
+    // Land on the touchline that is further round, so that the flight always turns.
+    let mut end = -PI / 2.;
+    let mut turn = (end - south + PI).rem_euclid(2. * PI) - PI;
+    if turn.abs() < PI / 2. {
+        end = PI / 2.;
+        turn = (end - south + PI).rem_euclid(2. * PI) - PI;
     }
+    let (inner, outer) = (f.inner(end), f.edge(end));
+    let times = [0., 0.30, 0.44, 0.56, 0.74, 0.84, 0.905, 1.];
+    let height = [1.5e7, 60_000., 1500., f.top + 130., f.top + 58., f.top + 20., f.top + 7., 13.];
+    let away = [900_000., 15_000., 1150., 400., outer + 105., outer + 12., inner + (outer - inner) * 0.12, f.width + 1.5];
+    let round = [0., 0.02, 0.2, 0.45, 0.86, 0.97, 1., 1.];
+    let across = [0., 0., 0., 0., 0.05, 0.15, 0.3, 0.75];
+    let z = curve(&times, &height.map(f64::ln), t).exp();
+    let r = curve(&times, &away.map(f64::ln), t).exp();
+    let a = south + turn * curve(&times, &round, t);
+    let eye = f.point(r * a.cos(), r * a.sin(), z);
+    let side = -end.sin() * f.width * curve(&times, &across, t);
+    let aim = f.point(0., side, f.top * 0.3 * smooth((t - 0.4) / 0.2) * (1. - smooth((t - 0.76) / 0.24)) + 3. * smooth((t - 0.8) / 0.2));
+    let d = [aim[0] - eye[0], aim[1] - eye[1], aim[2] - eye[2]];
+    let n = d[0].hypot(d[1]).hypot(d[2]);
+    let forward = d.map(|x| x / n);
+    let flat = d[0].hypot(d[1]);
+    let right = [d[1] / flat, -d[0] / flat, 0.];
+    let up = [right[1] * forward[2], -right[0] * forward[2], right[0] * forward[1] - right[1] * forward[0]];
+    Camera { eye, forward, right, up }
 }
 pub fn matrix(c: &Camera, aspect: f64) -> [f32; 16] {
-    let near = (c.eye[2] * 0.0005).clamp(0.1, 3000.);
+    let near = (c.eye[2] * 0.004).clamp(0.4, 60_000.);
     let far = (c.eye[2] * 5. + 30_000.).min(60_000_000.);
     let scale = 1. / (PI * 0.18).tan();
     let row =
@@ -209,35 +285,27 @@ mod tests {
             let [_, y, z] = enu(&g, g.lat + (1000. / EARTH).to_degrees(), g.lon);
             assert!((y - 1000.).abs() < 0.01 && (z + 0.08).abs() < 0.005);
             assert!(surface(&g, 4, 0.5, 0.5).iter().all(|v| v.abs() < 1e-7));
-            let f = Field::new(&g);
+            let id = file.file_stem().unwrap().to_str().unwrap();
+            let f = Field::new(&g, id);
+            let covered = (0..360).filter(|i| f.outer(f64::from(*i).to_radians()) > 0.).count();
+            assert!(covered > 230, "{id}: only {covered} degrees of stands");
             let mut last = camera(&f, 0.);
             assert!(last.eye[2] > 1e7);
             for i in 1..=10000 {
-                let c = camera(&f, i as f64 / 10000.);
-                let d = [c.eye[0] - f.center[0], c.eye[1] - f.center[1]];
-                let x = d[0] * f.axis[0] + d[1] * f.axis[1];
-                let y = d[1] * f.axis[0] - d[0] * f.axis[1];
-                if c.eye[2] < f.roof || i == 10000 {
-                    assert!(x.abs() < f.length && y.abs() < f.width, "{file:?}");
-                }
-                if c.eye[2] < f.roof {
-                    let mut sign = 0.;
-                    for j in (0..g.ring.len()).step_by(2) {
-                        let k = (j + 2) % g.ring.len();
-                        let cross = (g.ring[k] - g.ring[j]) * (10. * c.eye[1] - g.ring[j + 1])
-                            - (g.ring[k + 1] - g.ring[j + 1]) * (10. * c.eye[0] - g.ring[j]);
-                        assert!(sign * cross >= 0., "below the roof outside {file:?}");
-                        if cross != 0. {
-                            sign = cross.signum();
-                        }
-                    }
-                }
-                assert!(c.forward.iter().zip(last.forward).all(|(a, b)| (a - b).abs() < 0.01));
+                let t = f64::from(i) / 10000.;
+                let c = camera(&f, t);
+                let [x, y] = f.local([c.eye[0], c.eye[1]]);
+                let (r, a) = (x.hypot(y), y.atan2(x));
+                assert!(r < f.inner(a) + 0.4 * (f.edge(a) - f.inner(a)) || r > f.edge(a) + 8. || c.eye[2] > f.top + 5., "{id} touches the stand at {t}");
+                assert!(c.eye[2] > 10.);
+                let unit = |v: Point| (v.iter().map(|x| x * x).sum::<f64>() - 1.).abs() < 1e-9;
+                assert!(unit(c.forward) && unit(c.right) && unit(c.up) && c.up[2] > 0.);
+                assert!(c.forward.iter().zip(last.forward).all(|(a, b)| (a - b).abs() < 0.01), "{id} jerks at {t}");
                 assert!((c.eye[2] / last.eye[2]).ln().abs() < 0.01);
-                assert!(c.eye.iter().zip(last.eye).all(|(a, b)| (a - b).abs() < 0.01 * last.eye[2] + 1.));
                 last = c;
             }
-            assert!((1.0..=6.).contains(&last.eye[2]));
+            let [x, y] = f.local([last.eye[0], last.eye[1]]);
+            assert!(x.abs() < 1. && y.abs() < f.width + 3.);
         }
         assert_eq!(count, 18);
     }

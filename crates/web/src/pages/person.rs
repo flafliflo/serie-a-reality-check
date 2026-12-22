@@ -1,5 +1,6 @@
 use super::Missing;
 use super::duel::DuelBoard;
+use crate::clips::{GoalClip, WatchGoal};
 use crate::data::{db, diff, name, player, site};
 use crate::fmt::{day, num, percent, plural};
 use crate::i18n::pick;
@@ -41,14 +42,23 @@ fn ThisSeason(p: &'static SitePlayer) -> impl IntoView {
         let home = m.home == p.team;
         m.goals.iter().filter(move |g| g.home == home && g.player == p.name && g.kind != GoalKind::Own).map(move |g| (g, m))
     }).collect();
+    let open = RwSignal::new(None::<usize>);
     let moves: Vec<_> = site().transfers.iter().filter(|m| m.player.as_deref() == Some(&p.id)).collect();
     view! {
         {(!goals.is_empty()).then(|| view! {
             <h2>{pick("Every goal", "Jedes Tor", "Ogni gol")}</h2>
-            <ol class="goals-list">{goals.into_iter().map(|(g, m)| {
+            <ol class="goals-list">{goals.into_iter().enumerate().map(|(i, (g, m))| {
                 let them = if m.home == p.team { &m.away } else { &m.home };
                 let score = m.score.map_or(String::new(), |(x, y)| format!("{x}:{y}"));
-                view! { <li><b>{g.minute.clone()}"\u{2032}"</b><Crest id=them.clone()/><span class="name">{name(them)}{(g.kind == GoalKind::Penalty).then(|| view! { <small>{pick("penalty", "Elfmeter", "rigore")}</small> })}</span><small>{score}", "{day(&m.date)}</small></li> }
+                let film = m.video.as_deref().zip(g.clip);
+                let against = name(them);
+                let title = { let (who, minute) = (&p.name, &g.minute); t!("{who} against {against}, minute {minute}", "{who} gegen {against}, Minute {minute}", "{who} contro {against}, minuto {minute}") };
+                let shown = Signal::derive(move || open.get() == Some(i));
+                let label = { let title = &title; t!("Watch the goal: {title}", "Tor ansehen: {title}", "Guarda il gol: {title}") };
+                view! { <li><b>{g.minute.clone()}"\u{2032}"</b><Crest id=them.clone()/><span class="name">{name(them)}{(g.kind == GoalKind::Penalty).then(|| view! { <small>{pick("penalty", "Elfmeter", "rigore")}</small> })}</span><small>{score}", "{day(&m.date)}</small>
+                    {film.map(|_| view! { <WatchGoal open=shown label=label on_press=move || open.update(|o| *o = if *o == Some(i) { None } else { Some(i) })/> })}
+                    {film.map(|(video, clip)| view! { <Show when=move || shown.get()><GoalClip video clip title=title.clone() game=&m.id/></Show> })}
+                </li> }
             }).collect_view()}</ol>
         })}
         {(!moves.is_empty()).then(|| view! {
