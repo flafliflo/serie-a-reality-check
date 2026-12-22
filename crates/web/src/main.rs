@@ -11,6 +11,7 @@ mod flight;
 mod fmt;
 mod hero;
 mod i18n;
+mod live;
 mod matchup;
 mod pages;
 mod parts;
@@ -127,6 +128,7 @@ fn App() -> impl IntoView {
                     <Theme/>
                 </div>
             </header>
+            <live::LiveBar/>
             <main id="main">{move || {
                 let r = route.get();
                 let arg = |i: usize| r.args.get(i).cloned().unwrap_or_default();
@@ -148,7 +150,7 @@ fn App() -> impl IntoView {
             }}</main>
             <footer><div class="wrap">
                 <p><a href="#/duel">{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href="#/method">{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a><a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
-                <p>{t!("Season {season}. Estimates, not betting advice. Data from Wikipedia (CC BY-SA 4.0) and openfootball. An independent fan project without ties to Lega Serie A or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten von Wikipedia (CC BY-SA 4.0) und openfootball. Ein unabhängiges Fanprojekt ohne Verbindung zur Lega Serie A oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati da Wikipedia (CC BY-SA 4.0) e openfootball. Progetto indipendente di un tifoso, non legato alla Lega Serie A né ad alcun club.")}</p>
+                <p>{t!("Season {season}. Estimates, not betting advice. Data from Wikipedia (CC BY-SA 4.0), openfootball and Highlightly. An independent fan project without ties to Lega Serie A or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten von Wikipedia (CC BY-SA 4.0), openfootball und Highlightly. Ein unabhängiges Fanprojekt ohne Verbindung zur Lega Serie A oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati da Wikipedia (CC BY-SA 4.0), openfootball e Highlightly. Progetto indipendente di un tifoso, non legato alla Lega Serie A né ad alcun club.")}</p>
             </div></footer>
             <parts::TipLayer/>
         }
@@ -175,5 +177,6 @@ fn main() {
             b.remove();
         }
         leptos::mount::mount_to_body(App);
+        live::start();
     });
 }

@@ -40,6 +40,8 @@ fn site_data() -> Result<(Site, Map<Career>)> {
     if season.teams.len() != 20 || season.matches.len() != 380 {
         return Err("the season data is incomplete".into());
     }
+    // Written by `update -- stats`. The site works without it.
+    let mut extra: model::live::Statistics = if Path::new("data/statistics.json").exists() { read("statistics")? } else { Default::default() };
     let mut videos = read_videos(Path::new("data/videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
         let score = m.score();
@@ -50,7 +52,8 @@ fn site_data() -> Result<(Site, Map<Career>)> {
             minute: g.minute,
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },
         })).collect();
-        SiteMatch { video: videos.remove(&m.id), id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
+        let kickoff = extra.kickoffs.remove(&m.id).filter(|k| k.get(..10) == Some(m.date.as_str()));
+        SiteMatch { video: videos.remove(&m.id), figures: extra.games.remove(&m.id).unwrap_or_default(), kickoff, id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
     }).collect();
     let players = players.into_iter().map(|p| {
         let projection = projections.remove(&p.id).ok_or_else(|| format!("no projection for {}", p.id))?;

@@ -30,6 +30,7 @@ fn Overview(id: &'static str) -> impl IntoView {
             Series { name: pick("Predicted", "Erwartet", "Previsti").into(), values: predicted, look: Look::Dashed },
             Series { name: pick("Actual", "Wirklich", "Reali").into(), values: actual, look: Look::Strong },
         ]/>
+        <crate::live::ClubFigures id=id/>
         {(!next.is_empty()).then(|| view! {
             <h2>{pick("Next games", "Nächste Spiele", "Prossime partite")}</h2>
             <div class="cards">{next.into_iter().take(3).map(|m| view! { <Outlook id=&m.id/> }).collect_view()}</div>

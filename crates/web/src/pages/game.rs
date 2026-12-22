@@ -6,6 +6,7 @@ use crate::data::{fixture, game, name, site};
 use crate::eleven::{Lineup, lineup_note};
 use crate::fmt::{day, matchday, percent};
 use crate::i18n::pick;
+use crate::live::{Duels, LiveNow, clock};
 use crate::matchup::{Outcome, Venue, matchup};
 use crate::parts::{Choice, ClubLink, Crest, Outlook};
 use crate::router::duel;
@@ -33,6 +34,7 @@ fn Played(m: &'static SiteMatch) -> impl IntoView {
                 view!{<li class:flight-away=!g.ours><span class="flight-scorer"><Crest id=id.clone()/><span class="sr">{name(id)}" "</span><span>{g.goal.player.clone()}<small>{kind}</small></span></span>
                     <span class="flight-minute">{g.goal.minute.clone()}"′"<b>{format!("{} – {}",g.us,g.them)}</b></span></li>}
             }).collect_view()}</ol>
+            {(!m.figures.is_empty()).then(||view!{<h2>{pick("Statistics","Statistik","Statistiche")}</h2><Duels figures=m.figures.clone()/>})}
             {rating.map(|r|view!{<h3>{pick("Match rating","Spielnote","Voto partita")}" · "{crate::fmt::num(r.score,1)}" / 10"</h3>
                 <p class="soft">{r.reasons.iter().map(reason).collect::<Vec<_>>().join(" · ")}</p>})}
             {fixture(&m.id).map(|_|view!{<h3>{pick("Pre-match forecast","Prognose vor dem Spiel","Pronostico prepartita")}</h3><Outlook id=&m.id plain=true/>})}
@@ -54,8 +56,9 @@ pub fn GamePage(id: String) -> impl IntoView {
     });
     view! {
         <MatchStage m/>
+        <LiveNow m/>
         <header class="wrap opening">
-            <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}</p>
+            <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}{m.kickoff.as_deref().map(|k| format!(", {}", clock(k)))}</p>
             <div class="narrow-box"><Outlook id=&m.id plain=true/></div>
             {likely.map(|text| view! { <p class="fine">{text}</p> })}
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("lineups", pick("Line-ups", "Aufstellungen", "Formazioni")), ("keys", pick("How to win", "So geht der Sieg", "Come si vince")), ("past", pick("Past games", "Bisherige Duelle", "Precedenti"))] value=tab on_pick=move |v| tab.set(v)/>

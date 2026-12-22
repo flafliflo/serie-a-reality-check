@@ -1,0 +1,52 @@
+name: Live scores
+
+on:
+  workflow_dispatch:
+  schedule:
+    # UTC. Each run watches the games of the day for up to six hours and ends at once when there are none.
+    - cron: '41 9,14,18 * * *'
+
+permissions:
+  contents: read
+
+# A run that starts while another one still watches waits for its turn.
+concurrency:
+  group: live
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install OpenSSL headers if missing
+        run: |
+          if ! pkg-config --exists openssl; then
+            sudo apt-get update
+            sudo apt-get install -y libssl-dev pkg-config
+          fi
+      - run: cargo build --release -p update
+      # The scores live on a branch of their own that only ever holds one commit.
+      - name: Watch the games of today
+        env:
+          HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          dir="$RUNNER_TEMP/live"
+          if git ls-remote --exit-code --heads "$url" live > /dev/null; then
+            git clone -q --depth 1 --branch live "$url" "$dir"
+          else
+            git init -q "$dir"
+            git -C "$dir" remote add origin "$url"
+          fi
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          target/release/update live "$dir"

@@ -2,10 +2,13 @@
 //!   cargo run --release -p update                 live sources
 //!   cargo run --release -p update -- --offline    saved sample in .cache/raw
 //!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
+//!   cargo run --release -p update -- stats        statistics of finished games, needs HIGHLIGHTLY_KEY
+//!   cargo run --release -p update -- live DIR     watches the games of today, DIR is a clone with the branch `live`
 mod backtest;
 mod clubs;
 mod extras;
 mod fetch;
+mod live;
 mod parse;
 mod season;
 mod squads;
@@ -145,6 +148,32 @@ fn update(offline: bool) -> Result<()> {
     Ok(())
 }
 
+fn now() -> u64 {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn statistics() -> Result<()> {
+    let Some(mut api) = live::Api::new() else {
+        println!("No key, no statistics.");
+        return Ok(());
+    };
+    let season: Season = load("season")?;
+    let played: Vec<(String, String)> = season.matches.into_iter().filter(|m| m.score().is_some()).map(|m| (m.date, m.id)).collect();
+    let mut all: model::live::Statistics = saved("statistics")?.unwrap_or_default();
+    let added = live::complete(&mut api, &mut all, &played, now())?;
+    println!("{added} games added, {} of {} have statistics, {} requests left.", all.games.len(), played.len(), api.left);
+    Files(vec![("statistics", numbers(&all, "statistics")?)]).save()
+}
+
+fn watch(dir: &Path) -> Result<()> {
+    let Some(mut api) = live::Api::new() else {
+        println!("No key, no live scores.");
+        return Ok(());
+    };
+    let old = fs::read(dir.join("live.json")).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    live::watch(&mut api, old, &now, &std::thread::sleep, &|l| live::publish(dir, l))
+}
+
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         None => update(false),
@@ -153,6 +182,8 @@ fn main() -> Result<()> {
             let result = backtest::run(&load("history")?, &load("season")?, &load("players")?)?;
             Files(vec![("backtest", bytes(&result)?)]).save()
         }
+        Some("stats") => statistics(),
+        Some("live") => watch(Path::new(&std::env::args().nth(2).ok_or("which directory?")?)),
         Some(other) => Err(format!("unknown argument {other}").into()),
     }
 }
