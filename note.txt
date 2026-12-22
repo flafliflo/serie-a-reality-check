@@ -1,0 +1,13 @@
+match 1340545342
+x-ratelimit-requests-limit: 100
+x-ratelimit-requests-remaining: 7
+access-control-expose-headers: x-ratelimit-requests-limit, x-ratelimit-requests-remaining
+x-ratelimit-requests-limit: 100
+x-ratelimit-requests-remaining: 6
+access-control-expose-headers: x-ratelimit-requests-limit, x-ratelimit-requests-remaining
+x-ratelimit-requests-limit: 100
+x-ratelimit-requests-remaining: 5
+access-control-expose-headers: x-ratelimit-requests-limit, x-ratelimit-requests-remaining
+x-ratelimit-requests-limit: 100
+x-ratelimit-requests-remaining: 4
+access-control-expose-headers: x-ratelimit-requests-limit, x-ratelimit-requests-remaining
