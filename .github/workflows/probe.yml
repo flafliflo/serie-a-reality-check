@@ -7,16 +7,19 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install
-      - run: cargo build --release -p update
       - env:
           HIGHLIGHTLY_KEY: ${{ secrets.HIGHLIGHTLY_KEY }}
-        run: target/release/update stats | tee result.txt
+        run: |
+          get() { curl -s -D head.txt -H "x-rapidapi-key: $HIGHLIGHTLY_KEY" "https://soccer.highlightly.net$1"; grep -i ratelimit head.txt >> limits.txt || true; }
+          mkdir out; get "/matches?leagueId=67162&season=2026&date=2026-12-19&limit=100" > out/list.json
+          id=$(jq -r '[.data[] | select(.state.description=="Finished")][0].id' out/list.json)
+          echo "match $id" > out/note.txt
+          get "/matches/$id" > out/match.json; get "/lineups/$id" > out/lineups.json; get "/events/$id" > out/events.json
+          cat limits.txt >> out/note.txt
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp data/statistics.json statistics.json
-          git checkout -q --orphan out && git rm -rqf --cached . && git add -f result.txt statistics.json && git commit -qm "Statistics" && git push -qf origin out:probe-result
+          mv out /tmp/out; git checkout -q --orphan result && git rm -rqf . ; cp /tmp/out/* . ; git add -f *.json note.txt && git commit -qm "Line-ups" && git push -qf origin result:probe-result
