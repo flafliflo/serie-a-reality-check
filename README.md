@@ -56,6 +56,8 @@ Results and player statistics come from [Italian](https://it.wikipedia.org/wiki/
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were combined and recalculated, and the files in
 `data/` that contain them are shared under the same licence. Page links and revisions are listed in `data/season.json`.
 Fixtures and past seasons come from [openfootball](https://github.com/openfootball/football.json), public domain.
+
+Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills `data/statistics.json`, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
 Videos and photos are listed with their authors and licences in [web/SOURCES.md](web/SOURCES.md).
 Club crests are trademarks of their clubs. Nine of them have no free licence and are not covered by the
 licences here. [web/logos/SOURCES.md](web/logos/SOURCES.md) has the details.

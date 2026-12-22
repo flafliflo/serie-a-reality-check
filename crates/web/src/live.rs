@@ -46,9 +46,11 @@ async fn load() -> Result<Live, JsValue> {
 
 /// Whether a game of today may have news: it starts soon or is not over yet.
 fn worth_asking() -> bool {
-    let (now, day) = (Date::now(), today());
+    let now = Date::now();
     let known = live().get_untracked();
-    site().matches.iter().filter(|m| m.date == day && m.score.is_none()).any(|m| {
+    // Sources sometimes disagree by a day about a game that was moved.
+    let near = |m: &&SiteMatch| (now - Date::parse(&format!("{}T12:00:00Z", m.date))).abs() < 36. * 60. * MINUTE;
+    site().matches.iter().filter(|m| m.score.is_none()).filter(near).any(|m| {
         let soon = m.kickoff.as_deref().is_none_or(|k| now > Date::parse(k) - 10. * MINUTE);
         soon && !known.iter().flat_map(|l| &l.games).any(|g| g.id == m.id && g.phase.done())
     })

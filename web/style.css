@@ -700,18 +700,18 @@ table+.more-block{margin-top:48px}
 .live-bar a .crest{width:26px;height:26px}
 .live-bar a b{font-weight:600;white-space:nowrap}
 .live-bar a small{grid-column:1/-1;font-size:12px;line-height:1.3}
-.live-on>small:last-child{color:var(--below)}
+.live-bar a.live-on small{color:var(--below)}
 p.live-on>b::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--below);vertical-align:.08em;animation:live-pulse 2s ease-in-out infinite}
 @keyframes live-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){p.live-on>b::before{animation:none}}
 .live-now p:first-child{display:flex;justify-content:center;align-items:baseline;gap:12px}
-.live-now .live-on>small:last-child{color:var(--soft)}
 .live-score{display:flex;justify-content:center;align-items:center;gap:24px;margin:12px 0 32px}
 .live-score b{font-size:var(--big);line-height:1.05;letter-spacing:-.03em;font-weight:600;font-variant-numeric:tabular-nums}
 .live-score .crest{width:56px;height:56px}
 .figures{margin:20px 0 40px;display:grid;gap:18px}
 .figures>div{display:grid;grid-template-columns:72px 1fr 72px;align-items:baseline;row-gap:7px}
 .figures dt{grid-column:2;grid-row:1;text-align:center;color:var(--soft);font-size:15px}
-.figures dd{grid-column:1;grid-row:1;font-variant-numeric:tabular-nums}
+.figures dd{grid-column:1;grid-row:1;text-align:left;font-variant-numeric:tabular-nums}
 .figures dd+dd{grid-column:3;text-align:right}
 .figures .lead-side{font-weight:600}
 .figures .split{grid-column:1/-1;height:6px}
