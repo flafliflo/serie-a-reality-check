@@ -6,7 +6,7 @@ from urllib.error import HTTPError
 
 import pytest
 
-from pipeline import build_data
+from pipeline import build_data, extras
 from pipeline.clubs import CLUBS, PRIOR_PAGES, club_id
 from pipeline.fetch import AGENT, italian, request
 from pipeline.parse import combine, fixtures, grid, match_boxes, score
@@ -238,3 +238,55 @@ def test_malformed_cell_and_box():
     boxes = match_boxes("=== Serie A ===\n{{Incontro di club|Sport=calcio}}"
                         "{{Incontro di club|Squadra 1=Atalanta|Squadra 2=Bologna}}","ATA",warnings)
     assert len(boxes)==1 and len(warnings)==2
+
+
+def test_transfer_rows():
+    text = """== Calciomercato ==
+=== Sessione estiva ''(dal 1/7 al 1/9)'' ===
+{| class="wikitable"
+! colspan="4" | Acquisti
+|-
+! R.
+! Nome
+|-
+| A || [[Mario Rossi (calciatore 2000)|Rossi]] || {{Calcio Porto|N}} || ''definitivo'' (25,5 milioni € + 2 milioni € bonus)<ref>x</ref>
+|-
+|| D || Luca Bianchi || || ''svincolato''
+|-
+|C
+|[[Ugo Verdi]]
+|[[Unione Sportiva Lecce|Lecce]]
+|''prestito con diritto di riscatto'' (3 mln €)
+|}
+{| class="wikitable"
+! colspan="4" | Cessioni
+|-
+| P || [[Aldo Neri]] || {{Calcio Pisa|N}} || ''fine prestito''
+|}
+=== Sessione invernale ===
+{|
+! colspan="4" | Acquisti
+|-
+| A || [[Ivo Blu]] || {{Calcio Bari|N}} || ''riscatto prestito''
+|}
+== Risultati ==
+| A || [[No]] || x || ''definitivo''"""
+    rows = extras.transfers(text, "ROM")
+    assert [(r["target"], r["name"], r["club"], r["kind"], r["fee"], r["direction"], r["window"]) for r in rows] == [
+        ("Mario Rossi (calciatore 2000)", "Mario Rossi", "Porto", "permanent", 25.5, "in", "summer"),
+        ("Luca Bianchi", "Luca Bianchi", None, "free", None, "in", "summer"),
+        ("Ugo Verdi", "Ugo Verdi", "Lecce", "loanOption", 3.0, "in", "summer"),
+        ("Aldo Neri", "Aldo Neri", "Pisa", "loanEnd", None, "out", "summer"),
+        ("Ivo Blu", "Ivo Blu", "Bari", "bought", None, "in", "winter")]
+
+
+def test_career_infobox():
+    text = """{{Sportivo|Nome=X|Squadre={{Carriera sportivo|sport=calcio
+|2014-2015|→ Elche<ref>In prestito</ref>|31+2 (3+1)
+|2018-|{{Calcio Atalanta|N}}|277 (-50)}}
+|SquadreNazionali={{Carriera sportivo|2014-|Croazia|94 (12)}}}}{{Bio|GiornoMeseNascita=9 febbraio|AnnoNascita=1995}}"""
+    result = extras.career(text)
+    assert result["born"] == "1995-02-09"
+    assert [(c["club"], c["loan"], c["now"], c["apps"], c["goals"], c["conceded"]) for c in result["clubs"]] == [
+        ("Elche", True, False, 33, 4, None), ("Atalanta", False, True, 277, None, 50)]
+    assert extras.career("nothing") is None

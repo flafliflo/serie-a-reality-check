@@ -4,7 +4,7 @@ import { fold, num, percent, plural } from '../lib/format'
 import { tr } from '../lib/i18n'
 import { useFlip } from '../lib/motion'
 import { typicalChance } from '../lib/model'
-import { matchupHref } from '../lib/router'
+import { href } from '../lib/router'
 import { Crest, Diff } from '../ui/parts'
 
 type Sort = 'diff' | 'behind' | 'goals' | 'chance' | 'apps'
@@ -41,7 +41,7 @@ export function Players() {
     <>
       <header className="opening">
         <h1 tabIndex={-1}>{tr(`${scorer.name} has ${scorer.goals} goals. We predicted ${wanted}.`, `${scorer.name} hat ${scorer.goals} Tore. Erwartet waren ${wanted}.`, `${scorer.name} ha segnato ${scorer.goals} gol. Ne prevedevamo ${wanted}.`)}</h1>
-        <p className="lead">{tr('Every player at all 20 clubs, measured against what last season, position and appearances suggested. Choose one to see how they match up against any opponent.', 'Alle Spieler der 20 Klubs, gemessen an dem, was Vorsaison, Position und Einsätze erwarten liessen. Wähle einen aus und sieh, wie er gegen jeden Gegner abschneiden dürfte.', 'Tutti i giocatori dei 20 club, confrontati con quanto suggerivano scorsa stagione, ruolo e presenze. Scegline uno per vedere come se la caverebbe contro ogni avversario.')}</p>
+        <p className="lead">{tr('Every player at all 20 clubs, measured against what last season, position and appearances suggested. Choose one to see their career and how they match up against any opponent.', 'Alle Spieler der 20 Klubs, gemessen an dem, was Vorsaison, Position und Einsätze erwarten liessen. Wähle einen aus und sieh seine Karriere und seine Chancen gegen jeden Gegner.', 'Tutti i giocatori dei 20 club, confrontati con quanto suggerivano scorsa stagione, ruolo e presenze. Scegline uno per vedere la carriera e le sue possibilità contro ogni avversario.')}</p>
       </header>
       <section className="flush">
         <div className="controls filters">
@@ -64,7 +64,7 @@ export function Players() {
                 const pr = p.projection
                 return (
                   <tr key={p.id} data-key={p.id}>
-                    <th scope="row"><a href={matchupHref(p.id)}><Crest team={p.team} />{p.name}</a> <small>{teamById[p.team].name}{p.left && tr(', left', ', nicht mehr dort', ', ceduto')}</small></th>
+                    <th scope="row"><a href={href('player', p.id)}><Crest team={p.team} />{p.name}</a> <small>{teamById[p.team].name}{p.left && tr(', left', ', nicht mehr dort', ', ceduto')}</small></th>
                     <td className="opt">{p.position ? POSITIONS[p.position] : tr('Not listed', 'Keine Angabe', 'Non indicato')}</td>
                     <td className="num opt">{p.apps ?? '\u2013'}</td>
                     <td className="num">{p.apps === null ? <small>{tr('No data', 'Keine Daten', 'Nessun dato')}</small> : p.position === 'GK' ? <small>{tr(`${p.conceded ?? 0} conceded`, `${p.conceded ?? 0} Gegentore`, `${p.conceded ?? 0} subiti`)}</small> : p.goals}</td>

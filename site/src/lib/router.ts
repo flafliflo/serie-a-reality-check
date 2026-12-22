@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Venue } from './data'
 
-export type Page = 'season' | 'forecast' | 'players' | 'matchup' | 'method' | 'team' | 'missing'
+export type Page = 'season' | 'forecast' | 'players' | 'matchup' | 'method' | 'team' | 'player' | 'match' | 'transfers' | 'missing'
 export interface Route { page: Page; args: string[] }
 
 export function parse(hash: string): Route {
@@ -13,7 +13,7 @@ export function parse(hash: string): Route {
     return { page: 'missing', args: [] }
   }
   const [page = 'season', ...args] = parts
-  return ['season', 'forecast', 'players', 'matchup', 'method', 'team'].includes(page) ? { page: page as Page, args } : { page: 'missing', args: [] }
+  return ['season', 'forecast', 'players', 'matchup', 'method', 'team', 'player', 'match', 'transfers'].includes(page) ? { page: page as Page, args } : { page: 'missing', args: [] }
 }
 
 export const href = (...parts: string[]) => '#/' + parts.map(encodeURIComponent).join('/')
@@ -27,7 +27,7 @@ export function useRoute(): Route {
     let current = parse(location.hash)
     const change = () => {
       const next = parse(location.hash)
-      const newPage = next.page !== current.page || (next.page === 'team' && next.args[0] !== current.args[0])
+      const newPage = next.page !== current.page || (['team', 'player', 'match'].includes(next.page) && next.args[0] !== current.args[0])
       current = next
       const apply = () => {
         flushSync(() => setRoute(next))
@@ -36,7 +36,7 @@ export function useRoute(): Route {
           document.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true })
         }
       }
-      if (newPage && document.startViewTransition && !calm()) document.startViewTransition(apply)
+      if (newPage && document.startViewTransition && !calm()) document.startViewTransition(apply).ready.catch(() => { /* skipped, for example by a resize; the page still changes */ })
       else apply()
     }
     addEventListener('hashchange', change)

@@ -1,7 +1,7 @@
 import { forecast, goalPlayers, LATEST, matches, rankNow, teamById, teams, type Player } from '../lib/data'
 import { day, num, oneIn, ordinal, place, plural, signed, tone } from '../lib/format'
 import { article, tr } from '../lib/i18n'
-import { matchupHref } from '../lib/router'
+import { href } from '../lib/router'
 import { ClubLink, Crest, Diff, Outlook, useTip } from '../ui/parts'
 import { Replay } from '../ui/Replay'
 
@@ -39,7 +39,7 @@ function PlayerDots({ list }: { list: Player[] }) {
         const [lo, hi] = [Math.min(expected, p.goals!), Math.max(expected, p.goals!)].map((n) => (n / max) * 100)
         return (
           <li key={p.id} {...tip(<><strong>{p.name}</strong><span className="tip-row">{tr('Goals', 'Tore', 'Gol')}<b>{p.goals}</b></span><span className="tip-row">{tr('Predicted', 'Erwartet', 'Previsti')}<b>{num(expected, 1)}</b></span><span className="tip-row">{tr('Appearances', 'Einsätze', 'Presenze')}<b>{p.apps}</b></span></>)}>
-            <a href={matchupHref(p.id)}><Crest team={p.team} /><span className="name">{p.name}</span></a>
+            <a href={href('player', p.id)}><Crest team={p.team} /><span className="name">{p.name}</span></a>
             <span className="track" aria-hidden="true">
               <i className={`bar ${tone(p.projection.diff!)}`} style={{ left: `${lo}%`, width: `${hi - lo}%` }} />
               <i className="mark open" style={{ left: `${(expected / max) * 100}%` }} />

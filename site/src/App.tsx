@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
-import { data, LATEST, teamById } from './lib/data'
+import { data, LATEST, matchById, playerById, teamById } from './lib/data'
 import { day } from './lib/format'
 import { LANGUAGES, setLang, tr, useLang, type Lang } from './lib/i18n'
 import { useRoute, type Page } from './lib/router'
 import { Forecast } from './pages/Forecast'
 import { Matchup } from './pages/Matchup'
+import { MatchPage } from './pages/MatchPage'
 import { Method } from './pages/Method'
 import { Missing } from './pages/Missing'
 import { Players } from './pages/Players'
+import { PlayerPage } from './pages/PlayerPage'
 import { Season } from './pages/Season'
 import { Team } from './pages/Team'
+import { Transfers } from './pages/Transfers'
 import { TipProvider } from './ui/parts'
 
 const nav = (): [Page, string][] => [
   ['season', tr('Season', 'Saison', 'Stagione')], ['forecast', tr('Forecast', 'Prognose', 'Previsione')], ['players', tr('Players', 'Spieler', 'Giocatori')],
-  ['matchup', tr('Matchups', 'Duelle', 'Sfide')], ['method', tr('Method', 'Methode', 'Metodo')],
+  ['transfers', tr('Transfers', 'Transfers', 'Mercato')], ['matchup', tr('Matchups', 'Duelle', 'Sfide')], ['method', tr('Method', 'Methode', 'Metodo')],
 ]
 
 function LanguagePicker({ lang }: { lang: Lang }) {
@@ -45,7 +48,7 @@ export function App() {
   const lang = useLang()
   useEffect(() => {
     const name = nav().find(([id]) => id === page)?.[1]
-    document.title = page === 'season' ? 'Serie A reality check' : `${name ?? teamById[args[0]]?.name ?? tr('Not found', 'Nicht gefunden', 'Pagina non trovata')} | Serie A reality check`
+    document.title = page === 'season' ? 'Serie A reality check' : `${name ?? teamById[args[0]]?.name ?? playerById[args[0]]?.name ?? (matchById[args[0]] && args[0]) ?? tr('Not found', 'Nicht gefunden', 'Pagina non trovata')} | Serie A reality check`
   }, [page, args, lang])
   const season = data.season.replace('-', '/')
   const updated = day(data.updated)
@@ -67,6 +70,9 @@ export function App() {
         {page === 'matchup' && <Matchup args={args} />}
         {page === 'method' && <Method />}
         {page === 'team' && <Team key={args[0]} id={args[0]} />}
+        {page === 'player' && <PlayerPage key={args[0]} id={args[0]} />}
+        {page === 'match' && <MatchPage key={args[0]} id={args[0]} />}
+        {page === 'transfers' && <Transfers />}
         {page === 'missing' && <Missing />}
       </main>
       <footer>

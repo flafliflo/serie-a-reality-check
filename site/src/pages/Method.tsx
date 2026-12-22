@@ -52,6 +52,18 @@ export function Method() {
         'I gol in Serie B della scorsa stagione valgono il 70%. È una nostra ipotesi, non un valore che abbiamo potuto misurare.',
       )}</p>
 
+      <h2>{tr('Line-ups, weak spots and moves', 'Aufstellungen, Schwachstellen und Spielzüge', 'Formazioni, punti deboli e azioni')}</h2>
+      <p>{tr(
+        'The likely line-up takes the players with the most appearances in a shape that fits them. We have not tested how often it is right. Weak spots compare ten measures with the league, and the ideas next to them are general. After so few games, some differences are chance.',
+        'Die voraussichtliche Aufstellung nimmt die Spieler mit den meisten Einsätzen in einer passenden Formation. Wie oft sie stimmt, haben wir nicht getestet. Schwachstellen vergleichen zehn Werte mit der Liga, die Vorschläge dazu sind allgemein. Nach so wenigen Spielen ist mancher Unterschied Zufall.',
+        'La probabile formazione prende i giocatori con più presenze in un modulo adatto. Non abbiamo verificato quanto spesso sia giusta. I punti deboli confrontano dieci valori con il campionato e le idee sono generali. Dopo così poche partite alcune differenze sono casuali.',
+      )}</p>
+      <p>{tr(
+        'The goal animations use the real scorer, minute and score. The path of the ball is drawn from the scorer’s position. We do not use video, because match footage is protected.',
+        'Die Tor-Animationen nutzen den echten Schützen, die Minute und den Spielstand. Der Weg des Balls ist nach der Position des Schützen gezeichnet. Videos verwenden wir nicht, weil Spielaufnahmen geschützt sind.',
+        'Le animazioni dei gol usano marcatore, minuto e punteggio reali. Il percorso della palla è disegnato in base al ruolo del marcatore. Non usiamo video, perché le immagini delle partite sono protette.',
+      )}</p>
+
       <h2>{tr('How accurate it is', 'Wie genau das ist', 'Quanto è preciso')}</h2>
       <p>{tr('We predicted each match using only earlier results. A lower score is better.', 'Jedes Spiel haben wir nur mit früheren Ergebnissen vorhergesagt. Ein niedrigerer Wert ist besser.', 'Abbiamo previsto ogni partita usando solo i risultati precedenti. Un valore più basso è migliore.')}</p>
       <table>

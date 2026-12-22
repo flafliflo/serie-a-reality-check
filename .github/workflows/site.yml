@@ -42,6 +42,7 @@ jobs:
         if: github.event_name != 'push'
         run: |
           python -m pipeline.build_data
+          python -m pipeline.extras
           python -m model.build
 
       - name: Test and build the site

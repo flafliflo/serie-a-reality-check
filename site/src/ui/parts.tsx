@@ -103,7 +103,7 @@ export function useTip() {
   }, [set])
 }
 
-export function Outlook({ fixture }: { fixture: Fixture }) {
+export function Outlook({ fixture, plain }: { fixture: Fixture; plain?: boolean }) {
   const m = matchById[fixture.id]
   const [h, a, p] = fixture.topScores[0]
   const win = tr('win', 'Sieg', 'vittoria')
@@ -122,6 +122,7 @@ export function Outlook({ fixture }: { fixture: Fixture }) {
         <span>{percent(fixture.pAway)} <small>{win}</small></span>
       </div>
       <p className="soft small">{tr(`Likeliest score ${h}\u2013${a}, a ${percent(p)} chance`, `Wahrscheinlichstes Ergebnis ${h}:${a}, Chance ${percent(p)}`, `Risultato più probabile ${h}-${a}, al ${percent(p)}`)}</p>
+      {!plain && <p className="small"><a href={href('match', fixture.id)}>{tr('Line-ups and preview', 'Aufstellungen und Vorschau', 'Formazioni e anteprima')}</a></p>}
     </li>
   )
 }

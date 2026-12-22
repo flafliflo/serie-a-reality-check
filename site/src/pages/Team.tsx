@@ -1,8 +1,13 @@
 import { useState } from 'react'
-import { diffAt, forecast, LATEST, matches, players, rankNow, tableAt, teamById } from '../lib/data'
+import { diffAt, forecast, LATEST, matches, players, rankNow, tableAt, teamById, transfers } from '../lib/data'
 import { num, ordinal, percent, place, plural, signed } from '../lib/format'
 import { tr } from '../lib/i18n'
-import { matchupHref } from '../lib/router'
+import { href } from '../lib/router'
+import { profiles } from '../lib/analysis'
+import { Eleven, elevenNote } from '../ui/Eleven'
+import { GoalFilm, Quarters } from '../ui/GoalFilm'
+import { Insight, insightNote } from '../ui/Insight'
+import { clubName, deal } from '../lib/words'
 import { LineChart } from '../ui/LineChart'
 import { Crest, Diff, fixturesOf, Outlook, useTip } from '../ui/parts'
 import { Missing } from './Missing'
@@ -22,6 +27,9 @@ export function Team({ id }: { id: string }) {
     predicted.push(pts - diffAt(id, k))
   }
   const final = Math.round(now.expPoints)
+  const style = profiles[id]
+  // The best-known deals first: those with a fee, then players who are in the league's statistics.
+  const moves = (d: 'in' | 'out') => transfers.filter((m) => m.team === id && m.direction === d).sort((a, b) => (b.fee ?? -1) - (a.fee ?? -1) || Number(!!b.player) - Number(!!a.player))
   const ahead = Math.round(p.diff)
   const likely = (v: number[]) => ordinal(v.indexOf(Math.max(...v)) + 1)
   const top = Math.max(...before.positions, ...now.positions)
@@ -72,6 +80,42 @@ export function Team({ id }: { id: string }) {
           <p className="legend"><span><i className="k-now" />{tr('Now', 'Jetzt', 'Ora')}</span><span><i className="k-then" />{tr('August prediction', 'Prognose im August', 'Previsione di agosto')}</span></p>
         </section>
       </div>
+      <section>
+        <h2>{tr('Weak spots and strengths', 'Schwachstellen und Stärken', 'Punti deboli e punti di forza')}</h2>
+        <p className="intro">{insightNote()}</p>
+        <Insight team={id} />
+      </section>
+      <div className="two">
+        <section>
+          <h2>{tr('How the goals fall', 'Wie die Tore fallen', 'Come arrivano i gol')}</h2>
+          <GoalFilm key={id} team={id} />
+        </section>
+        <section>
+          <h2>{tr('Style in numbers', 'Spielstil in Zahlen', 'Lo stile in numeri')}</h2>
+          <h3 className="spaced">{tr('Goals by quarter hour', 'Tore nach Viertelstunde', 'Gol per quarto d’ora')}</h3>
+          <Quarters scored={style.scoredBy} conceded={style.concededBy} />
+          <h3 className="spaced">{tr('Who scores', 'Wer trifft', 'Chi segna')}</h3>
+          <ul className="roles">{([['FW', tr('Forwards', 'Sturm', 'Attacco')], ['MF', tr('Midfield', 'Mittelfeld', 'Centrocampo')], ['DF', tr('Defence', 'Abwehr', 'Difesa')], ['other', tr('Own goals and others', 'Eigentore und andere', 'Autogol e altri')]] as const).map(([k, text]) => (
+            <li key={k}><span>{text}</span><span className="share"><i style={{ width: `${(style.roles[k] / Math.max(1, ...Object.values(style.roles))) * 100}%` }} /><b>{style.roles[k]}</b></span></li>
+          ))}</ul>
+        </section>
+      </div>
+      <section>
+        <h2>{tr('Likely line-up', 'Voraussichtliche Aufstellung', 'Probabile formazione')}</h2>
+        <p className="intro">{elevenNote()}</p>
+        <div className="two">
+          <Eleven team={id} />
+          <div>
+            {(['in', 'out'] as const).map((d) => (
+              <div key={d} className="moves-block">
+                <h3>{d === 'in' ? tr('Arrivals', 'Zugänge', 'Arrivi') : tr('Departures', 'Abgänge', 'Partenze')}</h3>
+                <ul className="compact">{moves(d).slice(0, 9).map((m, i) => <li key={i}>{m.player ? <a href={href('player', m.player)}>{m.name}</a> : <span>{m.name}</span>}<small>{clubName(m.club)}, {deal(m)}</small></li>)}</ul>
+              </div>
+            ))}
+            <p><a href="#/transfers">{tr('How all signings are doing', 'So schlagen sich alle Neuzugänge', 'Come vanno tutti gli acquisti')}</a></p>
+          </div>
+        </div>
+      </section>
       {rest.length > 0 && (
         <section>
           <h2>{tr('Still to play', 'Noch zu spielen', 'Ancora da giocare')}</h2>
@@ -86,7 +130,7 @@ export function Team({ id }: { id: string }) {
           <tbody>
             {squad.map((x) => (
               <tr key={x.id}>
-                <th scope="row"><a href={matchupHref(x.id)}>{x.name}</a>{x.left && <small> {tr('left the club', 'nicht mehr im Klub', 'ceduto')}</small>}</th>
+                <th scope="row"><a href={href('player', x.id)}>{x.name}</a>{x.left && <small> {tr('left the club', 'nicht mehr im Klub', 'ceduto')}</small>}</th>
                 <td className="num">{x.apps}</td>
                 <td className="num">{x.position === 'GK' ? <small>{tr(`${x.conceded} conceded`, `${x.conceded} Gegentore`, `${x.conceded} subiti`)}</small> : x.goals}</td>
                 <td className="num opt">{x.projection.expectedGoals === undefined ? '\u2013' : num(x.projection.expectedGoals, 1)}</td>

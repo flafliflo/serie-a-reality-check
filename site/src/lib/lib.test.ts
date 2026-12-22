@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 import { data, forecast, goalPlayers, LATEST, players, table, tableAt, type Match } from './data'
 import { day, num, oneIn, ordinal, percent, place, signed } from './format'
 import { article, setLang } from './i18n'
+import { bestEleven, impact, profile, METRICS, newcomers, timeline } from './analysis'
 import { goalChances, matchup } from './model'
 import { parse } from './router'
 
@@ -11,7 +12,7 @@ test('goal chances follow the documented worked example and sum to one', () => {
   expect(c.reduce((a, b) => a + b)).toBeCloseTo(1, 12)
 })
 test('table orders by points, then goal difference, and ignores unplayed games', () => {
-  const m = (home: string, away: string, h: number | null, a: number | null, matchday = 1): Match => ({ id: `${home}-${away}`, home, away, homeGoals: h, awayGoals: a, matchday, date: '' })
+  const m = (home: string, away: string, h: number | null, a: number | null, matchday = 1): Match => ({ id: `${home}-${away}`, home, away, homeGoals: h, awayGoals: a, matchday, date: '', goals: [] })
   const rows = tableAt(1, [m('INT', 'MIL', 3, 0), m('LAZ', 'ROM', 1, 0), m('MIL', 'INT', null, null), m('ROM', 'LAZ', 9, 0, 2)], ['MIL', 'LAZ', 'INT', 'ROM'])
   expect(rows.map((r) => r.id)).toEqual(['INT', 'LAZ', 'ROM', 'MIL'])
   expect(rows[0]).toMatchObject({ played: 1, points: 3, gf: 3, ga: 0 })
@@ -56,4 +57,37 @@ test('routes', () => {
   expect(parse('').page).toBe('season')
   expect(parse('#/%E0%A4%A').page).toBe('missing')
   expect(parse('#/nope').page).toBe('missing')
+})
+test('timeline keeps goal order and the running score', () => {
+  const m: Match = { id: 'A-B', home: 'ROM', away: 'LAZ', homeGoals: 1, awayGoals: 2, matchday: 1, date: '', goals: [
+    { side: 'home', minute: '45+2', player: 'x', kind: 'g' }, { side: 'away', minute: '46', player: 'y', kind: 'g' }, { side: 'away', minute: '9', player: 'z', kind: 'p' },
+  ] }
+  expect(timeline('ROM', [m]).map((g) => [g.minute, g.ours, g.us, g.them])).toEqual([['9', false, 0, 1], ['45+2', true, 1, 1], ['46', false, 1, 2]])
+})
+test('profiles agree with the table and league goals balance', () => {
+  let [f, a] = [0, 0]
+  for (const r of table) {
+    const p = profile(r.id)
+    expect([Math.round(p.scored * p.games), Math.round(p.conceded * p.games), p.games]).toEqual([r.gf, r.ga, r.played])
+    expect(p.scoredBy.reduce((x, y) => x + y)).toBe(r.gf)
+    f += r.gf
+    a += r.ga
+  }
+  expect(f).toBe(a)
+  expect(Object.keys(METRICS).length).toBe(10)
+})
+test('every club has a valid eleven of its own current players', () => {
+  for (const t of data.teams) {
+    const e = bestEleven(t.id)!
+    const all = e.lines.flat()
+    expect(new Set(all.map((p) => p.id)).size).toBe(11)
+    expect(all.every((p) => p.team === t.id && !p.left)).toBe(true)
+  }
+})
+test('newcomers belong to the club that signed them', () => {
+  expect(newcomers.length).toBeGreaterThan(150)
+  for (const n of newcomers) {
+    expect(n.player.team).toBe(n.move.team)
+    expect(impact(n)).toBeTruthy()
+  }
 })

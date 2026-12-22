@@ -2,7 +2,11 @@ import raw from '../data/app.json'
 
 export type Venue = 'home' | 'away'
 export interface Team { id: string; name: string; colors: string[] }
-export interface Match { id: string; matchday: number; date: string; home: string; away: string; homeGoals: number | null; awayGoals: number | null }
+export interface Match { id: string; matchday: number; date: string; home: string; away: string; homeGoals: number | null; awayGoals: number | null; goals: Goal[] }
+export interface Goal { side: Venue; minute: string; player: string; kind: 'g' | 'p' | 'o' }
+export type TransferKind = 'permanent' | 'bought' | 'loan' | 'loanOption' | 'loanObligation' | 'free' | 'released' | 'other'
+export interface Transfer { team: string; direction: 'in' | 'out'; window: string; position: string; name: string; club: string | null; kind: TransferKind; fee: number | null; player: string | null }
+export interface Career { born: string | null; clubs: { years: string; now: boolean; club: string; loan: boolean; apps: number | null; goals: number | null; conceded: number | null }[] }
 export interface TeamForecast { expPoints: number; p10: number; p50: number; p90: number; expRank: number; positions: number[]; title: number; top4: number; relegation: number }
 export type Metric = 'title' | 'top4' | 'relegation'
 export interface Performance {
@@ -18,12 +22,12 @@ export interface Projection {
 }
 export interface Player {
   id: string; name: string; team: string; position: string | null; left: boolean; apps: number | null; goals: number | null
-  conceded: number | null; lastSeason: { competition: string; apps: number; goals: number } | null
+  conceded: number | null; yellow: number | null; lastSeason: { competition: string; apps: number; goals: number } | null
   projection: Projection; against: Record<string, number>
 }
 type Scores = Record<'dc' | 'elo' | 'base', { logLoss: number; rps: number; brier: number }>
 interface AppData {
-  season: string; updated: string; teams: Team[]; matches: Match[]; players: Player[]
+  season: string; updated: string; teams: Team[]; matches: Match[]; players: Player[]; transfers: Transfer[]
   forecast: {
     basedOnMatches: number; matchday: number
     preseason: { cutoff: string; teams: Record<string, TeamForecast> }
@@ -41,7 +45,7 @@ interface AppData {
 }
 
 export const data = raw as unknown as AppData
-export const { forecast, players, teams, matches } = data
+export const { forecast, players, teams, matches, transfers } = data
 export const LATEST = forecast.matchday
 export const teamById = Object.fromEntries(teams.map((t) => [t.id, t])) as Record<string, Team>
 export const playerById = Object.fromEntries(players.map((p) => [p.id, p])) as Record<string, Player>
