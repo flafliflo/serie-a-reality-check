@@ -1,0 +1,2 @@
+# Runtime uses only the standard library.
+pytest==9.2.0
