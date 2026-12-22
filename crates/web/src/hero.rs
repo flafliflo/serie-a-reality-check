@@ -70,14 +70,16 @@ impl Player {
         v.set_current_time(0.);
         let id = self.round.get_value();
         self.follow(id);
-        // A phone that saves power refuses to start by itself. Then the scene stands still until someone presses play.
+        // A phone that saves power refuses to start by itself. Then the picture waits until someone presses play.
         if let Ok(started) = v.play() {
             spawn_local(async move {
                 let refused = JsFuture::from(started).await.is_err_and(|e| e.dyn_ref::<js_sys::Error>().is_some_and(|e| e.name() == "NotAllowedError"));
                 if refused && self.live(id) {
                     self.auto.set(false);
                     self.round.update_value(|r| *r += 1);
-                    self.still();
+                    if self.at.get_untracked() != 0 {
+                        self.still();
+                    }
                 }
             });
         }
@@ -161,8 +163,9 @@ impl Player {
 pub fn Hero() -> impl IntoView {
     let film = Player { videos: std::array::from_fn(|_| NodeRef::new()), at: RwSignal::new(0), phase: RwSignal::new(Phase::Runup), time: RwSignal::new(0.), auto: RwSignal::new(!calm()), round: StoredValue::new(0) };
     let Player { videos, at, phase, time, auto, .. } = film;
+    // Whoever asks for less motion gets the headline over the first picture.
     Effect::new(move |_| {
-        if videos[0].get().is_some() {
+        if videos[0].get().is_some() && !calm() {
             film.start();
         }
     });

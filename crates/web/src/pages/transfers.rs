@@ -40,7 +40,7 @@ pub fn Transfers() -> impl IntoView {
         }
         v.into_iter().take(limit.get()).map(|Newcomer { deal: m, player: p }| view! {
             <li><a href=href("player", &p.id)><Crest id=p.team.clone()/><span class="name">{p.name.clone()}<small>{club_name(m.club.as_deref())}", "{deal(m)}</small></span>
-                <span class="num">{match p.goals.filter(|_| p.position.as_deref() != Some("GK")) { Some(g) => count(g), None => String::new() }}<small>{if p.apps.is_some() { verdict(impact(p)) } else { pick("No data", "Keine Daten", "Nessun dato") }}</small></span>
+                <span class="num">{match p.goals.filter(|_| p.position.as_deref() != Some("GK")) { Some(g) => count(g), None => String::new() }}{(sort.get() == "fee" || p.apps.is_none()).then(|| view! { <small>{if p.apps.is_some() { verdict(impact(p)) } else { pick("No data", "Keine Daten", "Nessun dato") }}</small> })}</span>
                 {diff(p).map(|d| view! { <Diff value=d/> })}</a></li>
         }).collect_view()
     };

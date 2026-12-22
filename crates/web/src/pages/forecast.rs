@@ -39,7 +39,7 @@ fn FinalTable() -> impl IntoView {
     let place = Memo::new(move |_| order());
     view! {
         <div class="controls">
-            <Choice label=pick("Forecast date", "Stand der Prognose", "Data della previsione") options=vec![("now", pick("Now", "Jetzt", "Ora")), ("august", "August")] value=when on_pick=move |v| flip(body.get_untracked().map(|b| (*b).clone().into()), move || when.set(v))/>
+            <Choice label=pick("Forecast date", "Stand der Prognose", "Data della previsione") options=vec![("now", pick("Now", "Jetzt", "Ora")), ("august", pick("August", "August", "Agosto"))] value=when on_pick=move |v| flip(body.get_untracked().map(|b| (*b).clone().into()), move || when.set(v))/>
             <Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=metrics() value=metric on_pick=move |v| metric.set(v)/>
         </div>
         <table class="final">

@@ -74,6 +74,8 @@ pub struct Stage {
 struct Inner {
     canvas: Option<HtmlCanvasElement>,
     show: Option<Show>,
+    /// Where the ball waits before the first shot.
+    mark: Option<(f64, f64)>,
     camera: Option<Camera>,
     size: (f64, f64),
     /// Set while a frame is planned.
@@ -83,7 +85,12 @@ struct Inner {
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { inner: Rc::new(RefCell::new(Inner { canvas: None, show: None, camera: None, size: (0., 0.), awake: false, done: None })) }
+        Stage { inner: Rc::new(RefCell::new(Inner { canvas: None, show: None, mark: None, camera: None, size: (0., 0.), awake: false, done: None })) }
+    }
+
+    /// Puts the ball down and shows the angle, until someone shoots.
+    pub fn aim(&self, at: (f64, f64)) {
+        self.inner.borrow_mut().mark = Some(at);
     }
 
     /// Called every time a ball reaches the goal.
@@ -142,7 +149,7 @@ impl Stage {
         let cam = inner.camera.expect("set above");
         let _ = ctx.set_transform(ratio, 0., 0., ratio, 0., 0.);
         let t = inner.show.as_ref().map(|s| now_ms() - s.start);
-        draw(&ctx, &cam, w, h, inner.show.as_ref().map(|s| &s.play).zip(t));
+        draw(&ctx, &cam, w, h, inner.show.as_ref().map(|s| &s.play).zip(t), inner.mark);
         let mut arrived = false;
         let mut busy = false;
         if let (Some(s), Some(t)) = (&mut inner.show, t) {
@@ -166,7 +173,7 @@ fn camera(w: f64, h: f64) -> Camera {
     // Narrow screens look from further away, so the goal and the box stay in the picture.
     let aspect = w / h;
     if aspect < 1. {
-        Camera::new([LENGTH - 44., WIDTH / 2., 15.], [LENGTH - 9., WIDTH / 2., 0.], 44., w, h)
+        Camera::new([LENGTH - 44., WIDTH / 2., 16.], [LENGTH - 14., WIDTH / 2., 0.], 44., w, h)
     } else {
         Camera::new([LENGTH - 44., WIDTH / 2., 11.5], [LENGTH - 6., WIDTH / 2., 1.2], (30. * aspect).clamp(44., 56.), w, h)
     }
@@ -217,7 +224,14 @@ fn figure(ctx: &Ctx, c: &Camera, at: P3, lean: f64, colour: &str) {
     disc(ctx, hx, hy, s * 0.17, s * 0.17, "#f0d2bd");
 }
 
-fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>) {
+/// The angle between the posts, seen from the ball.
+fn angle(ctx: &Ctx, c: &Camera, from: P3, grow: f64, fade: f64) {
+    let post = |y: f64| mix(from, [LENGTH, y, 0.02], grow);
+    let (l, r) = (post(WIDTH / 2. - POST), post(WIDTH / 2. + POST));
+    path(ctx, &c.path(&[from, l, r], true), Some(&format!("rgba(41,151,255,{:.2})", 0.34 * fade)), Some((&format!("rgba(120,190,255,{:.2})", 0.9 * fade), 1.5)));
+}
+
+fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>, mark: Option<(f64, f64)>) {
     ctx.set_fill_style_str("#000");
     ctx.fill_rect(0., 0., w, h);
     let goal_time = show.filter(|(p, t)| p.ending == Ending::Goal && *t > p.arrival()).map(|(p, t)| t - p.arrival());
@@ -256,6 +270,11 @@ fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>) {
 
     let mid = WIDTH / 2.;
     let Some((play, t)) = show else {
+        if let Some((x, y)) = mark {
+            angle(ctx, c, [x, y, 0.11], 1., 1.);
+            let (bx, by, bs) = c.at([x, y, 0.11]);
+            disc(ctx, bx, by, (bs * 0.17).max(4.), (bs * 0.17).max(4.), "#fff");
+        }
         figure(ctx, c, [LENGTH - 0.5, mid, 0.], 0., "#c8c8cc");
         path(ctx, &frame, None, Some(("#fff", (scale * 0.13).max(2.))));
         return;
@@ -265,12 +284,8 @@ fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>) {
     let shot = passes + play.aim_ms();
     let fly = ((t - shot) / play.fly_ms()).clamp(0., 1.);
 
-    // The angle between the posts.
     if play.aim {
-        let grow = ease((t - passes) / (AIM * 0.7));
-        let fade = 1. - ((t - play.arrival()) / 900.).clamp(0., 1.) * 0.75;
-        let (l, r) = ([LENGTH, mid - POST, 0.02], [LENGTH, mid + POST, 0.02]);
-        path(ctx, &c.path(&[from, mix(from, l, grow), mix(from, r, grow)], true), Some(&format!("rgba(41,151,255,{:.2})", 0.34 * fade)), Some((&format!("rgba(120,190,255,{:.2})", 0.9 * fade), 1.5)));
+        angle(ctx, c, from, ease((t - passes) / (AIM * 0.7)), 1. - ((t - play.arrival()) / 900.).clamp(0., 1.) * 0.75);
     }
     // Attackers wait where they pass or shoot.
     for (i, (x, y)) in play.route.iter().enumerate() {

@@ -9,12 +9,21 @@ use crate::t;
 use crate::words::short_name;
 use leptos::prelude::*;
 
+/// Long double names take two lines, so that neighbours do not touch.
+fn halves(name: &str) -> Vec<&str> {
+    let middle = name.len() / 2;
+    match name.match_indices(' ').min_by_key(|(i, _)| i.abs_diff(middle)) {
+        Some((i, _)) if name.chars().count() > 10 => vec![&name[..i], &name[i + 1..]],
+        _ => vec![name],
+    }
+}
+
 #[component]
 pub fn Lineup(id: &'static str) -> impl IntoView {
     let Some(eleven) = best_eleven(id) else {
         return view! { <p class="soft">{pick("Not enough games yet for a line-up.", "Noch zu wenige Spiele für eine Aufstellung.", "Ancora troppo poche partite per una formazione.")}</p> }.into_any();
     };
-    let camera = Camera::new([-58., WIDTH / 2., 74.], [44., WIDTH / 2., 0.], 47., 600., 560.);
+    let camera = Camera::new([-20., WIDTH / 2., 150.], [51., WIDTH / 2., 0.], 29.5, 360., 470.);
     let colors = team(id).map(|t| t.colors.clone()).unwrap_or_default();
     let (a, b) = (colors.first().cloned().unwrap_or("#888".into()), colors.get(1).cloned().unwrap_or("#fff".into()));
     let games = db().profiles[id].games;
@@ -25,7 +34,9 @@ pub fn Lineup(id: &'static str) -> impl IntoView {
             // Attacking up the page, so the right side of the pitch is on the right.
             let y = WIDTH - WIDTH * (i as f64 + 0.5) / n;
             let y = WIDTH / 2. + (y - WIDTH / 2.) * if n < 4. { 0.8 } else { 1. };
-            (*p, x, y)
+            // Five in a row stand in a zigzag, which leaves room for their names.
+            let step = if n < 5. { 0. } else if i % 2 == 0 { 3. } else { -3. };
+            (*p, x + step, y)
         })
     }).map(|(p, x, y)| {
         let (cx, cy, s) = camera.at([x, y, 0.]);
@@ -35,7 +46,7 @@ pub fn Lineup(id: &'static str) -> impl IntoView {
             <g><a href=href("player", &p.id) style=format!("animation-delay:{:.0}ms", x * 6.) on:pointerenter=move |e| show_tip(&e, p.name.clone(), vec![(pick("Games", "Spiele", "Partite").into(), format!("{apps}/{games}"))]) on:pointerleave=move |_| hide_tip()>
                 <ellipse class="shade" cx=cx cy=cy + r * 0.9 rx=r * 0.9 ry=r * 0.25/>
                 <circle cx=cx cy=cy r=r fill=a.clone() stroke=b.clone() stroke-width="3"/>
-                <text x=cx y=cy + r + 17. text-anchor="middle">{short_name(p).to_string()}</text>
+                <text text-anchor="middle">{halves(short_name(p)).into_iter().zip([15., 28.]).map(|(part, down)| view! { <tspan x=cx y=cy + r + down>{part.to_string()}</tspan> }).collect_view()}</text>
             </a></g>
         }
     }).collect_view();
@@ -44,12 +55,12 @@ pub fn Lineup(id: &'static str) -> impl IntoView {
     view! {
         <figure class="lineup">
             <figcaption>{shape}</figcaption>
-            <svg viewBox="0 100 600 460"><path class="grass" d=grass/><path class="chalk" d=markings(&camera)/>{men}</svg>
+            <svg viewBox="0 45 360 425"><path class="grass" d=grass/><path class="chalk" d=markings(&camera)/>{men}</svg>
             {(!risk.is_empty()).then(|| { let names = risk.join(", "); view! { <p class="fine">{t!("One yellow card from a ban: {names}", "Eine Gelbe Karte vor der Sperre: {names}", "In diffida: {names}")}</p> } })}
         </figure>
     }.into_any()
 }
 
 pub fn lineup_note() -> &'static str {
-    pick("Estimated from appearances. Injuries and suspensions are not included.", "Geschätzt nach Einsätzen. Verletzungen und Sperren sind nicht enthalten.", "Stima in base alle presenze. Infortuni e squalifiche non sono considerati.")
+    pick("Estimated from appearances. We do not know sides, injuries or suspensions.", "Geschätzt nach Einsätzen. Seiten, Verletzungen und Sperren kennen wir nicht.", "Stima in base alle presenze. Non conosciamo fasce, infortuni e squalifiche.")
 }

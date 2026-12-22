@@ -84,6 +84,12 @@ fn App() -> impl IntoView {
     let route = router::watch();
     let menu = RwSignal::new(false);
     let page = Memo::new(move |_| route.get().page);
+    window_event_listener(leptos::ev::keydown, move |e| {
+        if e.key() == "Escape" && menu.get_untracked() {
+            menu.set(false);
+            focus(".burger");
+        }
+    });
     Effect::new(move |_| {
         let l = lang_signal().get();
         if let Some(r) = document().document_element() {
@@ -106,7 +112,7 @@ fn App() -> impl IntoView {
         let season = data::site().season.replace('-', "/");
         view! {
             <a class="skip" href="#main" on:click=move |e| { e.prevent_default(); if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = h.focus(); } }>{pick("Skip to content", "Zum Inhalt", "Vai al contenuto")}</a>
-            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments") on:keydown=move |e| { if e.key() == "Escape" && menu.get_untracked() { menu.set(false); focus(".burger"); } }>
+            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments")>
                 <div class="wrap">
                     <a class="brand" href="#/">"Serie A"<span>" reality check"</span></a>
                     // Before the menu for the keyboard, still last on screen.

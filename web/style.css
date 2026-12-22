@@ -46,6 +46,7 @@ table{border-collapse:collapse;width:100%}
 th{text-align:left;font-weight:400}
 thead th{font-size:12px;line-height:1.33;color:var(--soft);letter-spacing:-.01em;vertical-align:bottom;padding:0 8px 10px}
 td,tbody th{padding:9px 8px;border-top:1px solid var(--line)}
+td small{white-space:nowrap}
 .num{text-align:right;font-variant-numeric:tabular-nums}
 .strong{font-weight:600}
 :focus-visible{outline:3px solid var(--button);outline-offset:3px;border-radius:6px}
@@ -159,7 +160,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .split i:first-child{border-radius:4px 2px 2px 4px}.split i:last-child{border-radius:2px 4px 4px 2px}
 .split .s-draw{background:var(--line)}.split .s-away{background:var(--below)}
 .split-text{display:flex;justify-content:space-between;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
-.shelf,.reel{display:grid;grid-auto-flow:column;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-inline:max(6.25%,(100% - 1120px)/2);scroll-padding-inline:max(6.25%,(100% - 1120px)/2)}
+.shelf,.reel{position:relative;display:grid;grid-auto-flow:column;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding-inline:max(6.25%,(100% - 1120px)/2);scroll-padding-inline:max(6.25%,(100% - 1120px)/2)}
 .shelf{grid-auto-columns:min(300px,78vw)}
 .shelf>*,.reel>*{scroll-snap-align:start}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
@@ -220,7 +221,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 @media (max-width:834px),(max-aspect-ratio:1/1){
   .hero{min-height:0;grid-template-rows:auto auto auto auto}
   .hero-text{order:0;padding-top:calc(var(--nav) + 48px);padding-bottom:32px}
-  .hero .hero-text,.later .hero-text>:not(.ask){opacity:1}
+  .hero.odds:not(.net) .hero-text,.later .hero-text>:not(.ask){opacity:1}
   .hero-text .ask{display:none}
   .hero-text p{font-size:19px}
   .screen{order:1;position:relative;aspect-ratio:16/9}
@@ -261,7 +262,7 @@ canvas.aim{cursor:crosshair;touch-action:manipulation}
 .podium span:last-child{font-size:19px}
 
 /* Goose bumps */
-.goose{padding-bottom:var(--gap);overflow:clip}
+.goose{padding-bottom:calc(var(--gap)/2);overflow:clip}
 .goose header{position:relative;overflow:clip;display:grid;align-items:end;min-height:min(92svh,860px);padding-bottom:150px}
 .goose header::before{content:"";position:absolute;inset:0;background:url(./photos/marassi.jpg) 50% 60%/cover}
 .goose header::after{content:"";position:absolute;inset:0;background:linear-gradient(#000,#0000 28%,#0000 48%,#000c 80%,#000)}
@@ -446,12 +447,12 @@ table+.more-block{margin-top:48px}
 .quarters+.keys{justify-content:center;margin:20px 0}
 .lineup{text-align:center}
 .lineup figcaption{font-size:var(--card);font-weight:600;letter-spacing:-.02em}
-.lineup svg{display:block;width:min(600px,100%);margin:0 auto}
+.lineup svg{display:block;width:min(460px,100%);margin:0 auto}
 .grass{fill:light-dark(#dcefe1,#123322)}
 .chalk{fill:none;stroke:light-dark(#fff,#3f6b52);stroke-width:2.500}
 .shade{fill:#0003}
 .lineup a{animation:rise .5s var(--ease) backwards}
-.lineup text{font-size:15px;font-weight:600;letter-spacing:-.02em;fill:var(--text);paint-order:stroke;stroke:light-dark(#dcefe1,#123322);stroke-width:4px;stroke-linejoin:round}
+.lineup text{font-size:12.5px;font-weight:600;letter-spacing:-.02em;fill:var(--text);paint-order:stroke;stroke:light-dark(#dcefe1,#123322);stroke-width:3px;stroke-linejoin:round}
 .lineup+.fine{margin:14px 0 0}
 
 /* One game, one duel */
@@ -524,6 +525,12 @@ table+.more-block{margin-top:48px}
 @supports (animation-timeline:view()){
   .jump i{animation:grow linear both;animation-timeline:view();animation-range:entry 40% cover 45%}
   @keyframes grow{from{transform:scaleX(0)}}
+}
+/* Small links get a bigger area for fingers. */
+@media (pointer:coarse){
+  .more{display:inline-block;padding-block:10px;margin-block:-10px}
+  .brand{padding-block:10px}
+  footer a{padding-block:12px}
 }
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.25s}
 @media (prefers-reduced-motion:reduce){

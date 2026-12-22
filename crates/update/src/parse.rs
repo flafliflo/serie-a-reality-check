@@ -108,6 +108,12 @@ fn league_text(text: &str) -> String {
     out
 }
 
+/// 45+2 comes after 45 and before 46.
+fn clock(minute: &str) -> (u32, u32) {
+    let (base, extra) = minute.split_once('+').unwrap_or((minute, "0"));
+    (base.parse().unwrap_or(0), extra.parse().unwrap_or(0))
+}
+
 fn scorers(raw: &str) -> Vec<Scorer> {
     let mut events = vec![];
     for line in BREAK.split(raw) {
@@ -123,7 +129,7 @@ fn scorers(raw: &str) -> Vec<Scorer> {
             }
         }
     }
-    events.sort_by(|a, b| (&a.player, &a.minute, &a.kind).cmp(&(&b.player, &b.minute, &b.kind)));
+    events.sort_by(|a, b| (&a.player, clock(&a.minute), &a.kind).cmp(&(&b.player, clock(&b.minute), &b.kind)));
     events
 }
 
