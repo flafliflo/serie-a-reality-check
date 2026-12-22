@@ -5,7 +5,7 @@ use crate::fmt::matchday;
 use crate::i18n::pick;
 use crate::parts::{hide_tip, show_tip};
 use crate::scene::{LENGTH, POST, WIDTH};
-use crate::stage::{Ending, Play, Stage, StageView};
+use crate::stage::{Play, Stage, StageView};
 use crate::t;
 use leptos::prelude::*;
 use model::site::GoalKind;
@@ -35,7 +35,7 @@ fn play(club: &str, g: &Timed) -> Play {
     };
     let colour = |id: &str| team(id).and_then(|t| t.colors.first().cloned()).unwrap_or("#888".into());
     let side = if r(8) < 0.5 { -1. } else { 1. };
-    Play { route, ending: Ending::Goal, at: (mid + side * (POST - 0.4 - r(4) * 1.6), 0.25 + r(9) * 1.8), attack: colour(attack), keeper: colour(defend), aim: false }
+    Play { route, at: (mid + side * (POST - 0.4 - r(4) * 1.6), 0.25 + r(9) * 1.8), attack: colour(attack), keeper: colour(defend) }
 }
 
 #[component]

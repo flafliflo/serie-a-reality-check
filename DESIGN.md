@@ -14,11 +14,11 @@ Every colour in `web/style.css` names its light and its dark value. A section wi
 
 - White, light grey and near black for surfaces; one text colour and one softer grey.
 - Blue means better than predicted, orange means worse, everywhere and always with a sign or a word.
-- Links and buttons are blue. Club colours appear only in crests and line-ups.
+- Links and buttons are blue. Club colours appear only in crests, line-ups and the glow behind the big game.
 
 ## Type
 
-Inter, hosted with the site. Large headlines up to 80px with tight tracking, 17px for reading, 12px for notes. Tabular
+Inter, hosted with the site. The front page on the games page is the one exception: a serif, like a printed paper. Large headlines up to 80px with tight tracking, 17px for reading, 12px for notes. Tabular
 figures in tables. Sentence case. Headlines are short sentences written from the data.
 
 ## Layout
@@ -28,9 +28,10 @@ Phones get their own arrangement, not a shrunken desktop. Details wait behind ta
 
 ## Motion
 
-- **Opening:** four filmed shots. Each stops at the kick, draws the angle, shows the odds and plays on in slow motion.
+- **Opening:** first one sentence on what the site is, while the crests move from the predicted table to the real one. After about eight seconds, four filmed shots. Each stops at the kick, draws the angle, shows the odds and plays on in slow motion.
+- **The big game:** the two crests run into each other, around a photo of an old meeting where a free one exists. On the start page scrolling drives it.
 - **Season:** scrolling plays the table matchday by matchday.
-- **Your shot and the goal replays:** a small night-time pitch, drawn on a canvas.
+- **Goal replays:** a small night-time pitch, drawn on a canvas.
 - Everything else answers an action. `prefers-reduced-motion` gives still pictures and instant states.
 
 ## Voice

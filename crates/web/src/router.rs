@@ -1,7 +1,8 @@
 //! Pages live behind `#/page/argument`, so the site needs no server.
 use crate::browser::transition;
 use leptos::prelude::*;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use wasm_bindgen::JsCast;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -35,6 +36,9 @@ pub fn duel(player: &str, opponent: &str, venue: &str) -> String {
 
 thread_local! {
     static ROUTE: Cell<Option<RwSignal<Route>>> = const { Cell::new(None) };
+    /// Where the reader left each address, and whether the next change comes from a link.
+    static LEFT: RefCell<HashMap<String, f64>> = RefCell::new(HashMap::new());
+    static CLICKED: Cell<bool> = const { Cell::new(false) };
 }
 
 fn current() -> Route {
@@ -54,20 +58,31 @@ pub fn replace(url: &str) {
 pub fn watch() -> RwSignal<Route> {
     let route = RwSignal::new(current());
     ROUTE.set(Some(route));
+    let clicks = window_event_listener_untyped("click", |e| {
+        let link = e.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()).and_then(|t| t.closest("a[href^='#/']").ok().flatten());
+        if link.is_some() {
+            CLICKED.set(true);
+            let y = window().scroll_y().unwrap_or(0.);
+            LEFT.with_borrow_mut(|l| l.insert(window().location().hash().unwrap_or_default(), y));
+        }
+    });
+    on_cleanup(move || clicks.remove());
     let listener = window_event_listener_untyped("hashchange", move |_| {
         let next = current();
+        // A link starts at the top, going back returns to the old place.
+        let y = if CLICKED.replace(false) { 0. } else { LEFT.with_borrow(|l| l.get(&window().location().hash().unwrap_or_default()).copied()).unwrap_or(0.) };
         if route.get_untracked() == next {
             return;
         }
         transition(move || {
             route.set(next);
-            window().scroll_to_with_x_and_y(0., 0.);
+            window().scroll_to_with_x_and_y(0., y);
             // Screen readers start at the new heading.
             set_timeout(
-                || {
+                move || {
                     if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) {
                         let _ = h.focus();
-                        window().scroll_to_with_x_and_y(0., 0.);
+                        window().scroll_to_with_x_and_y(0., y);
                     }
                 },
                 std::time::Duration::ZERO,

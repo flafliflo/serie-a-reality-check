@@ -1,12 +1,13 @@
 use crate::analysis::by_performance;
+use crate::buzz::highlight;
 use crate::clips::{Kind, Reel};
 use crate::data::{fc, latest, name, next_round, now, perf, rank_now};
-use crate::fmt::{day, matchday, ordinal, percent, signed};
+use crate::fmt::{ordinal, percent, signed};
 use crate::hero::Hero;
 use crate::i18n::{article, pick};
-use crate::parts::{Crest, Outlook};
+use crate::parts::Crest;
 use crate::router::href;
-use crate::shooter::Shooter;
+use crate::showdown::Showdown;
 use crate::t;
 use leptos::prelude::*;
 
@@ -18,12 +19,11 @@ pub fn Home() -> impl IntoView {
     let extra = signed(perf(best).diff, 0);
     let mut race: Vec<&'static str> = fc().current.teams.keys().map(String::as_str).collect();
     race.sort_by(|a, b| now(b).title.total_cmp(&now(a).title));
-    let round = next_round();
-    let first = round.first().map(|m| (matchday(m.matchday), day(&m.date)));
+    let top = highlight(&next_round());
     let played = latest();
     view! {
         <Hero/>
-        <Shooter/>
+        {top.map(|m| view! { <Showdown id=&m.id home=true/> })}
         <section class="band surprise">
             <a class="wrap" href=href("team", best)>
                 <Crest id=best/>
@@ -45,11 +45,5 @@ pub fn Home() -> impl IntoView {
             <Reel kinds=&[Kind::Now, Kind::Joy] limit=8/>
             <p class="wrap fine">{pick("Background: Genoa\u{2019}s Gradinata Nord, 2023. Photo: ", "Hintergrund: die Gradinata Nord von Genoa, 2023. Foto: ", "Sfondo: la Gradinata Nord del Genoa, 2023. Foto: ")}<a href="https://commons.wikimedia.org/wiki/File:Foto_Gradinata_Nord_Genoa_2023-24.jpg" target="_blank" rel="noopener">"GiacomOC123"</a>", "<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">"CC BY-SA 4.0"</a></p>
         </section>
-        {first.map(|(title, date)| view! {
-            <section class="band">
-                <div class="wrap head"><h2>{title}</h2><p>{t!("From {date}", "Ab {date}", "Dal {date}")}</p></div>
-                <div class="shelf">{round.into_iter().map(|m| view! { <Outlook id=&m.id/> }).collect_view()}</div>
-            </section>
-        })}
     }
 }

@@ -1,6 +1,7 @@
 //! Serie A reality check: the website, running entirely in the browser.
 mod analysis;
 mod browser;
+mod buzz;
 mod chart;
 mod clips;
 mod data;
@@ -15,8 +16,8 @@ mod parts;
 mod replay;
 mod router;
 mod scene;
-mod shooter;
 mod shots;
+mod showdown;
 mod sim;
 mod stage;
 mod words;
@@ -36,9 +37,10 @@ pub async fn fetch(what: &str) -> Result<String, JsValue> {
     JsFuture::from(response.text()?).await?.as_string().ok_or_else(|| "no text".into())
 }
 
-fn nav() -> [(&'static str, &'static str); 5] {
+fn nav() -> [(&'static str, &'static str); 6] {
     [
         ("season", pick("Season", "Saison", "Stagione")),
+        ("matches", pick("Games", "Spiele", "Partite")),
         ("forecast", pick("Forecast", "Prognose", "Previsione")),
         ("players", pick("Players", "Spieler", "Giocatori")),
         ("transfers", pick("Transfers", "Transfers", "Mercato")),
@@ -112,7 +114,7 @@ fn App() -> impl IntoView {
         let season = data::site().season.replace('-', "/");
         view! {
             <a class="skip" href="#main" on:click=move |e| { e.prevent_default(); if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = h.focus(); } }>{pick("Skip to content", "Zum Inhalt", "Vai al contenuto")}</a>
-            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments")>
+            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments" | "matches")>
                 <div class="wrap">
                     <a class="brand" href="#/">"Serie A"<span>" reality check"</span></a>
                     // Before the menu for the keyboard, still last on screen.
@@ -129,6 +131,7 @@ fn App() -> impl IntoView {
                 let arg = |i: usize| r.args.get(i).cloned().unwrap_or_default();
                 match r.page.as_str() {
                     "home" => view! { <pages::Home/> }.into_any(),
+                    "matches" => view! { <pages::Matches/> }.into_any(),
                     "season" => view! { <pages::SeasonPage/> }.into_any(),
                     "forecast" => view! { <pages::ForecastPage tab=arg(0)/> }.into_any(),
                     "players" => view! { <pages::Players/> }.into_any(),

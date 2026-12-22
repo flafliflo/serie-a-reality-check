@@ -1,4 +1,4 @@
-//! A night-time pitch on a canvas, seen from behind the attack. The landing page and the goal replays share it.
+//! A night-time pitch on a canvas, seen from behind the attack. The goal replays use it.
 use crate::browser::{calm, now_ms};
 use crate::scene::*;
 use leptos::html::Canvas;
@@ -8,28 +8,19 @@ use std::rc::Rc;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d as Ctx, HtmlCanvasElement, Path2d};
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Ending {
-    Goal,
-    Saved,
-    Wide,
-}
-
 /// One attack: passes along the ground, then a shot.
 #[derive(Clone)]
 pub struct Play {
     pub route: Vec<(f64, f64)>,
-    pub ending: Ending,
     /// Where the ball crosses the goal line: across and height in metres.
     pub at: (f64, f64),
     pub attack: String,
     pub keeper: String,
-    /// Draw the angle to the goal before the shot.
-    pub aim: bool,
 }
 
 const PASS: f64 = 520.;
-const AIM: f64 = 900.;
+/// A short touch before the shot.
+const TOUCH: f64 = 160.;
 const AFTER: f64 = 1500.;
 
 impl Play {
@@ -37,25 +28,19 @@ impl Play {
         let (x, y) = *self.route.last().expect("a shot needs a place");
         [x, y, 0.11]
     }
-    fn aim_ms(&self) -> f64 {
-        if self.aim { AIM } else { 160. }
-    }
     fn fly_ms(&self) -> f64 {
         let from = self.shot_from();
         380. + goal_distance(from[0], from[1]) * 14.
     }
     /// When the ball reaches the goal.
     pub fn arrival(&self) -> f64 {
-        PASS * (self.route.len() - 1) as f64 + self.aim_ms() + self.fly_ms()
+        PASS * (self.route.len() - 1) as f64 + TOUCH + self.fly_ms()
     }
     pub fn length(&self) -> f64 {
         self.arrival() + AFTER
     }
     fn target(&self) -> P3 {
-        match self.ending {
-            Ending::Saved => [LENGTH - 0.6, self.at.0, self.at.1],
-            _ => [LENGTH, self.at.0, self.at.1],
-        }
+        [LENGTH, self.at.0, self.at.1]
     }
 }
 
@@ -74,8 +59,6 @@ pub struct Stage {
 struct Inner {
     canvas: Option<HtmlCanvasElement>,
     show: Option<Show>,
-    /// Where the ball waits before the first shot.
-    mark: Option<(f64, f64)>,
     camera: Option<Camera>,
     size: (f64, f64),
     /// Set while a frame is planned.
@@ -85,12 +68,7 @@ struct Inner {
 
 impl Stage {
     pub fn new() -> Stage {
-        Stage { inner: Rc::new(RefCell::new(Inner { canvas: None, show: None, mark: None, camera: None, size: (0., 0.), awake: false, done: None })) }
-    }
-
-    /// Puts the ball down and shows the angle, until someone shoots.
-    pub fn aim(&self, at: (f64, f64)) {
-        self.inner.borrow_mut().mark = Some(at);
+        Stage { inner: Rc::new(RefCell::new(Inner { canvas: None, show: None, camera: None, size: (0., 0.), awake: false, done: None })) }
     }
 
     /// Called every time a ball reaches the goal.
@@ -102,22 +80,6 @@ impl Stage {
         let start = if calm() { now_ms() - play.arrival() - 200. } else { now_ms() };
         self.inner.borrow_mut().show = Some(Show { play, start, told: false });
         self.wake();
-    }
-
-    /// The spot on the pitch under a point of the canvas, if it is in the attacking third.
-    pub fn spot(&self, px: f64, py: f64) -> Option<(f64, f64)> {
-        let inner = self.inner.borrow();
-        let c = inner.camera.as_ref()?;
-        // Rays are cheap to invert by search: the picture is monotone in both directions.
-        let (mut lo, mut hi) = (LENGTH - 40., LENGTH - 0.6);
-        for _ in 0..30 {
-            let x = (lo + hi) / 2.;
-            if c.at([x, WIDTH / 2., 0.]).1 > py { lo = x } else { hi = x }
-        }
-        let x = (lo + hi) / 2.;
-        let (mid, _, scale) = c.at([x, WIDTH / 2., 0.]);
-        let y = WIDTH / 2. - (px - mid) / scale;
-        Some((x.clamp(LENGTH - 36., LENGTH - 1.), y.clamp(4., WIDTH - 4.)))
     }
 
     fn wake(&self) {
@@ -149,7 +111,7 @@ impl Stage {
         let cam = inner.camera.expect("set above");
         let _ = ctx.set_transform(ratio, 0., 0., ratio, 0., 0.);
         let t = inner.show.as_ref().map(|s| now_ms() - s.start);
-        draw(&ctx, &cam, w, h, inner.show.as_ref().map(|s| &s.play).zip(t), inner.mark);
+        draw(&ctx, &cam, w, h, inner.show.as_ref().map(|s| &s.play).zip(t));
         let mut arrived = false;
         let mut busy = false;
         if let (Some(s), Some(t)) = (&mut inner.show, t) {
@@ -224,17 +186,10 @@ fn figure(ctx: &Ctx, c: &Camera, at: P3, lean: f64, colour: &str) {
     disc(ctx, hx, hy, s * 0.17, s * 0.17, "#f0d2bd");
 }
 
-/// The angle between the posts, seen from the ball.
-fn angle(ctx: &Ctx, c: &Camera, from: P3, grow: f64, fade: f64) {
-    let post = |y: f64| mix(from, [LENGTH, y, 0.02], grow);
-    let (l, r) = (post(WIDTH / 2. - POST), post(WIDTH / 2. + POST));
-    path(ctx, &c.path(&[from, l, r], true), Some(&format!("rgba(41,151,255,{:.2})", 0.34 * fade)), Some((&format!("rgba(120,190,255,{:.2})", 0.9 * fade), 1.5)));
-}
-
-fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>, mark: Option<(f64, f64)>) {
+fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>) {
     ctx.set_fill_style_str("#000");
     ctx.fill_rect(0., 0., w, h);
-    let goal_time = show.filter(|(p, t)| p.ending == Ending::Goal && *t > p.arrival()).map(|(p, t)| t - p.arrival());
+    let goal_time = show.filter(|(p, t)| *t > p.arrival()).map(|(p, t)| t - p.arrival());
     let cheer = goal_time.map_or(0., |t| (1. - t / AFTER).max(0.));
 
     // Crowd behind the goal: faint lights that jump and flash after a goal.
@@ -270,23 +225,15 @@ fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>, mark:
 
     let mid = WIDTH / 2.;
     let Some((play, t)) = show else {
-        if let Some((x, y)) = mark {
-            angle(ctx, c, [x, y, 0.11], 1., 1.);
-            let (bx, by, bs) = c.at([x, y, 0.11]);
-            disc(ctx, bx, by, (bs * 0.17).max(4.), (bs * 0.17).max(4.), "#fff");
-        }
         figure(ctx, c, [LENGTH - 0.5, mid, 0.], 0., "#c8c8cc");
         path(ctx, &frame, None, Some(("#fff", (scale * 0.13).max(2.))));
         return;
     };
     let from = play.shot_from();
     let passes = PASS * (play.route.len() - 1) as f64;
-    let shot = passes + play.aim_ms();
+    let shot = passes + TOUCH;
     let fly = ((t - shot) / play.fly_ms()).clamp(0., 1.);
 
-    if play.aim {
-        angle(ctx, c, from, ease((t - passes) / (AIM * 0.7)), 1. - ((t - play.arrival()) / 900.).clamp(0., 1.) * 0.75);
-    }
     // Attackers wait where they pass or shoot.
     for (i, (x, y)) in play.route.iter().enumerate() {
         if t > PASS * i as f64 - 500. {
@@ -295,11 +242,7 @@ fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>, mark:
     }
     // The goalkeeper guards the middle of the angle, then dives.
     let stand = (mid + (from[1] - mid) * 0.12).clamp(mid - 2.6, mid + 2.6);
-    let reach = match play.ending {
-        Ending::Saved => 1.,
-        Ending::Goal => 0.45,
-        Ending::Wide => 0.35,
-    };
+    let reach = 0.45;
     let dive = ease((fly - 0.25) / 0.75);
     let keeper_y = stand + (play.at.0 - stand) * reach * dive * 0.75;
     let lean = -(play.at.0 - stand).signum() * dive * reach * (play.at.0 - stand).abs().min(2.) * 0.62;
@@ -323,11 +266,7 @@ fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>, mark:
     let late = t - play.arrival();
     if late > 0. {
         let k = (late / 420.).min(1.);
-        match play.ending {
-            Ending::Goal => ball = [LENGTH + 1.7 * ease(k), target[1], (target[2] * (1. - k * k)).max(0.11)],
-            Ending::Saved => ball = [LENGTH - 0.6 - 3. * ease(k), target[1] + (target[1] - mid).signum() * 2.4 * ease(k), (target[2] * (1. - k * k)).max(0.11)],
-            Ending::Wide => ball = mix(target, [LENGTH + 8., target[1] + (target[1] - mid) * 0.25, target[2] + 0.4], k),
-        }
+        ball = [LENGTH + 1.7 * ease(k), target[1], (target[2] * (1. - k * k)).max(0.11)];
     }
     let in_front = ball[0] < LENGTH - 0.5;
     if in_front {
@@ -361,7 +300,7 @@ fn draw(ctx: &Ctx, c: &Camera, w: f64, h: f64, show: Option<(&Play, f64)>, mark:
 
 /// The canvas itself. It redraws only while something moves or its size changes.
 #[component]
-pub fn StageView(stage: LocalStorageStage, #[prop(into)] label: Signal<String>, #[prop(optional, into)] on_spot: Option<Callback<(f64, f64)>>) -> impl IntoView {
+pub fn StageView(stage: LocalStorageStage, #[prop(into)] label: Signal<String>) -> impl IntoView {
     let node = NodeRef::<Canvas>::new();
     Effect::new(move |_| {
         let Some(canvas) = node.get() else { return };
@@ -375,12 +314,7 @@ pub fn StageView(stage: LocalStorageStage, #[prop(into)] label: Signal<String>, 
     });
     on_cleanup(move || resize.remove());
     view! {
-        <canvas node_ref=node role="img" aria-label=move || label.get() class:aim=on_spot.is_some() on:click=move |e: web_sys::MouseEvent| {
-            let spot = stage.with_value(|s| s.spot(f64::from(e.offset_x()), f64::from(e.offset_y())));
-            if let (Some(f), Some(at)) = (on_spot, spot) {
-                f.run(at);
-            }
-        }></canvas>
+        <canvas node_ref=node role="img" aria-label=move || label.get()></canvas>
     }
 }
 
@@ -405,7 +339,7 @@ mod tests {
 
     #[test]
     fn a_play_has_time_for_every_part() {
-        let play = Play { route: vec![(60., 30.), (90., 34.)], ending: Ending::Goal, at: (32., 1.), attack: String::new(), keeper: String::new(), aim: true };
-        assert!(play.arrival() > PASS + AIM && play.length() > play.arrival());
+        let play = Play { route: vec![(60., 30.), (90., 34.)], at: (32., 1.), attack: String::new(), keeper: String::new() };
+        assert!(play.arrival() > PASS + TOUCH && play.length() > play.arrival());
     }
 }

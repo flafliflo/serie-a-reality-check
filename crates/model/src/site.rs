@@ -13,6 +13,9 @@ pub struct Site {
     pub forecast: Forecast,
     pub transfers: Vec<Transfer>,
     pub backtest: Backtest,
+    /// Earlier Serie A games between clubs of this season: date, home, away, goals.
+    #[serde(default)]
+    pub past: Vec<(String, String, String, u8, u8)>,
 }
 
 #[derive(Serialize, Deserialize)]

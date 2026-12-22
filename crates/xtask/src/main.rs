@@ -40,6 +40,9 @@ fn site_data() -> Result<(Site, Map<Career>)> {
         let against = head_to_head.remove(&p.id).unwrap_or_default();
         Ok(SitePlayer { name: p.name, team: p.team_id, position: p.position, left: p.left_club, apps: p.apps, goals: p.goals, conceded: p.conceded, yellow: p.yellow, last: p.last_season, projection, against, id: p.id })
     }).collect::<Result<_>>()?;
+    let clubs: std::collections::BTreeSet<String> = season.teams.iter().map(|t| t.id.clone()).collect();
+    let past = read::<History>("history")?.seasons.into_iter().filter(|s| s.competition == "Serie A" && s.season != season.season).flat_map(|s| s.results)
+        .filter(|r| clubs.contains(&r.2) && clubs.contains(&r.3)).map(|(date, _, home, away, x, y)| (date, home, away, x, y)).collect();
     let site = Site {
         season: season.season,
         updated: read::<Stamp>("season")?.generated_at,
@@ -49,6 +52,7 @@ fn site_data() -> Result<(Site, Map<Career>)> {
         forecast: read("forecast")?,
         transfers: extras.transfers.into_iter().filter(|t| t.kind != TransferKind::LoanEnd).collect(),
         backtest: read("backtest")?,
+        past,
     };
     Ok((site, extras.careers))
 }
