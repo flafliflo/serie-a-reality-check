@@ -1,67 +1,39 @@
-# Design: Serie A, prediction vs reality
+# Design
 
 ## Idea
 
-Italy reads its football on pink paper. The site takes that pink as its ground, sets Savoia blue ink on it, and
-puts one thing at the centre: the table we predicted in August turning into the table that happened.
+Quiet pages, a few big moments. White or black space, one large sentence, one number that matters. The energy comes from
+real pictures: filmed shots that stop at the kick and show their odds, the stand in Genoa, official clips.
 
-Audience: fans who know the league. First job: within five seconds, show who is beating the prediction.
+Audience: fans who know the league. Within five seconds they should see a shot, its odds, and who is beating the
+prediction.
 
 ## Colour
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| ground | #FCE8EA | #101D42 | page |
-| raised | #FFF6F6 | #192A59 | tables, panels |
-| ink | #13204A | #FFF1F2 | text |
-| ink-soft | #4C5678 | #B9C1DD | secondary text |
-| above | #1746C8 | #6C97FF | better than predicted |
-| below | #B5460F | #F0713C | worse than predicted |
+Every colour in `web/style.css` names its light and its dark value. A section with the class `dark` stays dark in both.
 
-Blue and rust mean above and below prediction everywhere, and nothing else. Always pair them with a sign (+/-) or a
-word. Neutral is a grey mixed from ink. Club colours appear only as a small two-colour flash beside a club name.
-All pairs checked for contrast and colour blindness.
+- White, light grey and near black for surfaces; one text colour and one softer grey.
+- Blue means better than predicted, orange means worse, everywhere and always with a sign or a word.
+- Links and buttons are blue. Club colours appear only in crests and line-ups.
 
 ## Type
 
-One family, Archivo Variable (open licence, self-hosted, with its width axis). Expanded and heavy for headlines and
-big numbers, normal for reading, condensed for tables. Tabular figures in every column. Sentence case throughout.
-Scale: 13, 15, 17, 21, 28, 40, clamp(44 to 88).
+Inter, hosted with the site. Large headlines up to 80px with tight tracking, 17px for reading, 12px for notes. Tabular
+figures in tables. Sentence case. Headlines are short sentences written from the data.
 
 ## Layout
 
-Left aligned, 1240px maximum, 12 columns; 20px gutters on phones. Tables sit straight on the pink. A raised surface
-is only for something you operate, such as the Matchup Lab. Radius: 4px for controls, 0 for tables, no shadows
-except on popovers. Avoid: eyebrow labels, all caps, middle-dot strings, arrows on links, card grids, gradients.
-
-```
-Season
-+--------------------------------------------------------------+
-| Lazio were supposed to finish 6th. They are top.             |  headline written from the data
-|                                                              |
-| Predicted in August        ribbons          Table now        |
-|  1 Inter      ------\  /-------------------  1 Lazio   +14   |
-|  2 Juventus   -------\/--------------------  2 Inter    +3   |
-|  ...                                         ...             |
-|  [Play]  o----o----o----o----o   Matchday 16                 |
-+--------------------------------------------------------------+
-| Points against prediction: one diverging bar per club        |
-| Players beating their prediction | Players behind it         |
-+--------------------------------------------------------------+
-```
+One centred column, up to 1120px, 800px for tables and text. Cards only for things that can be opened or compared.
+Phones get their own arrangement, not a shrunken desktop. Details wait behind tabs or a fold.
 
 ## Motion
 
-- **Signature, once per visit:** the season replays. The right-hand table starts in August order and rows travel to
-  each matchday's order while ribbons bend with them, about 6 seconds, easing between matchdays. It can be skipped,
-  paused, replayed and scrubbed. It never blocks reading: the final table is in the page from the start for
-  assistive technology.
-- **Everything else answers an action:** sorting moves rows to their new places, switching opponent morphs the
-  distribution and rolls the number, opening a team carries its name and flash into the page header.
-- No entrance fades on sections, no hover lifts on cards. 180 to 320ms, ease-out; springs only for row travel.
-- `prefers-reduced-motion`: no travel, instant states, no autoplay.
+- **Opening:** four filmed shots. Each stops at the kick, draws the angle, shows the odds and plays on in slow motion.
+- **Season:** scrolling plays the table matchday by matchday.
+- **Your shot and the goal replays:** a small night-time pitch, drawn on a canvas.
+- Everything else answers an action. `prefers-reduced-motion` gives still pictures and instant states.
 
 ## Voice
 
-Plain and specific, like a good match report. "Lazio have 14 more points than predicted", not "Overperformance index".
-Say "chance", not "probability". Uncertainty is stated beside the number it belongs to.
+Plain and short, in German, Italian and English. "18 points above the prediction", not "overperformance index".
+Uncertainty stands beside the number it belongs to, method and sources on their own page.

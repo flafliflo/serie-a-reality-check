@@ -116,9 +116,8 @@ pub fn TeamPage(id: String) -> impl IntoView {
     let p = perf(id);
     let (then, today, points, extra) = (p.preseason_rank, place(rank_now(id)), p.points, signed(p.diff, 0));
     let tab = RwSignal::new("overview");
-    let a = club.colors.first().cloned().unwrap_or_default();
     view! {
-        <header class="wrap opening clubhead" style=format!("--club:{a}")>
+        <header class="wrap opening">
             <Crest id=id/>
             <h1 tabindex="-1">{name(id)}</h1>
             <p class="lead">{t!("Predicted in place {then}, now {today}. {points} points, {extra} against the prediction.", "Erwartet auf Platz {then}, jetzt {today}. {points} Punkte, {extra} zur Prognose.", "Previsto al {then}º posto, ora {today}. {points} punti, {extra} rispetto alla previsione.")}</p>

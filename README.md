@@ -37,13 +37,17 @@ cargo run --release -p xtask -- serve
 The first line fetches new data and can be left out, because `data/` is part of the repository. The site is then on
 http://localhost:5190.
 
-Tests: `cargo test --release -p model -p update`. To repeat the accuracy check, which rewrites `data/backtest.json`:
+Tests: `cargo test --release -p model -p update` and `cargo test -p web`. To repeat the accuracy check, which rewrites `data/backtest.json`:
 `cargo run --release -p update -- backtest`.
+
+The model is explained in [crates/model/README.md](crates/model/README.md), the decisions behind the project in
+[PLAN.md](PLAN.md).
 
 ## Limits
 
-No injuries, official line-ups, minutes, expected goals, market values or rumours. Line-ups are estimates from appearances, and the ball paths in the goal animations are schematic. The pre-season prediction was reconstructed in December 2026 from
-matches played before 22 August 2026. Accuracy figures are on the site's Method page.
+No injuries, official line-ups, minutes, expected goals, market values or rumours. Line-ups are estimates from
+appearances, and the ball paths in the goal animations are schematic. The pre-season prediction was reconstructed in
+December 2026 from matches played before 22 August 2026. Accuracy figures are on the site's Method page.
 
 ## Sources and licence
 

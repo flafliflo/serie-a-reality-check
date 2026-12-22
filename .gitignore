@@ -4,7 +4,3 @@ data/*.new
 .cache/
 .env*
 .claude/
-
-# Still on disk from the old site. Remove together with site/.
-node_modules/
-site/src/data/

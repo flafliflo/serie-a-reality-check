@@ -29,7 +29,8 @@ jobs:
           ref: main
       # Version and WebAssembly target come from rust-toolchain.toml.
       - run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      # Not one of GitHub's own actions, so it is pinned to one commit.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install OpenSSL headers if missing
         run: |
           if ! pkg-config --exists openssl; then
@@ -37,6 +38,7 @@ jobs:
             sudo apt-get install -y libssl-dev pkg-config
           fi
       - run: cargo test --release -p model -p update
+      - run: cargo test -p web
 
       # A failed fetch or a failed check leaves the data, and the published site, as they were.
       - name: Fetch results and recalculate
