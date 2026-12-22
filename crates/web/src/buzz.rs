@@ -168,7 +168,7 @@ pub fn front_page() -> Vec<Story> {
     page.push(Story {
         title: if top == favourite { t!("{lead} lead and stay favourites", "{lead} führt und bleibt Favorit", "{lead} in testa e favorita") } else { t!("{lead} lead, {fav} are favourites", "{lead} führt, {fav} ist Favorit", "{lead} in testa, {fav} favorita") },
         text: t!("{fav} win the title in {p} of our simulations.", "{fav} wird in {p} unserer Simulationen Meister.", "{fav} vince lo scudetto nel {p} delle nostre simulazioni."),
-        link: "#/forecast".into(),
+        link: crate::router::to("forecast", ""),
     });
     if let Some(m) = highlight(&next_round()) {
         let (h, a, date) = (name(&m.home), name(&m.away), day(&m.date));

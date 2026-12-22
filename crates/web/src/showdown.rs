@@ -72,7 +72,7 @@ pub fn Showdown(id: &'static str, #[prop(optional)] home: bool) -> impl IntoView
                     <div><dt>{pick("Likeliest score", "Wahrscheinlichstes Resultat", "Risultato più probabile")}</dt><dd>{format!("{x}:{y}")}<small>" "{p}</small></dd></div>
                     {old.first().map(|o| view! { <div><dt>{pick("Last time", "Letztes Mal", "L\u{2019}ultima volta")}", "{o.0[..4].to_string()}</dt><dd>{format!("{}:{}", o.2.0, o.2.1)}<small>" "{name(o.1)}{pick(" at home", " zu Hause", " in casa")}</small></dd></div> })}
                 </dl>
-                <p class="go"><a class="pill" href=href("match", id)>{pick("Preview and line-ups", "Vorschau und Aufstellungen", "Anteprima e formazioni")}</a>{home.then(|| view! { <a class="more" href="#/matches">{pick("All games", "Alle Spiele", "Tutte le partite")}</a> })}</p>
+                <p class="go"><a class="pill" href=href("match", id)>{pick("Preview and line-ups", "Vorschau und Aufstellungen", "Anteprima e formazioni")}</a>{home.then(|| view! { <a class="more" href=crate::router::to("matches", "")>{pick("All games", "Alle Spiele", "Tutte le partite")}</a> })}</p>
                 {photo.map(|p| view! { <p class="fine">{pick("Photo: ", "Bild: ", "Foto: ")}{if p.6.is_empty() { pick("author unknown", "Urheber unbekannt", "autore sconosciuto") } else { p.6 }}{pick(", public domain, ", ", gemeinfrei, ", ", pubblico dominio, ")}<a href=p.7 target="_blank" rel="noopener">"Wikimedia Commons"</a></p> })}
             </div>
         </section>

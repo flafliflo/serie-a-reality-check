@@ -108,3 +108,32 @@ losing the overview, and with addresses that search engines can read.
   on past seasons.
 - **Done when** every league passes the same checks as Serie A, one failing source never blocks another competition, and
   every page is reachable from the sitemap.
+
+### Step 3 in progress: addresses, switch and front page
+
+State of the branch `four-competitions`: `crates/model/src/address.rs` (addresses, slugs, tests) and the types `Glance`, `Place` and
+`NextGame` in `site.rs` are written. All links in the website already call `router::to(page, entry)`, which does not exist yet, so **the
+website does not compile on this branch**. `main` is untouched and stays online.
+
+Decisions:
+- Address: base / language / competition / word of the page / readable name. `BASE` and `ORIGIN` in `address.rs` are the only place to change for an own domain.
+- `duel` and `forecast` keep their choices after a `?`, so one file is enough for each: `duell/?harry-kane/dortmund/away`, `prognose/?play`.
+- `index.html` gets `<base href>`, so the relative files (`./logos/…`) keep working. The router uses the History API and only takes over links
+  within the same competition and language. Another competition is a normal page load on the same kind of page.
+- Every page carries the names of all data files. The app picks one from the address; without a competition it opens the overview.
+- `404.html` is the same app, so unknown addresses still lead somewhere. Old `#/team/LAZ` links go to the Serie A page.
+- Changing the language changes the address, the entry stays the same. A language in the address wins over the saved one.
+- A slim row with all competitions stands above the menu on every page ("Champions" on phones). It scrolls away, the menu stays.
+- Front page: the opening scene with the crests of one competition after the other, then leader, title favourite, biggest surprise and next big game of each.
+  `data::team` and `Crest` must work there without the data of a competition.
+- The menu hides Transfers and Moments where a competition has none yet. Live scores are asked for in the Serie A only.
+- `xtask` writes one HTML file per page and language with title, description, readable text, canonical, hreflang and structured data
+  (SportsEvent, SportsTeam, Person, BreadcrumbList), `sitemap.xml` and `robots.txt`. The loading screen covers the text until the app is ready.
+  Players who left are not in the sitemap. `serve` must answer under `BASE` and find `index.html` in folders.
+
+Still tied to the Serie A: yellow-card bans (`analysis.rs`; England 5 until matchday 19, 10 until 32, 15; Germany every 5), derbies (`buzz.rs`),
+Italian articles (`i18n.rs`: lo Stoccarda, l'Hoffenheim, l'Amburgo), "scudetto", "Serie B" and sources on the method page, venues in `flight/mod.rs`
+(no flight button without a stadium), the 20 places in `hero.rs`, titles and footer in `main.rs`.
+
+`tools/checks` holds the scripts that open every page in a headless browser and report errors. They still use the old `#/` addresses and the path of
+Edge on Windows. `leaguecheck.py` checks tables, players and accuracy of each competition.

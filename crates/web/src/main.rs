@@ -119,7 +119,7 @@ fn App() -> impl IntoView {
             <a class="skip" href="#main" on:click=move |e| { e.prevent_default(); if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = h.focus(); } }>{pick("Skip to content", "Zum Inhalt", "Vai al contenuto")}</a>
             <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments" | "matches")>
                 <div class="wrap">
-                    <a class="brand" href="#/"><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
+                    <a class="brand" href=crate::router::to("home", "")><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
                     // Before the menu for the keyboard, still last on screen.
                     <button type="button" class="burger" style="order:1" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
                     <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{nav().map(|(id, text)| view! { <a href=format!("#/{id}") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav>
@@ -150,7 +150,7 @@ fn App() -> impl IntoView {
                 }
             }}</main>
             <footer><div class="wrap">
-                <p><a href="#/duel">{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href="#/method">{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a><a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
+                <p><a href=crate::router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=crate::router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a><a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
                 <p>{t!("Season {season}. Estimates, not betting advice. Data from Wikipedia (CC BY-SA 4.0), openfootball and Highlightly. An independent fan project without ties to Lega Serie A or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten von Wikipedia (CC BY-SA 4.0), openfootball und Highlightly. Ein unabhängiges Fanprojekt ohne Verbindung zur Lega Serie A oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati da Wikipedia (CC BY-SA 4.0), openfootball e Highlightly. Progetto indipendente di un tifoso, non legato alla Lega Serie A né ad alcun club.")}</p>
             </div></footer>
             <parts::TipLayer/>

@@ -250,7 +250,7 @@ pub fn Hero() -> impl IntoView {
                         view! { <li style=slot><Crest id=id/></li> }
                     }).collect_view()}{(0..20).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view()}</ol>
                 </div>
-                <p class="go"><a class="pill" href="#/season">{pick("See the season", "Saison ansehen", "Guarda la stagione")}</a><a class="more" href="#/forecast">{pick("How it will end", "Wie sie ausgeht", "Come finirà")}</a></p>
+                <p class="go"><a class="pill" href=crate::router::to("season", "")>{pick("See the season", "Saison ansehen", "Guarda la stagione")}</a><a class="more" href=crate::router::to("forecast", "")>{pick("How it will end", "Wie sie ausgeht", "Come finirà")}</a></p>
             </div>
             <div class="hero-foot">
                 <div class="scenes">

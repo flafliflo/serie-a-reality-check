@@ -165,3 +165,38 @@ pub struct PlayerCheck {
     pub players: u32,
     pub preseason_better: bool,
 }
+
+/// What the front page shows of each competition.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Glance {
+    pub league: String,
+    pub updated: String,
+    pub matchday: usize,
+    /// Best clubs of the real table.
+    pub top: Vec<Place>,
+    /// Best chance of the title.
+    pub favourite: Place,
+    pub surprise: Place,
+    pub next: Vec<NextGame>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Place {
+    pub id: String,
+    pub name: String,
+    pub slug: String,
+    pub colors: Vec<String>,
+    /// Points, chance or difference, depending on where it stands.
+    pub value: f64,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct NextGame {
+    pub slug: String,
+    pub date: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kickoff: Option<String>,
+    pub home: Place,
+    pub away: Place,
+    pub draw: f64,
+}

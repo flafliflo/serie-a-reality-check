@@ -57,7 +57,7 @@ pub fn Players() -> impl IntoView {
     view! {
         <header class="wrap opening">
             <h1 tabindex="-1">{heading}</h1>
-            <p class="lead"><a class="more" href="#/duel">{pick("Put a player against any club", "Einen Spieler gegen jeden Klub antreten lassen", "Metti un giocatore contro ogni club")}</a></p>
+            <p class="lead"><a class="more" href=crate::router::to("duel", "")>{pick("Put a player against any club", "Einen Spieler gegen jeden Klub antreten lassen", "Metti un giocatore contro ogni club")}</a></p>
             <div class="filters">
                 <input type="search" aria-label=pick("Search players", "Spieler suchen", "Cerca giocatori") placeholder=pick("Search players", "Spieler suchen", "Cerca giocatori") prop:value=query on:input=move |e| { query.set(event_target_value(&e)); limit.set(12); }/>
                 <select aria-label=pick("Club", "Klub", "Club") on:change=move |e| { let v = event_target_value(&e); change(Box::new(move || team.set(v))) }>

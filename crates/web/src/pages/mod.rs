@@ -35,7 +35,7 @@ pub fn Missing() -> impl IntoView {
         <header class="wrap opening">
             <h1 tabindex="-1">{pick("There is nothing here.", "Hier gibt es nichts.", "Qui non c\u{2019}è nulla.")}</h1>
             <p class="lead">{pick("The link may be old, or a player may have changed clubs.", "Der Link ist vielleicht alt, oder ein Spieler hat den Klub gewechselt.", "Il link potrebbe essere vecchio, oppure un giocatore ha cambiato club.")}</p>
-            <p><a class="more" href="#/">{pick("Go to the start page", "Zur Startseite", "Vai alla pagina iniziale")}</a></p>
+            <p><a class="more" href=crate::router::to("home", "")>{pick("Go to the start page", "Zur Startseite", "Vai alla pagina iniziale")}</a></p>
         </header>
     }
 }

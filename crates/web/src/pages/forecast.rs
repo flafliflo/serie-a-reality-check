@@ -99,7 +99,7 @@ pub fn ForecastPage(tab: String) -> impl IntoView {
     view! {
         <header class="wrap opening">
             <h1 tabindex="-1">{t!("{club}: {chance} for the title.", "{club}: {chance} für den Titel.", "{club}: {chance} di vincere lo scudetto.")}</h1>
-            <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=shown on_pick=move |v| { shown.set(v); replace(&format!("#/forecast/{v}")); }/>
+            <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=shown on_pick=move |v| { shown.set(v); replace(&crate::router::to("forecast", v)); }/>
         </header>
         <section class="wrap">{move || match shown.get() {
             "play" => view! { <p class="lead center">{pick("Pick the winners. Your browser then plays the season 10,000 times.", "Tippe die Sieger. Dein Browser spielt die Saison dann 10\u{2019}000 Mal durch.", "Scegli chi vince. Il tuo browser gioca poi la stagione 10.000 volte.")}</p><WhatIf/> }.into_any(),
