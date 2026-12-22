@@ -115,5 +115,5 @@ pub fn Outlook(id: &'static str, #[prop(optional)] plain: bool) -> impl IntoView
         <span class="split-text"><span>{percent(f.p_home)}</span><span>{pick("Draw", "Remis", "Pari")}" "{percent(f.p_draw)}</span><span>{percent(f.p_away)}</span></span>
     };
     let label = { let (h, a) = (name(&m.home), name(&m.away)); t!("{h} against {a}: preview", "{h} gegen {a}: Vorschau", "{h} contro {a}: anteprima") };
-    Some(if plain { view! { <div class="outlook">{body}</div> }.into_any() } else { view! { <a class="outlook tile" href=href("match", id) aria-label=label>{body}</a> }.into_any() })
+    Some(if plain { view! { <div class="outlook">{body}</div> }.into_any() } else { view! { <a class="outlook tile" href=href("match", id)><span class="sr">{label}</span>{body}</a> }.into_any() })
 }

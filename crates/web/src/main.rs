@@ -16,6 +16,7 @@ mod replay;
 mod router;
 mod scene;
 mod shooter;
+mod shots;
 mod sim;
 mod stage;
 mod words;
@@ -43,6 +44,13 @@ fn nav() -> [(&'static str, &'static str); 5] {
         ("transfers", pick("Transfers", "Transfers", "Mercato")),
         ("moments", pick("Moments", "Momente", "Momenti")),
     ]
+}
+
+/// Moves the keyboard focus to the first element that fits.
+fn focus(selector: &str) {
+    if let Some(el) = document().query_selector(selector).ok().flatten().and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok()) {
+        let _ = el.focus();
+    }
 }
 
 fn dark() -> bool {
@@ -84,7 +92,13 @@ fn App() -> impl IntoView {
         let r = route.get();
         menu.set(false);
         let arg = r.args.first().map_or("", String::as_str);
-        let title = nav().into_iter().find(|n| n.0 == r.page).map(|n| n.1.to_string()).or_else(|| data::team(arg).map(|t| t.name.clone())).or_else(|| data::player(arg).map(|p| p.name.clone()));
+        let game = || data::game(arg).map(|m| format!("{} \u{2013} {}", data::name(&m.home), data::name(&m.away)));
+        let fixed = || match r.page.as_str() {
+            "method" => Some(pick("Method", "Methode", "Metodo").to_string()),
+            "duel" => Some(pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario").to_string()),
+            _ => None,
+        };
+        let title = nav().into_iter().find(|n| n.0 == r.page).map(|n| n.1.to_string()).or_else(fixed).or_else(game).or_else(|| data::team(arg).map(|t| t.name.clone())).or_else(|| data::player(arg).map(|p| p.name.clone()));
         document().set_title(&title.map_or("Serie A reality check".into(), |t| format!("{t} | Serie A reality check")));
     });
     move || {
@@ -92,15 +106,16 @@ fn App() -> impl IntoView {
         let season = data::site().season.replace('-', "/");
         view! {
             <a class="skip" href="#main" on:click=move |e| { e.prevent_default(); if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = h.focus(); } }>{pick("Skip to content", "Zum Inhalt", "Vai al contenuto")}</a>
-            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments")>
+            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments") on:keydown=move |e| { if e.key() == "Escape" && menu.get_untracked() { menu.set(false); focus(".burger"); } }>
                 <div class="wrap">
                     <a class="brand" href="#/">"Serie A"<span>" reality check"</span></a>
+                    // Before the menu for the keyboard, still last on screen.
+                    <button type="button" class="burger" style="order:1" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
                     <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{nav().map(|(id, text)| view! { <a href=format!("#/{id}") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav>
-                    <select class="lang" aria-label=pick("Language", "Sprache", "Lingua") on:change=move |e| set_lang(&event_target_value(&e))>
+                    <select class="lang" aria-label=pick("Language", "Sprache", "Lingua") on:change=move |e| { set_lang(&event_target_value(&e)); set_timeout(|| focus(".lang"), std::time::Duration::ZERO); }>
                         {LANGUAGES.map(|(x, c, n)| view! { <option value=c lang=c selected=x == l>{n}</option> }).collect_view()}
                     </select>
                     <Theme/>
-                    <button type="button" class="burger" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
                 </div>
             </header>
             <main id="main">{move || {
@@ -123,7 +138,7 @@ fn App() -> impl IntoView {
             }}</main>
             <footer><div class="wrap">
                 <p><a href="#/duel">{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href="#/method">{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a><a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
-                <p>{t!("Season {season}. Estimates, not betting advice. Data from Wikipedia (CC BY-SA 4.0) and openfootball. An independent fan project without ties to Lega Serie A or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten von Wikipedia (CC BY-SA 4.0) und openfootball. Ein unabhängiges Fanprojekt ohne Verbindung zur Lega Serie A oder zu einem Klub.", "Stagione {season}. Stime, non consigli per scommettere. Dati da Wikipedia (CC BY-SA 4.0) e openfootball. Progetto indipendente di un tifoso, non legato alla Lega Serie A né ad alcun club.")}</p>
+                <p>{t!("Season {season}. Estimates, not betting advice. Data from Wikipedia (CC BY-SA 4.0) and openfootball. An independent fan project without ties to Lega Serie A or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten von Wikipedia (CC BY-SA 4.0) und openfootball. Ein unabhängiges Fanprojekt ohne Verbindung zur Lega Serie A oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati da Wikipedia (CC BY-SA 4.0) e openfootball. Progetto indipendente di un tifoso, non legato alla Lega Serie A né ad alcun club.")}</p>
             </div></footer>
             <parts::TipLayer/>
         }

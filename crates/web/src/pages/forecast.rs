@@ -18,6 +18,13 @@ fn value(t: &TeamForecast, metric: &str) -> f64 {
     match metric { "title" => t.title, "top4" => t.top4, _ => t.relegation }
 }
 
+/// The heat strip in words: the most likely final place and its chance.
+fn likeliest(t: &TeamForecast) -> String {
+    let (k, p) = t.positions.iter().copied().enumerate().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or_default();
+    let (n, o, p) = (k + 1, ordinal(k + 1), percent(p));
+    t!("Most likely {o}: {p}", "Am ehesten Platz {n}: {p}", "Più probabile: {o} posizione, {p}")
+}
+
 #[component]
 fn FinalTable() -> impl IntoView {
     let when = RwSignal::new("now");
@@ -50,7 +57,7 @@ fn FinalTable() -> impl IntoView {
                         <td class="wide"><span class="heat" aria-hidden="true">{move || source(id).positions.iter().enumerate().map(|(k, p)| {
                             let p = *p;
                             view! { <i style=format!("--p:{:.3}", (p / 0.75).sqrt().min(1.)) on:pointerenter=move |e| { let o = ordinal(k + 1); show_tip(&e, name(id), vec![(t!("Finish {o}", "Platz {o}", "{o} posizione"), percent(p))]) } on:pointerleave=move |_| hide_tip()></i> }
-                        }).collect_view()}</span></td>
+                        }).collect_view()}</span><span class="sr">{move || likeliest(source(id))}</span></td>
                         <td class="num"><Rolling value=Signal::derive(move || source(id).exp_points) format=|n| num(n, 0)/></td>
                         <td class="num strong"><Rolling value=Signal::derive(move || value(source(id), metric.get()))/></td>
                     </tr>
@@ -77,7 +84,7 @@ fn History() -> impl IntoView {
             series.reverse();
             view! { <LineChart series=series format=percent label=pick("How the odds have moved after each matchday", "Wie sich die Chancen nach jedem Spieltag verändert haben", "Come sono cambiate le probabilità dopo ogni giornata")/> }
         }}
-        <p class="fine">{pick("The four clubs with the highest chance today are named.", "Beschriftet sind die vier Klubs mit der heute höchsten Chance.", "Sono indicati i quattro club con la probabilità più alta oggi.")}</p>
+        <p class="fine">{pick("The four clubs with the highest chance today are named.", "Beschriftet: die vier Klubs mit den besten Chancen heute.", "Sono indicati i quattro club con la probabilità più alta oggi.")}</p>
     }
 }
 
@@ -91,7 +98,7 @@ pub fn ForecastPage(tab: String) -> impl IntoView {
     let (club, chance) = (name(race[0]), percent(now(race[0]).title));
     view! {
         <header class="wrap opening">
-            <h1 tabindex="-1">{t!("{club}: {chance} for the title.", "{club}: {chance} für den Titel.", "{club}: scudetto al {chance}.")}</h1>
+            <h1 tabindex="-1">{t!("{club}: {chance} for the title.", "{club}: {chance} für den Titel.", "{club}: {chance} di vincere lo scudetto.")}</h1>
             <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=shown on_pick=move |v| { shown.set(v); replace(&format!("#/forecast/{v}")); }/>
         </header>
         <section class="wrap">{move || match shown.get() {

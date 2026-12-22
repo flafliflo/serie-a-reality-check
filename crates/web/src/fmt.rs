@@ -22,7 +22,7 @@ pub fn percent(p: f64) -> String {
     } else if p > 0.995 {
         ">99%".into()
     } else {
-        format!("{:.0}%", p * 100.)
+        format!("{:.0}%", (p * 100.).round())
     }
 }
 
@@ -51,19 +51,6 @@ pub fn ordinal(n: usize) -> String {
 /// Finishes "They are ...": top, auf Platz 1, in testa.
 pub fn place(n: usize) -> String {
     if n == 1 { t!("top", "auf Platz 1", "in testa") } else { let o = ordinal(n); t!("{o}", "auf Platz {n}", "in {n}ª posizione") }
-}
-
-pub fn one_in(p: f64) -> String {
-    if p <= 0. {
-        return t!("less than 1 in 50,000", "weniger als 1 zu 50.000", "meno di 1 su 50.000");
-    }
-    let n = 1. / p;
-    if n < 1.5 {
-        return t!("very likely", "sehr wahrscheinlich", "molto probabile");
-    }
-    let r = if n < 20. { n.round() } else if n < 200. { (n / 5.).round() * 5. } else { (n / 100.).round() * 100. };
-    let r = num(r, 0);
-    t!("about 1 in {r}", "etwa 1 von {r}", "circa 1 su {r}")
 }
 
 pub fn day(iso: &str) -> String {

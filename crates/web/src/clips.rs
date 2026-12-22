@@ -2,6 +2,7 @@
 use crate::i18n::{code, lang, pick};
 use crate::parts::Crest;
 use crate::t;
+use leptos::html::Iframe;
 use leptos::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -9,6 +10,8 @@ pub enum Kind {
     Now,
     Joy,
     Legend,
+    /// The best of one kind.
+    Best,
     /// One moment for a club that has none above.
     Club,
 }
@@ -45,6 +48,18 @@ pub const CLIPS: &[Clip] = &[
     Clip { id: "H3KfZHMYKQs", kind: Kind::Joy, title: ["Goals in the last minute", "Tore in letzter Minute", "Gol all\u{2019}ultimo minuto"], line: ["All of 2025/26", "Alle aus 2025/26", "Tutti quelli del 2025/26"], clubs: &[], art: Art::Photo("juventus-2008.jpg", "Juventus\u{2013}Genoa, 2008. mitsurinho / Danyele, CC BY 2.0") },
     Clip { id: "7G3VV-tTnaY", kind: Kind::Now, title: ["Every goal of matchday 16", "Alle Tore des 16. Spieltags", "Tutti i gol della 16ª giornata"], line: ["2026/27", "2026/27", "2026/27"], clubs: &[], art: Art::Big("16") },
     Clip { id: "gB3U9A7Zcig", kind: Kind::Now, title: ["Ché Adams against Inter", "Ché Adams gegen Inter", "Ché Adams contro l\u{2019}Inter"], line: ["Every angle, 2026/27", "Aus jedem Winkel, 2026/27", "Da ogni angolo, 2026/27"], clubs: &["TOR", "INT"], art: Art::Crests },
+    Clip { id: "w7_--plQBrs", kind: Kind::Now, title: ["Inter: the last 7 minutes", "Inter: die letzten 7 Minuten", "Inter: gli ultimi 7 minuti"], line: ["The whole comeback, 2026/27", "Die ganze Aufholjagd, 2026/27", "La rimonta intera, 2026/27"], clubs: &["INT"], art: Art::Crests },
+    Clip { id: "BcGJd0fz4WY", kind: Kind::Now, title: ["Comeback in four minutes", "Die Wende in vier Minuten", "Rimonta in quattro minuti"], line: ["Roma\u{2013}Atalanta, 2026/27", "Roma\u{2013}Atalanta, 2026/27", "Roma-Atalanta, 2026/27"], clubs: &["ROM", "ATA"], art: Art::Crests },
+    Clip { id: "TB7x1fqqShQ", kind: Kind::Joy, title: ["Stoppage-time madness", "Wahnsinn in der Nachspielzeit", "Follia nel recupero"], line: ["Parma\u{2013}Roma, 2025/26", "Parma\u{2013}Roma, 2025/26", "Parma-Roma, 2025/26"], clubs: &["PAR", "ROM"], art: Art::Crests },
+    Clip { id: "BnzfM_MGhyE", kind: Kind::Joy, title: ["Criscito in stoppage time", "Criscito in der Nachspielzeit", "Criscito nel recupero"], line: ["Genoa\u{2013}Lazio 2:1", "Genoa\u{2013}Lazio 2:1", "Genoa-Lazio 2-1"], clubs: &["GEN", "LAZ"], art: Art::Crests },
+    Clip { id: "M4cFytVHg4E", kind: Kind::Now, title: ["Inter turn it around late", "Inter dreht es ganz spät", "Inter, rimonta nel finale"], line: ["Inter\u{2013}Fiorentina, 2026/27", "Inter\u{2013}Fiorentina, 2026/27", "Inter-Fiorentina, 2026/27"], clubs: &["INT", "FIO"], art: Art::Crests },
+    Clip { id: "syY44ndn-9U", kind: Kind::Joy, title: ["Title party at the Maradona", "Meisterfest im Maradona", "Festa scudetto al Maradona"], line: ["Napoli 2022/23, 36 minutes", "Napoli 2022/23, 36 Minuten", "Napoli 2022/23, 36 minuti"], clubs: &["NAP"], art: Art::Crests },
+    Clip { id: "J_VwrzY1XYA", kind: Kind::Joy, title: ["Milan lift the Scudetto", "Milan holt den Scudetto", "Il Milan alza lo scudetto"], line: ["The ceremony 2021/22, 52 minutes", "Die Siegerehrung 2021/22, 52 Minuten", "La premiazione 2021/22, 52 minuti"], clubs: &["MIL"], art: Art::Crests },
+    Clip { id: "6WxwewEpajo", kind: Kind::Joy, title: ["Inter are champions", "Inter ist Meister", "L\u{2019}Inter è campione d\u{2019}Italia"], line: ["2025/26, 49 minutes", "2025/26, 49 Minuten", "2025/26, 49 minuti"], clubs: &["INT"], art: Art::Crests },
+    Clip { id: "w_R2Y56b8mA", kind: Kind::Best, title: ["Overhead kicks", "Fallrückzieher", "Rovesciate"], line: ["The most beautiful, part 1", "Die schönsten, Teil 1", "Le più belle, parte 1"], clubs: &[], art: Art::Photo("riva-1970.jpg", "Gigi Riva, 1970. Wikimedia Commons") },
+    Clip { id: "TTQmR1L2YJ8", kind: Kind::Best, title: ["The best free kicks", "Die besten Freistösse", "Le migliori punizioni"], line: ["2024/25", "2024/25", "2024/25"], clubs: &[], art: Art::Big("24/25") },
+    Clip { id: "4ULcKdsRQmc", kind: Kind::Best, title: ["The 30 best long shots", "Die 30 besten Weitschüsse", "I 30 migliori tiri da lontano"], line: ["2022/23", "2022/23", "2022/23"], clubs: &[], art: Art::Big("30") },
+    Clip { id: "YJfbxAyLzm8", kind: Kind::Best, title: ["Maignan\u{2019}s best saves", "Maignans beste Paraden", "Le migliori parate di Maignan"], line: ["Milan, 2025/26", "Milan, 2025/26", "Milan, 2025/26"], clubs: &["MIL"], art: Art::Crests },
     Clip { id: "yHtKXlpH8kE", kind: Kind::Legend, title: ["Maradona", "Maradona", "Maradona"], line: ["Napoli, 1984\u{2013}1991", "Napoli, 1984\u{2013}1991", "Napoli, 1984-1991"], clubs: &["NAP"], art: Art::Photo("maradona.jpg", "Maradona & Platini, 1987. Wikimedia Commons") },
     Clip { id: "FGeHE-vjYEM", kind: Kind::Legend, title: ["George Weah", "George Weah", "George Weah"], line: ["Milan, 1995\u{2013}2000", "Milan, 1995\u{2013}2000", "Milan, 1995-2000"], clubs: &["MIL"], art: Art::Photo("weah.jpg", "Napoli\u{2013}Paris, 1992. Wikimedia Commons") },
     Clip { id: "gdaov7jsr4A", kind: Kind::Legend, title: ["Batistuta", "Batistuta", "Batistuta"], line: ["Fiorentina, 1991\u{2013}2000", "Fiorentina, 1991\u{2013}2000", "Fiorentina, 1991-2000"], clubs: &["FIO"], art: Art::Photo("batistuta.jpg", "Roberto Vicario, CC BY-SA 3.0") },
@@ -59,7 +74,7 @@ pub const CLIPS: &[Clip] = &[
     Clip { id: "U6TPJ3bGJgE", kind: Kind::Club, title: ["Winner in stoppage time", "Siegtor in der Nachspielzeit", "Gol vittoria nel recupero"], line: ["Udinese\u{2013}Frosinone, 2026/27", "Udinese\u{2013}Frosinone, 2026/27", "Udinese\u{2013}Frosinone, 2026/27"], clubs: &["FRO"], art: Art::Crests },
     Clip { id: "646dTPWNlAE", kind: Kind::Club, title: ["Genoa\u{2019}s best goals", "Die schönsten Tore von Genoa", "I gol più belli del Genoa"], line: ["2025/26", "2025/26", "2025/26"], clubs: &["GEN"], art: Art::Crests },
     Clip { id: "Z5Svd468jXM", kind: Kind::Club, title: ["Pavel Nedvěd", "Pavel Nedvěd", "Pavel Nedvěd"], line: ["Juventus, 2001\u{2013}2009", "Juventus, 2001\u{2013}2009", "Juventus, 2001\u{2013}2009"], clubs: &["JUV"], art: Art::Crests },
-    Clip { id: "bBWX5cYrhGc", kind: Kind::Club, title: ["Mirko Vučinić", "Mirko Vučinić", "Mirko Vučinić"], line: ["Long shots with both feet", "Weitschüsse mit beiden Füssen", "Tiri da lontano con entrambi i piedi"], clubs: &["LEC"], art: Art::Crests },
+    Clip { id: "bBWX5cYrhGc", kind: Kind::Club, title: ["Mirko Vučinić", "Mirko Vučinić", "Mirko Vučinić"], line: ["Long shots with both feet", "Weitschüsse mit beiden Füssen", "Bordate con entrambi i piedi"], clubs: &["LEC"], art: Art::Crests },
     Clip { id: "Fr-ErhDB2Cw", kind: Kind::Club, title: ["Varela decides it again", "Varela entscheidet schon wieder", "Varela decide ancora"], line: ["Venezia\u{2013}Monza, 2026/27", "Venezia\u{2013}Monza, 2026/27", "Venezia\u{2013}Monza, 2026/27"], clubs: &["MON"], art: Art::Crests },
     Clip { id: "G6CTkyokTJk", kind: Kind::Club, title: ["Hernán Crespo", "Hernán Crespo", "Hernán Crespo"], line: ["His five best goals", "Seine fünf schönsten Tore", "I suoi cinque gol più belli"], clubs: &["PAR"], art: Art::Crests },
     Clip { id: "g6bms1cgNWw", kind: Kind::Club, title: ["Roma\u{2019}s best goals", "Die schönsten Tore der Roma", "I gol più belli della Roma"], line: ["2025/26", "2025/26", "2025/26"], clubs: &["ROM"], art: Art::Crests },
@@ -74,12 +89,15 @@ pub const CLIPS: &[Clip] = &[
 pub fn Film(clip: &'static Clip) -> impl IntoView {
     let open = RwSignal::new(false);
     let (title, line) = (clip.text(&clip.title), clip.text(&clip.line));
+    // The button is gone once the player is there, so the keyboard focus moves on to the player.
+    let player = NodeRef::<Iframe>::new();
+    Effect::new(move |_| if let Some(p) = player.get() { let _ = p.focus(); });
     move || {
         if open.get() {
             let src = format!("https://www.youtube-nocookie.com/embed/{}?autoplay=1&playsinline=1&rel=0&hl={}", clip.id, code(lang()));
             view! {
                 <figure class="film open">
-                    <iframe src=src title=title allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+                    <iframe node_ref=player src=src title=title allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
                     <figcaption><a href=format!("https://www.youtube.com/watch?v={}", clip.id) target="_blank" rel="noopener">{pick("Open on YouTube", "Auf YouTube öffnen", "Apri su YouTube")}</a></figcaption>
                 </figure>
             }

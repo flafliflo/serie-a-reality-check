@@ -1,7 +1,7 @@
 use super::Missing;
 use super::duel::DuelBoard;
 use crate::data::{db, diff, name, player, site};
-use crate::fmt::{day, num, percent};
+use crate::fmt::{day, num, percent, plural};
 use crate::i18n::pick;
 use crate::matchup::typical;
 use crate::parts::{Choice, ClubLink, Crest, Diff};
@@ -75,12 +75,12 @@ fn CareerTable(p: &'static SitePlayer, state: RwSignal<Load>) -> impl IntoView {
             view! {
                 <dl class="facts"><div><dd>{games}</dd><dt>{pick("League games", "Ligaspiele", "Partite di campionato")}</dt></div>{(!keeper).then(|| view! { <div><dd>{goals}</dd><dt>{pick("League goals", "Ligatore", "Gol in campionato")}</dt></div> })}</dl>
                 <ol class="career">{c.clubs.iter().rev().enumerate().map(|(i, s)| {
-                    let n = if keeper { s.conceded } else { s.goals };
-                    let (apps, n) = (s.apps.map_or("\u{2013}".into(), |a| a.to_string()), n.map_or("\u{2013}".into(), |a| a.to_string()));
+                    let count = |n: Option<u32>, one: &str, many: &str| n.map_or_else(|| format!("\u{2013} {many}"), |n| plural(n as usize, one, many));
+                    let apps = count(s.apps, pick("game", "Spiel", "partita"), pick("games", "Spiele", "partite"));
+                    let n = if keeper { count(s.conceded, pick("conceded", "Gegentor", "subito"), pick("conceded", "Gegentore", "subiti")) } else { count(s.goals, pick("goal", "Tor", "gol"), pick("goals", "Tore", "gol")) };
                     let years = s.years.replace('-', "\u{2013}");
                     let years = if s.now { t!("{years} to now", "{years} bis heute", "{years} a oggi") } else { years };
-                    let line = if keeper { t!("{apps} games, {n} conceded", "{apps} Spiele, {n} Gegentore", "{apps} partite, {n} subiti") } else { t!("{apps} games, {n} goals", "{apps} Spiele, {n} Tore", "{apps} partite, {n} gol") };
-                    view! { <li class:now=s.now style=format!("--w:{:.1}%;animation-delay:{}ms", f64::from(s.apps.unwrap_or(0)) / f64::from(most) * 100., i * 60)><small>{years}</small><strong>{club_name(Some(&s.club))}{s.loan.then(|| view! { <small>{pick("on loan", "Leihe", "prestito")}</small> })}</strong><span>{line}</span><i aria-hidden="true"></i></li> }
+                    view! { <li class:now=s.now style=format!("--w:{:.1}%;animation-delay:{}ms", f64::from(s.apps.unwrap_or(0)) / f64::from(most) * 100., i * 60)><small>{years}</small><strong>{club_name(Some(&s.club))}{s.loan.then(|| view! { <small>{pick("on loan", "Leihe", "prestito")}</small> })}</strong><span>{apps}", "{n}</span><i aria-hidden="true"></i></li> }
                 }).collect_view()}</ol>
             }.into_any()
         }

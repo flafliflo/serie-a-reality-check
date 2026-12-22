@@ -1,18 +1,18 @@
-//! Opening scene: a real penalty that stops at the kick, shows the odds and then plays on.
+//! Opening scene: real shots, one after the other. Each stops at the kick, shows the odds and plays on.
 use crate::browser::calm;
 use crate::fmt::num;
 use crate::i18n::pick;
+use crate::shots::SHOTS;
 use leptos::html::Video;
 use leptos::prelude::*;
+use std::time::Duration;
+use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
 
-/// Seconds into the clip: the last frame before the kick, and the ball in the net.
-const KICK: f64 = 1.80;
-const NET: f64 = 2.42;
-const HOLD: f64 = 3200.;
-/// Ball positions in the clip after the kick, one every 0.05 s from 1.95 s. Picture size 1560 x 878.
-const TRAIL: [(f64, f64); 10] = [(227., 446.), (371., 407.), (475., 384.), (623., 358.), (721., 345.), (876., 325.), (997., 317.), (1164., 306.), (1281., 304.), (1478., 304.)];
-/// About 78 of 100 penalties are scored.
-const PENALTY: f64 = 0.78;
+/// How long the picture stands still at the kick, and the pause after the goal, in milliseconds.
+const HOLD: u64 = 3200;
+const REST: u64 = 2800;
+const N: usize = SHOTS.len();
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug)]
 enum Phase {
@@ -22,114 +22,199 @@ enum Phase {
     Net,
 }
 
-#[component]
-pub fn Hero() -> impl IntoView {
-    let video = NodeRef::<Video>::new();
-    let phase = RwSignal::new(Phase::Runup);
-    let time = RwSignal::new(0f64);
-    let round = StoredValue::new(0u32);
-    let odds = crate::browser::tween(Signal::derive(move || if phase.get() == Phase::Runup { 0. } else { PENALTY }));
+#[derive(Clone, Copy)]
+struct Player {
+    /// One element for each shot, so that changing the scene never shows a wrong picture.
+    videos: [NodeRef<Video>; N],
+    at: RwSignal<usize>,
+    phase: RwSignal<Phase>,
+    time: RwSignal<f64>,
+    /// Plays by itself, from one shot to the next.
+    auto: RwSignal<bool>,
+    /// Counts starts, so that whatever an older start planned is dropped.
+    round: StoredValue<u32>,
+}
 
-    let start = move || {
-        round.update_value(|r| *r += 1);
-        phase.set(Phase::Runup);
-        time.set(0.);
-        let Some(v) = video.get_untracked() else { return };
+impl Player {
+    fn video(self) -> Option<web_sys::HtmlVideoElement> {
+        self.videos[self.at.try_get_untracked()?].try_get_untracked().flatten()
+    }
+
+    /// Fetches a film shortly before it is needed.
+    fn load(self, i: usize) {
+        if let Some(v) = self.videos[i].get_untracked().filter(|v| !v.has_attribute("src")) {
+            v.set_poster(&SHOTS[i].poster());
+            v.set_src(&SHOTS[i].clip());
+        }
+    }
+
+    fn go(self, i: usize) {
+        if let Some(v) = self.video() {
+            let _ = v.pause();
+        }
+        self.load(i);
+        self.at.set(i);
+        self.start();
+    }
+
+    fn start(self) {
+        self.round.update_value(|r| *r += 1);
+        self.phase.set(Phase::Runup);
+        self.time.set(0.);
+        let Some(v) = self.video() else { return };
         v.set_muted(true);
-        if calm() {
-            v.set_current_time(KICK);
-            return phase.set(Phase::Odds);
+        if calm() && !self.auto.get_untracked() {
+            return self.still();
         }
         v.set_playback_rate(1.);
         v.set_current_time(0.);
-        // Browsers may refuse to start by themselves. The poster and the odds still tell the story.
-        let _ = v.play();
-        follow(video, phase, time, round, round.get_value());
-    };
+        let id = self.round.get_value();
+        self.follow(id);
+        // A phone that saves power refuses to start by itself. Then the scene stands still until someone presses play.
+        if let Ok(started) = v.play() {
+            spawn_local(async move {
+                let refused = JsFuture::from(started).await.is_err_and(|e| e.dyn_ref::<js_sys::Error>().is_some_and(|e| e.name() == "NotAllowedError"));
+                if refused && self.live(id) {
+                    self.auto.set(false);
+                    self.round.update_value(|r| *r += 1);
+                    self.still();
+                }
+            });
+        }
+    }
+
+    /// The moment of the kick with its odds.
+    fn still(self) {
+        if let Some(v) = self.video() {
+            v.set_current_time(SHOTS[self.at.get_untracked()].kick);
+            self.phase.set(Phase::Odds);
+        }
+    }
+
+    fn toggle(self) {
+        let on = !self.auto.get_untracked();
+        self.auto.set(on);
+        if on {
+            return self.start();
+        }
+        self.round.update_value(|r| *r += 1);
+        if let Some(v) = self.video() {
+            let _ = v.pause();
+        }
+    }
+
+    fn live(self, id: u32) -> bool {
+        self.round.try_get_value() == Some(id)
+    }
+
+    /// Watches the clip: stop at the kick, wait, then slow motion until the ball is in.
+    fn follow(self, id: u32) {
+        request_animation_frame(move || {
+            let Some(v) = self.video().filter(|_| self.live(id)) else { return };
+            let (shot, t) = (&SHOTS[self.at.get_untracked()], v.current_time());
+            match self.phase.get_untracked() {
+                Phase::Runup if t >= shot.kick => {
+                    let _ = v.pause();
+                    self.phase.set(Phase::Odds);
+                    self.load((self.at.get_untracked() + 1) % N);
+                    let go_on = move || {
+                        if let Some(v) = self.video().filter(|_| self.live(id)) {
+                            v.set_playback_rate(0.35);
+                            let _ = v.play();
+                            self.phase.set(Phase::Flight);
+                        }
+                    };
+                    set_timeout(go_on, Duration::from_millis(HOLD));
+                }
+                Phase::Flight => {
+                    self.time.set(t);
+                    if t >= shot.end || v.ended() {
+                        v.set_playback_rate(1.);
+                        self.phase.set(Phase::Net);
+                        return self.rest(id, REST);
+                    }
+                }
+                _ => {}
+            }
+            self.follow(id);
+        });
+    }
+
+    /// The next shot comes only while the scene is on screen.
+    fn rest(self, id: u32, ms: u64) {
+        let next = move || {
+            let Some(v) = self.video().filter(|_| self.live(id)) else { return };
+            if !self.auto.get_untracked() {
+                return;
+            }
+            if v.get_bounding_client_rect().bottom() > 120. {
+                self.go((self.at.get_untracked() + 1) % N);
+            } else {
+                self.rest(id, 1000);
+            }
+        };
+        set_timeout(next, Duration::from_millis(ms));
+    }
+}
+
+#[component]
+pub fn Hero() -> impl IntoView {
+    let film = Player { videos: std::array::from_fn(|_| NodeRef::new()), at: RwSignal::new(0), phase: RwSignal::new(Phase::Runup), time: RwSignal::new(0.), auto: RwSignal::new(!calm()), round: StoredValue::new(0) };
+    let Player { videos, at, phase, time, auto, .. } = film;
     Effect::new(move |_| {
-        if video.get().is_some() {
-            start();
+        if videos[0].get().is_some() {
+            film.start();
         }
     });
+    let shot = move || &SHOTS[at.get()];
     let from = move |p: Phase| phase.get() >= p;
-    let trail = move || {
-        let at = ((time.get() - 1.95) / 0.05 + 1.).clamp(0., (TRAIL.len() - 1) as f64);
-        let whole = at as usize;
-        let mut d = format!("M{} {}", TRAIL[0].0, TRAIL[0].1);
-        for (x, y) in &TRAIL[1..=whole] {
-            d += &format!("L{x} {y}");
-        }
-        if let Some((x, y)) = TRAIL.get(whole + 1) {
-            let f = at.fract();
-            d += &format!("L{} {}", TRAIL[whole].0 + (x - TRAIL[whole].0) * f, TRAIL[whole].1 + (y - TRAIL[whole].1) * f);
-        }
-        d
-    };
+    let odds = crate::browser::tween(Signal::derive(move || if from(Phase::Odds) { shot().chance() } else { 0. }));
+    let points = |list: &[(f64, f64)]| list.iter().map(|(x, y)| format!(" {x} {y}")).collect::<String>();
+    let films = SHOTS.iter().zip(videos).enumerate().map(|(i, (s, video))| {
+        let first = i == 0;
+        view! { <video node_ref=video class:on=move || at.get() == i poster=first.then(|| s.poster()) src=first.then(|| s.clip()) muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video> }
+    }).collect_view();
     view! {
-        <section class="hero" class:odds=move || from(Phase::Odds) class:flight=move || from(Phase::Flight) class:net=move || from(Phase::Net)>
+        <section class="hero" class:later=move || at.get() != 0 class:odds=move || from(Phase::Odds) class:flight=move || from(Phase::Flight) class:net=move || from(Phase::Net)>
             <div class="screen">
-                <video node_ref=video poster="./video/penalty.jpg" src="./video/penalty.mp4" muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
-                <svg viewBox="0 0 1560 878" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-                    <path class="cone" d="M227 446 868 578 1492 510z"/>
-                    <path class="rays" pathLength="1" d="M227 446 868 578"/><path class="rays" pathLength="1" d="M227 446 1492 510"/>
-                    <path class="mouth" d="M868 578V212L1495 198 1492 510"/>
-                    <path class="trail" d=trail/>
-                    <circle class="ring" cx="227" cy="446" r="26"/>
+                {films}
+                <svg viewBox=move || format!("0 0 {} {}", shot().size.0, shot().size.1) style=move || format!("--u:{:.3}", shot().size.0 / 1560.) preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                    <path class="cone" d=move || { let s = shot(); format!("M{}z", points(&[s.ball, s.posts[0], s.posts[3]])) }/>
+                    <path class="rays" pathLength="1" d=move || { let s = shot(); format!("M{}", points(&[s.ball, s.posts[0]])) }/>
+                    <path class="rays" pathLength="1" d=move || { let s = shot(); format!("M{}", points(&[s.ball, s.posts[3]])) }/>
+                    <path class="mouth" d=move || format!("M{}", points(&shot().posts))/>
+                    <path class="trail" d=move || shot().path(time.get())/>
+                    <circle class="ring" cx=move || shot().ball.0 cy=move || shot().ball.1 r=move || 26. * shot().size.0 / 1560./>
                 </svg>
             </div>
             <div class="hero-text">
                 <h1 tabindex="-1">{pick("First the prediction. Then the game.", "Erst die Prognose. Dann das Spiel.", "Prima la previsione. Poi la partita.")}</h1>
                 <p>{pick("Serie A, checked against the odds after every matchday.", "Die Serie A, nach jedem Spieltag nachgerechnet.", "La Serie A, messa alla prova dopo ogni giornata.")}</p>
+                <p class="ask" aria-hidden="true">{move || shot().name()}</p>
             </div>
             <dl class="readout">
-                <div><dt>{pick("Distance", "Distanz", "Distanza")}</dt><dd>"11 m"</dd></div>
-                <div><dt>{pick("Angle", "Winkel", "Angolo")}</dt><dd>{num(36.8, 1)}"°"</dd></div>
-                <div class="xg"><dt>{pick("Expected goals (xG)", "Torchance (xG)", "Gol attesi (xG)")}</dt><dd><span aria-hidden="true">{move || num(odds.get(), 2)}</span><span class="sr">{num(PENALTY, 2)}</span></dd></div>
+                <div><dt>{pick("Distance", "Distanz", "Distanza")}</dt><dd>{move || num(shot().metres(), 0)}" m"</dd></div>
+                <div><dt>{pick("Angle", "Winkel", "Angolo")}</dt><dd>{move || num(shot().degrees(), 0)}"°"</dd></div>
+                <div class="xg"><dt>{pick("Chance of a goal (xG)", "Torchance (xG)", "Probabilità di gol (xG)")}</dt><dd><span aria-hidden="true">{move || num(odds.get(), 2)}</span><span class="sr">{move || num(shot().chance(), 2)}</span></dd></div>
                 <div class="verdict"><dt class="sr">{pick("Result", "Ergebnis", "Risultato")}</dt><dd>{pick("Goal.", "Tor.", "Gol.")}</dd></div>
             </dl>
-            <p class="hero-foot">
-                <button type="button" on:click=move |_| start()>{pick("Play again", "Nochmal", "Rivedi")}</button>
-                <span>{pick("Toulouse against Angers, 2018. ", "Toulouse gegen Angers, 2018. ", "Tolosa contro Angers, 2018. ")}<a href="https://commons.wikimedia.org/wiki/File:Penalty_Max-Alain_Gradel_(2018-04-21).ogv" target="_blank" rel="noopener">{pick("Video: Gaillac, cropped", "Video: Gaillac, zugeschnitten", "Video: Gaillac, ritagliato")}</a>", "<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">"CC BY-SA 4.0"</a></span>
-            </p>
+            <div class="hero-foot">
+                <div class="scenes">
+                    <button type="button" class="hold" on:click=move |_| film.toggle() aria-label=move || if auto.get() { pick("Pause", "Pause", "Pausa") } else { pick("Play", "Abspielen", "Riproduci") }>
+                        <svg viewBox="0 0 14 14" aria-hidden="true"><path d=move || if auto.get() { "M3 2h3v10H3zM8 2h3v10H8z" } else { "M3 1.500v11l9.500-5.500z" }/></svg>
+                    </button>
+                    {SHOTS.iter().enumerate().map(|(i, s)| {
+                        let jump = move |_| {
+                            if !calm() {
+                                auto.set(true);
+                            }
+                            film.go(i);
+                        };
+                        view! { <button type="button" class="dot" on:click=jump aria-label=s.name() aria-current=move || (at.get() == i).then_some("true")><i></i></button> }
+                    }).collect_view()}
+                </div>
+                <p>{move || shot().game()}". "<a href=move || shot().source target="_blank" rel="noopener">{move || format!("Video: {}", shot().author)}</a>{pick(", edited, ", ", bearbeitet, ", ", modificato, ")}<a href=move || shot().licence.1 target="_blank" rel="noopener">{move || shot().licence.0}</a></p>
+            </div>
         </section>
     }
-}
-
-/// Watches the clip: stop at the kick, wait, then slow motion until the ball is in.
-fn follow(video: NodeRef<Video>, phase: RwSignal<Phase>, time: RwSignal<f64>, round: StoredValue<u32>, id: u32) {
-    request_animation_frame(move || {
-        if round.try_get_value() != Some(id) {
-            return;
-        }
-        let Some(v) = video.try_get_untracked().flatten() else { return };
-        let t = v.current_time();
-        match phase.get_untracked() {
-            Phase::Runup if t >= KICK => {
-                let _ = v.pause();
-                phase.set(Phase::Odds);
-                set_timeout(
-                    move || {
-                        if round.try_get_value() == Some(id) {
-                            if let Some(v) = video.try_get_untracked().flatten() {
-                                v.set_playback_rate(0.35);
-                                let _ = v.play();
-                                phase.set(Phase::Flight);
-                            }
-                        }
-                    },
-                    std::time::Duration::from_millis(HOLD as u64),
-                );
-            }
-            Phase::Flight => {
-                time.set(t);
-                if t >= NET {
-                    v.set_playback_rate(1.);
-                    phase.set(Phase::Net);
-                }
-            }
-            Phase::Net => return,
-            _ => {}
-        }
-        follow(video, phase, time, round, id);
-    });
 }

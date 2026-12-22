@@ -23,7 +23,7 @@ pub fn GamePage(id: String) -> impl IntoView {
             <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}</p>
             <h1 class="fixture" tabindex="-1"><Crest id=m.home.clone()/><span>{name(&m.home)}</span><i>"\u{2013}"</i><span>{name(&m.away)}</span><Crest id=m.away.clone()/></h1>
             <div class="narrow-box"><Outlook id=&m.id plain=true/></div>
-            <p class="fine">{t!("Likeliest score {x}\u{2013}{y}, at {p}.", "Wahrscheinlichstes Ergebnis {x}:{y}, mit {p}.", "Risultato più probabile {x}-{y}, al {p}.")}</p>
+            <p class="fine">{t!("Likeliest score {x}\u{2013}{y}, at {p}.", "Wahrscheinlichstes Ergebnis {x}:{y}, mit {p}.", "Risultato più probabile: {x}-{y} ({p}).")}</p>
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("lineups", pick("Line-ups", "Aufstellungen", "Formazioni")), ("keys", pick("How to win", "So geht der Sieg", "Come si vince"))] value=tab on_pick=move |v| tab.set(v)/>
         </header>
         <section class="wrap">{move || if tab.get() == "lineups" {

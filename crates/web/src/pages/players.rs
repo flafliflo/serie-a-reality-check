@@ -1,6 +1,6 @@
 use crate::browser::flip;
 use crate::data::{by_diff, db, diff, ids, name, site};
-use crate::fmt::{fold, num, signed, tone};
+use crate::fmt::{fold, num, plural, signed, tone};
 use crate::i18n::pick;
 use crate::parts::{Choice, Crest};
 use crate::router::href;
@@ -28,8 +28,15 @@ pub fn Players() -> impl IntoView {
     });
     let change = move |f: Box<dyn FnOnce()>| flip(list.get_untracked().map(|l| (*l).clone().into()), move || { limit.set(12); f() });
     let shown = move || found.with(|f| f.iter().take(limit.get()).copied().collect::<Vec<_>>());
-    let star = by_diff()[0];
-    let (who, goals, expected) = (star.name.clone(), star.goals.unwrap_or(0), num(star.projection.rates.as_ref().map_or(0., |r| r.expected_goals), 0));
+    let heading = match by_diff().first() {
+        Some(star) => {
+            let goals = plural(star.goals.unwrap_or(0) as usize, pick("goal", "Tor", "gol"), pick("goals", "Tore", "gol")).replace(' ', "\u{a0}");
+            let expected = num(star.projection.rates.as_ref().map_or(0., |r| r.expected_goals), 0);
+            // Keeps the name on one line. A name too long for a phone still wraps, which a non-breaking space would prevent.
+            view! { <span style="display:inline-block">{star.name.clone()}"."</span>" "{t!("{goals}. {expected}\u{a0}predicted.", "{goals}. Erwartet:\u{a0}{expected}.", "{goals}. Previsti:\u{a0}{expected}.")} }.into_any()
+        }
+        None => pick("Players.", "Spieler.", "Giocatori.").into_any(),
+    };
     let card = |p: &'static SitePlayer| {
         let d = diff(p);
         let keeper = p.position.as_deref() == Some("GK");
@@ -49,7 +56,7 @@ pub fn Players() -> impl IntoView {
     };
     view! {
         <header class="wrap opening">
-            <h1 tabindex="-1">{t!("{who}. {goals}\u{a0}goals. {expected}\u{a0}predicted.", "{who}. {goals}\u{a0}Tore. Erwartet:\u{a0}{expected}.", "{who}. {goals}\u{a0}gol. Previsti:\u{a0}{expected}.")}</h1>
+            <h1 tabindex="-1">{heading}</h1>
             <div class="filters">
                 <input type="search" aria-label=pick("Search players", "Spieler suchen", "Cerca giocatori") placeholder=pick("Search players", "Spieler suchen", "Cerca giocatori") prop:value=query on:input=move |e| { query.set(event_target_value(&e)); limit.set(12); }/>
                 <select aria-label=pick("Club", "Klub", "Club") on:change=move |e| { let v = event_target_value(&e); change(Box::new(move || team.set(v))) }>
@@ -62,7 +69,7 @@ pub fn Players() -> impl IntoView {
             <Choice label=pick("Order", "Reihenfolge", "Ordine") options=vec![("above", pick("Above", "Darüber", "Sopra")), ("below", pick("Below", "Darunter", "Sotto")), ("goals", pick("Goals", "Tore", "Gol"))] value=sort on_pick=move |v| change(Box::new(move || sort.set(v)))/>
         </header>
         <section class="wrap">
-            {move || found.with(Vec::is_empty).then(|| view! { <p class="lead center">{pick("Nobody matches. Try another name.", "Niemand passt dazu. Versuch einen anderen Namen.", "Nessun risultato. Prova un altro nome.")}</p> })}
+            {move || found.with(Vec::is_empty).then(|| view! { <p class="lead center">{pick("Nobody matches. Try another name.", "Nichts gefunden. Probier einen anderen Namen.", "Nessun risultato. Prova un altro nome.")}</p> })}
             <ul class="people" node_ref=list><For each=shown key=|id| *id children=move |id| crate::data::player(id).map(card)/></ul>
             <p class="center"><button type="button" class="pill" hidden=move || found.with(Vec::len) <= limit.get() on:click=move |_| limit.update(|l| *l += 24)>{pick("Show more", "Mehr anzeigen", "Mostra altri")}</button></p>
         </section>

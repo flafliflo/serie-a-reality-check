@@ -1,6 +1,7 @@
 //! Pages live behind `#/page/argument`, so the site needs no server.
 use crate::browser::transition;
 use leptos::prelude::*;
+use std::cell::Cell;
 use wasm_bindgen::JsCast;
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -32,19 +33,27 @@ pub fn duel(player: &str, opponent: &str, venue: &str) -> String {
     format!("{}/{opponent}/{venue}", href("duel", player))
 }
 
+thread_local! {
+    static ROUTE: Cell<Option<RwSignal<Route>>> = const { Cell::new(None) };
+}
+
 fn current() -> Route {
     parse(&window().location().hash().unwrap_or_default())
 }
 
-/// Puts an address in the address bar without leaving the page.
+/// Puts an address in the address bar without drawing the page again.
 pub fn replace(url: &str) {
     if let Ok(h) = window().history() {
         let _ = h.replace_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some(url));
+    }
+    if let Some(route) = ROUTE.get() {
+        route.update_untracked(|r| *r = current());
     }
 }
 
 pub fn watch() -> RwSignal<Route> {
     let route = RwSignal::new(current());
+    ROUTE.set(Some(route));
     let listener = window_event_listener_untyped("hashchange", move |_| {
         let next = current();
         if route.get_untracked() == next {

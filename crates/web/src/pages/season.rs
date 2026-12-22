@@ -65,7 +65,7 @@ pub fn SeasonPage() -> impl IntoView {
     view! {
         <header class="wrap opening">
             <h1 tabindex="-1">{pick("The season against the prediction.", "Die Saison gegen die Prognose.", "La stagione contro la previsione.")}</h1>
-            <p class="lead">{t!("In August we had {club} in place {then}. Now they are {today}.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub {today}.", "Ad agosto vedevamo {club} al posto {then}. Ora è {today}.")}</p>
+            <p class="lead">{t!("In August we had {club} in place {then}. Now they are {today}.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub {today}.", "Ad agosto davamo {club} al {then}º posto. Ora è {today}.")}</p>
         </header>
         <Replay/>
         <Surprises/>

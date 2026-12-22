@@ -38,6 +38,7 @@ pub fn LineChart(series: Vec<Series>, format: fn(f64) -> String, #[prop(into)] l
         ends[i].0 = ends[i].0.max(ends[i - 1].0 + 8.);
     }
     let over = (ends.last().map_or(0., |e| e.0) - 100.).max(0.);
+    let spoken = ends.iter().map(|(_, name, v)| format!("{name}: {}", format(*v))).collect::<Vec<_>>().join(", ");
     let labels = ends.into_iter().map(|(y, name, v)| view! { <span style=format!("top:{:.1}%", y - over)>{name}<b>{format(v)}</b></span> }).collect_view();
     let at = RwSignal::new(None::<usize>);
     let named: Vec<Series> = series.into_iter().filter(|s| s.look != Look::Quiet).collect();
@@ -63,5 +64,6 @@ pub fn LineChart(series: Vec<Series>, format: fn(f64) -> String, #[prop(into)] l
             </div>
             <div class="ends" aria-hidden="true">{labels}</div>
         </figure>
+        <p class="sr">{spoken}</p>
     }
 }

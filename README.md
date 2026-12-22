@@ -8,30 +8,37 @@ how any player matches up against any opponent.
 ## How it works
 
 ```
-GitHub Actions, six times a day -> pipeline/ -> model/ -> data/*.json -> site/ -> GitHub Pages
+GitHub Actions, six times a day -> crates/update -> data/*.json -> crates/xtask -> dist/ -> GitHub Pages
 ```
 
-- `pipeline/` reads Wikipedia and openfootball, compares the sources and refuses incomplete data. `pipeline.extras` adds transfers and careers.
-- `model/` fits a Dixon-Coles model, simulates 10,000 seasons and projects each player. See [model/README.md](model/README.md).
-- `site/` is a static React site. See [DESIGN.md](DESIGN.md).
+The code is a Rust workspace:
 
-New data is committed only when something changed. If a source fails, the last good version stays online.
+- `crates/update` reads Wikipedia and openfootball, compares the sources and refuses incomplete data. It also collects transfers and careers, runs the model and writes `data/`.
+- `crates/model` fits a Dixon-Coles model, simulates 50,000 seasons and projects each player. This runs on GitHub's server.
+- `crates/web` is the site, made with Leptos and compiled to WebAssembly. It uses the same model to play the rest of the season 10,000 times live in the browser, with your own picks for the next games.
+- `crates/xtask` builds the site into `dist/` and serves it on your computer.
+- `web/` holds the page, styles, font, photos, video and club crests.
+
+New data is committed only when something changed, and a scheduled run without new data publishes nothing. If a source
+fails or a check does not pass, the last good version stays online.
 
 ## Run it
 
-Needs Python 3.13 and Node 22.
+Needs [rustup](https://rustup.rs). It installs the Rust version and the WebAssembly target named in
+`rust-toolchain.toml`. Linux also needs `libssl-dev` and `pkg-config`. Windows also needs the Visual Studio C++ build
+tools, or the GNU version of Rust, chosen with `rustup set default-host x86_64-pc-windows-gnu`.
 
 ```
-pip install -r requirements.txt
-python -m pipeline.build_data
-python -m pipeline.extras
-python -m model.build
-cd site
-npm ci
-npm run dev
+cargo run --release -p update
+cargo run --release -p xtask -- build
+cargo run --release -p xtask -- serve
 ```
 
-Tests: `python -m pytest -q`, and `npm test` inside `site`. To repeat the accuracy check: `python -m model.backtest`.
+The first line fetches new data and can be left out, because `data/` is part of the repository. The site is then on
+http://localhost:5190.
+
+Tests: `cargo test --release -p model -p update`. To repeat the accuracy check, which rewrites `data/backtest.json`:
+`cargo run --release -p update -- backtest`.
 
 ## Limits
 
@@ -45,7 +52,9 @@ Results and player statistics come from [Italian](https://it.wikipedia.org/wiki/
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). They were combined and recalculated, and the files in
 `data/` that contain them are shared under the same licence. Page links and revisions are listed in `data/season.json`.
 Fixtures and past seasons come from [openfootball](https://github.com/openfootball/football.json), public domain.
-Club logos are trademarks of their clubs, see [site/public/logos/SOURCES.md](site/public/logos/SOURCES.md).
-The Archivo typeface is under the SIL Open Font License.
+Videos and photos are listed with their authors and licences in [web/SOURCES.md](web/SOURCES.md).
+Club crests are trademarks of their clubs. Not all of them are the current ones: where no free file was found, the site
+shows a real former crest or a drawing of our own. [web/logos/SOURCES.md](web/logos/SOURCES.md) has the details.
+The Inter typeface is under the SIL Open Font License.
 
 An independent fan project, not connected to Lega Serie A or any club. Not betting advice.

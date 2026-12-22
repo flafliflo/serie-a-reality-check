@@ -1,6 +1,6 @@
 //! Wording shared by several pages.
 use crate::analysis::{Impact, Metric};
-use crate::fmt::{num, percent};
+use crate::fmt::{num, percent, plural};
 use crate::i18n::{Lang, lang, pick};
 use crate::t;
 use model::site::{SitePlayer, Transfer, TransferKind};
@@ -58,10 +58,10 @@ fn kind(k: TransferKind) -> &'static str {
 
 pub fn millions(n: f64) -> String {
     if n == 0. {
-        return t!("Free", "Gratis", "Gratuito");
+        return t!("Free", "Gratis", "Gratis");
     }
     let s = num(n, usize::from(n.fract() != 0.));
-    t!("€{s}m", "{s} Mio. €", "{s} mln €")
+    t!("€{s}m", "{s}\u{a0}Mio.\u{a0}€", "{s}\u{a0}mln\u{a0}€")
 }
 
 /// The type of deal. For a loan, the sum is what a later purchase would cost.
@@ -84,7 +84,7 @@ pub fn impact(i: Impact) -> &'static str {
     match i {
         Impact::Hit => pick("Beating the prediction", "Schlägt ein", "Sopra le attese"),
         Impact::Regular => pick("Regular", "Stammkraft", "Titolare"),
-        Impact::Rotation => pick("Rotation", "Rotation", "Rotazione"),
+        Impact::Rotation => pick("Rotation", "Rotation", "Turnover"),
         Impact::Fringe => pick("Hardly plays", "Spielt kaum", "Gioca poco"),
         Impact::Behind => pick("Behind the prediction", "Unter den Erwartungen", "Sotto le attese"),
     }
@@ -114,13 +114,13 @@ pub fn metric_value(m: Metric, v: f64) -> String {
 pub fn advice(m: Metric, star: &str) -> String {
     use Metric::*;
     match m {
-        Scored => t!("Commit one more player to attacks and look for a proven scorer.", "Einen Spieler mehr in die Angriffe schicken und einen erprobten Torjäger suchen.", "Portare un uomo in più in attacco e cercare un bomber affidabile."),
+        Scored => t!("Commit one more player to attacks and look for a proven scorer.", "Mit einem Mann mehr angreifen und einen echten Torjäger holen.", "Portare un uomo in più in attacco e cercare un bomber affidabile."),
         Conceded => t!("Keep the lines closer together and protect the area in front of the defence.", "Enger zusammenstehen und den Raum vor der Abwehr besser schützen.", "Tenere le linee più strette e proteggere lo spazio davanti alla difesa."),
         Late => t!("Bring on fresh legs before minute 70 and defend further from the own goal.", "Vor der 70. Minute frische Kräfte bringen und weiter weg vom eigenen Tor verteidigen.", "Inserire forze fresche prima del 70º e difendere più lontano dalla porta."),
         Early => t!("Start with less risk: secure passing first, press later.", "Mit weniger Risiko beginnen: erst sicher passen, später pressen.", "Iniziare con meno rischi: prima il possesso sicuro, poi il pressing."),
         Dropped => t!("When ahead, keep the ball longer instead of dropping back.", "Nach einer Führung den Ball länger halten, statt sich zurückzuziehen.", "In vantaggio, tenere di più il pallone invece di abbassarsi."),
-        Behind => t!("Prepare a second plan with an extra attacker for when they fall behind.", "Einen zweiten Plan mit zusätzlichem Angreifer für Rückstände einüben.", "Preparare un piano B con un attaccante in più in caso di svantaggio."),
-        Star => t!("Find a second source of goals, so that a quiet day for {star} is not decisive.", "Eine zweite Torquelle finden, damit ein schwacher Tag von {star} nicht entscheidet.", "Trovare una seconda fonte di gol, così una giornata storta di {star} non decide tutto."),
+        Behind => t!("Prepare a second plan with an extra attacker for when they fall behind.", "Für Rückstände einen Plan B mit einem Stürmer mehr üben.", "Preparare un piano B con un attaccante in più in caso di svantaggio."),
+        Star => t!("Find a second source of goals, so that a quiet day for {star} is not decisive.", "Einen zweiten Torschützen finden, falls {star} mal nicht trifft.", "Trovare una seconda fonte di gol, così una giornata storta di {star} non decide tutto."),
         HomePoints => t!("Take more initiative at home against teams that defend deep.", "Zu Hause mehr Initiative zeigen, wenn der Gegner tief verteidigt.", "In casa prendere più iniziativa contro chi si chiude."),
         AwayPoints => t!("Play away games more compactly and look for quick counter-attacks.", "Auswärts kompakter spielen und auf schnelle Konter setzen.", "In trasferta giocare più compatti e puntare sul contropiede."),
         Support => t!("Let midfielders arrive in the box more often and practise set pieces.", "Mittelfeldspieler öfter in den Strafraum nachrücken lassen und Standards üben.", "Far inserire di più i centrocampisti in area e lavorare sui calci piazzati."),
@@ -150,8 +150,7 @@ pub fn short_name(p: &SitePlayer) -> &str {
 }
 
 pub fn conceded(p: &SitePlayer) -> String {
-    let n = p.conceded.unwrap_or(0);
-    t!("{n} conceded", "{n} Gegentore", "{n} subiti")
+    plural(p.conceded.unwrap_or(0) as usize, pick("conceded", "Gegentor", "subito"), pick("conceded", "Gegentore", "subiti"))
 }
 
 #[cfg(test)]

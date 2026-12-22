@@ -20,7 +20,6 @@ pub struct View {
     pub scored: f64,
     pub conceded: f64,
     pub clean_sheet: f64,
-    pub win: f64,
 }
 
 pub fn pair(home: &str, away: &str) -> &'static Pair {
@@ -30,10 +29,10 @@ pub fn pair(home: &str, away: &str) -> &'static Pair {
 pub fn team_view(team: &str, opponent: &str, venue: Venue) -> View {
     if venue == Venue::Home {
         let p = pair(team, opponent);
-        View { scored: p.exp_home, conceded: p.exp_away, clean_sheet: p.cs_home, win: p.p_home }
+        View { scored: p.exp_home, conceded: p.exp_away, clean_sheet: p.cs_home }
     } else {
         let p = pair(opponent, team);
-        View { scored: p.exp_away, conceded: p.exp_home, clean_sheet: p.cs_away, win: p.p_away }
+        View { scored: p.exp_away, conceded: p.exp_home, clean_sheet: p.cs_away }
     }
 }
 
@@ -52,7 +51,7 @@ pub fn is_keeper(p: &SitePlayer) -> bool {
 
 #[derive(Clone, Copy)]
 pub enum Outcome {
-    Goals { chances: [f64; 4], factor: f64, low: f64, high: f64 },
+    Goals { factor: f64, low: f64, high: f64 },
     Keeper,
     Unknown,
 }
@@ -74,7 +73,7 @@ pub fn matchup(p: &SitePlayer, opponent: &str, venue: Venue) -> Matchup {
     let chances = goal_chances(r.current_rate * factor, r.shape);
     // Range: the same game at the low and high ends of the player's scoring rate.
     let at = |rate: f64| 1. - (-rate * factor).exp();
-    Matchup { chance: 1. - chances[0], view, outcome: Outcome::Goals { chances, factor, low: at(r.rate_low), high: at(r.rate_high) } }
+    Matchup { chance: 1. - chances[0], view, outcome: Outcome::Goals { factor, low: at(r.rate_low), high: at(r.rate_high) } }
 }
 
 /// Chance of scoring in an average game for the player's club.

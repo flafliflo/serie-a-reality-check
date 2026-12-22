@@ -18,42 +18,54 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.13'
-          cache: pip
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: pip install -r requirements.txt
-      - run: python -m pytest -q
+      # Version and WebAssembly target come from rust-toolchain.toml.
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - name: Install OpenSSL headers if missing
+        run: |
+          if ! pkg-config --exists openssl; then
+            sudo apt-get update
+            sudo apt-get install -y libssl-dev pkg-config
+          fi
+      - run: cargo test --release -p model -p update
 
       # A failed fetch or a failed check leaves the data, and the published site, as they were.
       - name: Fetch results and recalculate
         if: github.event_name != 'push'
-        run: |
-          python -m pipeline.build_data
-          python -m pipeline.extras
-          python -m model.build
+        run: cargo run --release -p update
 
-      - name: Test and build the site
-        working-directory: site
+      # A scheduled run without new data ends here. A push or a manual run always publishes.
+      - name: Look for new data
+        id: check
         run: |
-          npm ci
-          npm test
-          npm run build
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ -z "$(git status --porcelain -- data)" ]; then
+            echo "No new results."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
+      - name: Build the site
+        if: steps.check.outputs.changed == 'true'
+        run: cargo run --release -p xtask -- build
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.check.outputs.changed == 'true'
+        with:
+          path: dist
+
+      # This push does not start another run, so the publish job below puts the new data online.
       - name: Save new data
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && steps.check.outputs.changed == 'true'
         run: |
           git add data
           if git diff --cached --quiet; then
@@ -65,12 +77,9 @@ jobs:
             git push
           fi
 
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site/dist
-
   publish:
     needs: build
+    if: needs.build.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

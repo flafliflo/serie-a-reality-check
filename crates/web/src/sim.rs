@@ -25,6 +25,13 @@ fn ties(picks: &Picks) -> Vec<Tie> {
     }).collect()
 }
 
+/// Runs a step now and again on every frame, as long as it returns true.
+fn each_frame(mut step: impl FnMut() -> bool + 'static) {
+    if step() {
+        request_animation_frame(move || each_frame(step));
+    }
+}
+
 #[component]
 pub fn WhatIf() -> impl IntoView {
     let picks = RwSignal::new(Picks::new());
@@ -39,40 +46,23 @@ pub fn WhatIf() -> impl IntoView {
         let games = ties(&picks.get_untracked());
         let mut tally = Tally::new(fc().posterior.teams.len());
         let mut rng = Rng::new(js_sys::Date::now() as u64);
+        let mut count = 0;
         let start = now_ms();
-        let count = StoredValue::new(0u32);
         // One batch per frame keeps the page smooth and shows the odds settling.
-        type Again = std::rc::Rc<std::cell::RefCell<Option<Box<dyn FnMut()>>>>;
-        let again: Again = Default::default();
-        let handle = again.clone();
-        *again.borrow_mut() = Some(Box::new(move || {
+        each_frame(move || {
             if round.try_get_value() != Some(id) {
-                return;
+                return false;
             }
             let frame = now_ms();
-            while now_ms() - frame < 12. && count.get_value() < SEASONS {
+            while now_ms() - frame < 12. && count < SEASONS {
                 Simulator { posterior: &fc().posterior, ties: &games }.run(BATCH, &mut rng, &mut tally, None);
-                count.update_value(|c| *c += BATCH);
+                count += BATCH;
             }
             result.set((0..fc().posterior.teams.len()).map(|i| tally.team(i)).collect());
-            done.set(count.get_value());
+            done.set(count);
             took.set(now_ms() - start);
-            if count.get_value() < SEASONS {
-                let next = handle.clone();
-                request_animation_frame(move || {
-                    let f = next.borrow_mut().take();
-                    if let Some(mut f) = f {
-                        f();
-                        next.borrow_mut().get_or_insert(f);
-                    }
-                });
-            }
-        }));
-        let first = again.borrow_mut().take();
-        if let Some(mut f) = first {
-            f();
-            *again.borrow_mut() = Some(f);
-        }
+            count < SEASONS
+        });
     };
     let value = move |t: &TeamForecast| match metric.get() { "title" => t.title, "top4" => t.top4, _ => t.relegation };
     let before = move |id: &str| { let t = &fc().current.teams[id]; match metric.get() { "title" => t.title, "top4" => t.top4, _ => t.relegation } };
@@ -114,7 +104,7 @@ pub fn WhatIf() -> impl IntoView {
                 <ol class="odds">{rows}</ol>
                 <p class="fine" role="status">{move || {
                     let (n, s) = (num(f64::from(done.get()), 0), num(took.get() / 1000., 1));
-                    t!("{n} seasons played on your device in {s} s. The small numbers show the change in percentage points.", "{n} Saisons auf deinem Gerät gespielt, in {s} s. Die kleinen Zahlen zeigen die Änderung in Prozentpunkten.", "{n} stagioni giocate sul tuo dispositivo in {s} s. I numeri piccoli mostrano la variazione in punti percentuali.")
+                    t!("{n} seasons played on your device in {s} s. The small numbers show the change in percentage points.", "{n} Saisons in {s} s auf deinem Gerät gespielt. Kleine Zahlen: Änderung in Prozentpunkten.", "{n} stagioni giocate sul tuo dispositivo in {s} s. I numeri piccoli mostrano la variazione in punti percentuali.")
                 }}</p>
                 <button type="button" class="link" hidden=move || picks.get().is_empty() on:click=move |_| { picks.set(Picks::new()); run(); }>{pick("Clear my picks", "Meine Tipps löschen", "Azzera i pronostici")}</button>
             </div>

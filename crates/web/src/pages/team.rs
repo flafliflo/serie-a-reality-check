@@ -18,6 +18,7 @@ fn Overview(id: &'static str) -> impl IntoView {
     let actual: Vec<f64> = (0..=latest()).map(|k| table(k).iter().find(|r| r.id == id).map_or(0., |r| f64::from(r.points))).collect();
     let predicted = actual.iter().enumerate().map(|(k, p)| p - crate::data::diff_at(id, k)).collect();
     let t = now(id);
+    let next = remaining(id);
     view! {
         <dl class="facts">
             <div><dd>{percent(t.title)}</dd><dt>{pick("Title", "Titel", "Scudetto")}</dt></div>
@@ -29,8 +30,10 @@ fn Overview(id: &'static str) -> impl IntoView {
             Series { name: pick("Predicted", "Erwartet", "Previsti").into(), values: predicted, look: Look::Dashed },
             Series { name: pick("Actual", "Wirklich", "Reali").into(), values: actual, look: Look::Strong },
         ]/>
-        <h2>{pick("Next games", "Nächste Spiele", "Prossime partite")}</h2>
-        <div class="cards">{remaining(id).into_iter().take(3).map(|m| view! { <Outlook id=&m.id/> }).collect_view()}</div>
+        {(!next.is_empty()).then(|| view! {
+            <h2>{pick("Next games", "Nächste Spiele", "Prossime partite")}</h2>
+            <div class="cards">{next.into_iter().take(3).map(|m| view! { <Outlook id=&m.id/> }).collect_view()}</div>
+        })}
         <ClubFilms id=id/>
     }
 }
@@ -49,7 +52,7 @@ fn finding(id: &'static str, f: Finding, weak: bool) -> impl IntoView {
             <summary>{head}</summary>
             <p>{numbers}</p>
             <p class="idea">{advice(f.metric, &star)}</p>
-            {(!names.is_empty()).then(|| view! { <p class="fits">{pick("Would fit by the numbers:", "Nach Zahlen passend:", "Adatti secondo i numeri:")}{names.into_iter().map(|(p, c)| view! { <a href=href("player", &p.id)><Crest id=p.team.clone()/>{p.name.clone()}" "<small>{percent(c)}</small></a> }).collect_view()}</p> })}
+            {(!names.is_empty()).then(|| view! { <p class="fits">{pick("Would fit by the numbers:", "Passt laut Zahlen:", "Profili giusti, numeri alla mano:")}{names.into_iter().map(|(p, c)| view! { <a href=href("player", &p.id)><Crest id=p.team.clone()/>{p.name.clone()}" "<small>{percent(c)}</small></a> }).collect_view()}</p> })}
         </details></li>
     }.into_any()
 }
@@ -64,10 +67,10 @@ fn Style(id: &'static str) -> impl IntoView {
         <GoalFilm id=id/>
         <div class="two">
             <section><h2>{pick("Weak spots", "Schwachstellen", "Punti deboli")}</h2>
-                {if weak.is_empty() { view! { <p class="soft">{pick("None stands out.", "Keine fällt auf.", "Nessuno in evidenza.")}</p> }.into_any() } else { view! { <ul class="findings">{weak.into_iter().map(|f| finding(id, f, true)).collect_view()}</ul> }.into_any() }}
+                {if weak.is_empty() { view! { <p class="soft">{pick("None stands out.", "Keine fällt auf.", "Niente di particolare.")}</p> }.into_any() } else { view! { <ul class="findings">{weak.into_iter().map(|f| finding(id, f, true)).collect_view()}</ul> }.into_any() }}
             </section>
             <section><h2>{pick("Strengths", "Stärken", "Punti di forza")}</h2>
-                {if strong.is_empty() { view! { <p class="soft">{pick("None stands out.", "Keine fällt auf.", "Nessuno in evidenza.")}</p> }.into_any() } else { view! { <ul class="findings">{strong.into_iter().map(|f| finding(id, f, false)).collect_view()}</ul> }.into_any() }}
+                {if strong.is_empty() { view! { <p class="soft">{pick("None stands out.", "Keine fällt auf.", "Niente di particolare.")}</p> }.into_any() } else { view! { <ul class="findings">{strong.into_iter().map(|f| finding(id, f, false)).collect_view()}</ul> }.into_any() }}
             </section>
         </div>
         <h2>{pick("When the goals fall", "Wann die Tore fallen", "Quando arrivano i gol")}</h2>
@@ -75,7 +78,7 @@ fn Style(id: &'static str) -> impl IntoView {
             {(0..6).map(|q| view! { <div><span>{bar(p.scored_by[q], "above")}{bar(p.conceded_by[q], "below")}</span><small>{format!("{}\u{2013}{}\u{2032}", q * 15 + 1, q * 15 + 15)}</small></div> }).collect_view()}
         </div>
         <p class="keys"><span class="above"><i></i>{pick("scored", "erzielt", "segnati")}</span><span class="below"><i></i>{pick("conceded", "kassiert", "subiti")}</span></p>
-        <p class="fine">{pick("Ten measures compared with the other clubs. The ideas are general football logic, and after so few games some differences are chance.", "Zehn Werte im Vergleich mit den anderen Klubs. Die Vorschläge sind allgemeine Fussball-Logik, und nach so wenigen Spielen ist mancher Unterschied Zufall.", "Dieci valori confrontati con gli altri club. Le idee seguono la logica generale del calcio, e dopo così poche partite alcune differenze sono casuali.")}</p>
+        <p class="fine">{pick("Ten measures compared with the other clubs. The ideas are general football logic, and after so few games some differences are chance.", "Zehn Werte im Vergleich mit den anderen Klubs. Die Vorschläge sind allgemeine Fussballlogik. Nach so wenigen Spielen ist manches Zufall.", "Dieci valori confrontati con gli altri club. Le idee seguono la logica generale del calcio, e dopo così poche partite alcune differenze sono casuali.")}</p>
     }
 }
 
@@ -118,7 +121,7 @@ pub fn TeamPage(id: String) -> impl IntoView {
         <header class="wrap opening clubhead" style=format!("--club:{a}")>
             <Crest id=id/>
             <h1 tabindex="-1">{name(id)}</h1>
-            <p class="lead">{t!("Predicted in place {then}, now {today}. {points} points, {extra} against the prediction.", "Erwartet auf Platz {then}, jetzt {today}. {points} Punkte, {extra} zur Prognose.", "Previsto al posto {then}, ora {today}. {points} punti, {extra} rispetto alla previsione.")}</p>
+            <p class="lead">{t!("Predicted in place {then}, now {today}. {points} points, {extra} against the prediction.", "Erwartet auf Platz {then}, jetzt {today}. {points} Punkte, {extra} zur Prognose.", "Previsto al {then}º posto, ora {today}. {points} punti, {extra} rispetto alla previsione.")}</p>
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("overview", pick("Overview", "Überblick", "Panoramica")), ("style", pick("Goals and style", "Tore und Stil", "Gol e stile")), ("squad", pick("Line-up", "Aufstellung", "Formazione"))] value=tab on_pick=move |v| tab.set(v)/>
         </header>
         <section class="wrap narrow tab">{move || match tab.get() {

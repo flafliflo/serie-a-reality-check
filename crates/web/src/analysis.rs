@@ -44,8 +44,6 @@ pub fn scorer(site: &'static Site, team: &str, g: &Goal) -> Option<&'static Site
 
 pub struct Profile {
     pub games: usize,
-    /// Goals by forwards, midfielders, defenders and others.
-    pub roles: [u32; 4],
     pub scored_by: [u32; 6],
     pub conceded_by: [u32; 6],
     pub star: String,
@@ -83,7 +81,8 @@ pub fn profile(site: &'static Site, team: &str) -> Profile {
     };
     let mean = |v: Vec<f64>| if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) };
     let n = own.len().max(1) as f64;
-    let mut roles = [0; 4];
+    // Goals by forwards, midfielders, defenders and others.
+    let mut roles = [0u32; 4];
     let mut scorers: Vec<(&str, u32)> = vec![];
     let (mut scored_by, mut conceded_by) = ([0; 6], [0; 6]);
     let (mut late, mut early) = (0., 0.);
@@ -105,14 +104,14 @@ pub fn profile(site: &'static Site, team: &str) -> Profile {
         }
     }
     let ours = scored_by.iter().sum::<u32>();
-    let best = scorers.iter().max_by_key(|s| s.1).copied().unwrap_or(("", 0));
+    // On equal goals the one who scored first.
+    let best = scorers.iter().rev().max_by_key(|s| s.1).copied().unwrap_or(("", 0));
     let of = |m: &SiteMatch| goals.iter().filter(|g| g.game.id == m.id).collect::<Vec<_>>();
     let dropped: f64 = own.iter().filter(|m| of(m).iter().any(|g| g.us > g.them)).map(|m| 3. - points(m)).sum();
     let behind = own.iter().filter(|m| of(m).first().is_some_and(|g| !g.ours)).map(|m| points(m)).collect();
     let at = |home: bool| mean(own.iter().filter(|m| (m.home == team) == home).map(|m| points(m)).collect());
     Profile {
         games: own.len(),
-        roles,
         scored_by,
         conceded_by,
         star: best.0.into(),

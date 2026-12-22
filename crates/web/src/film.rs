@@ -98,7 +98,7 @@ pub fn GoalFilm(id: &'static str) -> impl IntoView {
                 }>{move || if running.get() { pick("Pause", "Pause", "Pausa") } else { pick("Play all goals", "Alle Tore abspielen", "Guarda tutti i gol") }}</button>
                 <button type="button" class="round" aria-label=pick("Next goal", "Nächstes Tor", "Gol successivo") disabled=move || at.get() == count - 1 on:click=move |_| pick_goal((at.get_untracked() + 1).min(count - 1))>"\u{203a}"</button>
             </div>
-            <p class="fine">{t!("{count} goals. Scorer, minute and score are real, the path of the ball is schematic.", "{count} Tore. Schütze, Minute und Spielstand sind echt, der Weg des Balls ist schematisch.", "{count} gol. Marcatore, minuto e punteggio sono reali, il percorso della palla è schematico.")}</p>
+            <p class="fine">{t!("{count} goals. Scorer, minute and score are real, the path of the ball is schematic.", "{count} Tore. Schütze, Minute und Spielstand sind echt, der Ballweg ist skizziert.", "{count} gol. Marcatore, minuto e punteggio sono reali, il percorso della palla è schematico.")}</p>
         </div>
     }.into_any()
 }

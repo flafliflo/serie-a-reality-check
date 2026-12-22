@@ -1,6 +1,6 @@
 use crate::analysis::{Newcomer, impact, newcomers};
 use crate::data::{db, diff, ids, name, site};
-use crate::fmt::percent;
+use crate::fmt::{percent, plural};
 use crate::i18n::pick;
 use crate::parts::{Choice, ClubLink, Crest, Diff};
 use crate::router::href;
@@ -17,8 +17,18 @@ pub fn Transfers() -> impl IntoView {
         v.sort_by(|a, b| diff(b.player).unwrap_or(-99.).total_cmp(&diff(a.player).unwrap_or(-99.)));
         v
     });
-    let best = fresh.with_value(|f| f[0]);
-    let (who, goals, from, to) = (best.player.name.clone(), best.player.goals.unwrap_or(0), club_name(best.deal.club.as_deref()), name(&best.player.team));
+    let count = |goals: u32| plural(goals as usize, pick("goal", "Tor", "gol"), pick("goals", "Tore", "gol"));
+    let heading = match fresh.with_value(|f| f.first().copied()) {
+        Some(Newcomer { deal: m, player: p }) => {
+            let (who, goals, from, to) = (p.name.clone(), count(p.goals.unwrap_or(0)), club_name(m.club.as_deref()), name(&p.team));
+            view! {
+                <Crest id=p.team.clone()/>
+                <h1 tabindex="-1"><a href=href("player", &p.id)>{t!("{who}. The\u{a0}signing of the\u{a0}season.", "{who}. Der\u{a0}Transfer der\u{a0}Saison.", "{who}. L\u{2019}acquisto della\u{a0}stagione.")}</a></h1>
+                <p class="lead">{t!("{goals} since moving from {from} to {to}.", "{goals} seit dem Wechsel von {from} zu {to}.", "{goals} dopo il passaggio da {from} a {to}.")}</p>
+            }.into_any()
+        }
+        None => view! { <h1 tabindex="-1">{pick("Transfers.", "Transfers.", "Mercato.")}</h1> }.into_any(),
+    };
     let sort = RwSignal::new("hits");
     let limit = RwSignal::new(10usize);
     let rows = move || {
@@ -30,7 +40,7 @@ pub fn Transfers() -> impl IntoView {
         }
         v.into_iter().take(limit.get()).map(|Newcomer { deal: m, player: p }| view! {
             <li><a href=href("player", &p.id)><Crest id=p.team.clone()/><span class="name">{p.name.clone()}<small>{club_name(m.club.as_deref())}", "{deal(m)}</small></span>
-                <span class="num">{match p.goals.filter(|_| p.position.as_deref() != Some("GK")) { Some(g) => t!("{g} goals", "{g} Tore", "{g} gol"), None => String::new() }}<small>{verdict(impact(p))}</small></span>
+                <span class="num">{match p.goals.filter(|_| p.position.as_deref() != Some("GK")) { Some(g) => count(g), None => String::new() }}<small>{if p.apps.is_some() { verdict(impact(p)) } else { pick("No data", "Keine Daten", "Nessun dato") }}</small></span>
                 {diff(p).map(|d| view! { <Diff value=d/> })}</a></li>
         }).collect_view()
     };
@@ -47,9 +57,7 @@ pub fn Transfers() -> impl IntoView {
     let money = |n: f64| if n > 0. { millions(n) } else { "\u{2013}".into() };
     view! {
         <header class="wrap opening">
-            <Crest id=best.player.team.clone()/>
-            <h1 tabindex="-1"><a href=href("player", &best.player.id)>{t!("{who}. The\u{a0}signing of the\u{a0}season.", "{who}. Der\u{a0}Transfer der\u{a0}Saison.", "{who}. L\u{2019}acquisto della\u{a0}stagione.")}</a></h1>
-            <p class="lead">{t!("{goals} goals since moving from {from} to {to}.", "{goals} Tore seit dem Wechsel von {from} zu {to}.", "{goals} gol dopo il passaggio da {from} a {to}.")}</p>
+            {heading}
             <Choice label=pick("Order", "Reihenfolge", "Ordine") options=vec![("hits", pick("Hits", "Volltreffer", "Colpi")), ("flops", pick("Letdowns", "Enttäuschungen", "Delusioni")), ("fee", pick("Most expensive", "Am teuersten", "Più costosi"))] value=sort on_pick=move |v| { sort.set(v); limit.set(10); }/>
         </header>
         <section class="wrap narrow">
@@ -59,7 +67,7 @@ pub fn Transfers() -> impl IntoView {
                 <table><thead><tr><th scope="col">{pick("Club", "Klub", "Club")}</th><th scope="col" class="num">{pick("Goals by new players", "Tore der Neuen", "Gol dei nuovi")}</th><th scope="col" class="num wide">{pick("Known spending", "Bekannte Ausgaben", "Spese note")}</th><th scope="col" class="num wide">{pick("Known income", "Bekannte Einnahmen", "Entrate note")}</th></tr></thead>
                 <tbody>{balance.into_iter().map(|(id, goals, share, spent, earned)| view! { <tr><th scope="row"><ClubLink id=id/></th><td class="num">{goals}" "<small>{percent(share)}</small></td><td class="num wide">{money(spent)}</td><td class="num wide">{money(earned)}</td></tr> }).collect_view()}</tbody></table>
             </details>
-            <p class="fine">{pick("Only fees that Wikipedia states. Market values and rumours come from providers that do not allow reuse.", "Nur Ablösen, die Wikipedia nennt. Marktwerte und Gerüchte stammen von Anbietern, die eine Weiterverwendung nicht erlauben.", "Solo i costi indicati da Wikipedia. Valori di mercato e voci vengono da fornitori che non ne permettono il riutilizzo.")}</p>
+            <p class="fine">{pick("Only fees that Wikipedia states. Market values and rumours come from providers that do not allow reuse.", "Nur Ablösen, die Wikipedia nennt. Marktwerte und Gerüchte stammen von Anbietern, die eine Weiterverwendung nicht erlauben.", "Solo le cifre indicate da Wikipedia. Valori di mercato e voci vengono da fornitori che non ne permettono il riutilizzo.")}</p>
         </section>
     }
 }

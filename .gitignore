@@ -1,10 +1,10 @@
-node_modules/
+target/
 dist/
-__pycache__/
-*.pyc
-.venv*/
+data/*.new
 .cache/
-.pytest_cache/
 .env*
 .claude/
+
+# Still on disk from the old site. Remove together with site/.
+node_modules/
 site/src/data/
