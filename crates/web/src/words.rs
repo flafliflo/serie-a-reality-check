@@ -149,8 +149,10 @@ pub fn short_name(p: &SitePlayer) -> &str {
     p.name.split_once(' ').map_or(&p.name, |x| x.1)
 }
 
+/// Empty where the source does not say.
 pub fn conceded(p: &SitePlayer) -> String {
-    plural(p.conceded.unwrap_or(0) as usize, pick("conceded", "Gegentor", "subito"), pick("conceded", "Gegentore", "subiti"))
+    let Some(n) = p.conceded else { return String::new() };
+    plural(n as usize, pick("conceded", "Gegentor", "subito"), pick("conceded", "Gegentore", "subiti"))
 }
 
 #[cfg(test)]

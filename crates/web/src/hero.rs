@@ -1,7 +1,6 @@
 //! Opening scene: first what this site is, then real shots, one after the other.
 //! Each shot stops at the kick, shows the odds and plays on.
 use crate::browser::calm;
-use crate::data::{predicted_order, rank_now};
 use crate::fmt::num;
 use crate::i18n::pick;
 use crate::parts::Crest;
@@ -18,6 +17,8 @@ const REST: u64 = 2800;
 /// The introduction: when the crests move to their real places, and when the films begin.
 const MOVE: u64 = 2400;
 const INTRO: u64 = 8500;
+/// How long each table stays when several competitions take turns.
+const TURN: u64 = 5200;
 const N: usize = SHOTS.len();
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug)]
@@ -26,6 +27,12 @@ enum Phase {
     Odds,
     Flight,
     Net,
+}
+
+/// A competition in the introduction: its name, then each club with its predicted place and the one of today, from 0.
+pub struct Table {
+    pub league: &'static str,
+    pub clubs: Vec<(&'static str, usize, usize)>,
 }
 
 #[derive(Clone, Copy)]
@@ -43,6 +50,9 @@ struct Player {
     intro: RwSignal<bool>,
     /// The crests stand in today's order instead of the predicted one.
     real: RwSignal<bool>,
+    /// Which table is shown, and how many there are.
+    table: RwSignal<usize>,
+    tables: usize,
 }
 
 impl Player {
@@ -69,14 +79,25 @@ impl Player {
         self.intro.set(true);
         self.real.set(calm());
         let id = self.round.get_value();
-        let swap = move || {
-            if self.live(id) {
-                self.real.set(true);
-            }
-        };
-        set_timeout(swap, Duration::from_millis(MOVE));
+        self.table.set(0);
+        if calm() {
+            return;
+        }
+        for k in 0..self.tables {
+            let show = move |real: bool| {
+                move || {
+                    if self.live(id) {
+                        self.table.set(k);
+                        self.real.set(real);
+                    }
+                }
+            };
+            let begin = TURN * k as u64;
+            set_timeout(show(false), Duration::from_millis(begin));
+            set_timeout(show(true), Duration::from_millis(begin + MOVE));
+        }
         if self.auto.get_untracked() {
-            self.rest(id, INTRO);
+            self.rest(id, if self.tables > 1 { TURN * self.tables as u64 } else { INTRO });
         }
     }
 
@@ -196,10 +217,15 @@ impl Player {
     }
 }
 
+/// `what` says what the page is about, the children are its links.
 #[component]
-pub fn Hero() -> impl IntoView {
-    let film = Player { videos: std::array::from_fn(|_| NodeRef::new()), at: RwSignal::new(0), phase: RwSignal::new(Phase::Runup), time: RwSignal::new(0.), auto: RwSignal::new(!calm()), round: StoredValue::new(0), intro: RwSignal::new(true), real: RwSignal::new(calm()) };
-    let Player { videos, at, phase, time, auto, intro, real, .. } = film;
+pub fn Hero(tables: Vec<Table>, #[prop(into)] what: String, children: Children) -> impl IntoView {
+    let film = Player { videos: std::array::from_fn(|_| NodeRef::new()), at: RwSignal::new(0), phase: RwSignal::new(Phase::Runup), time: RwSignal::new(0.), auto: RwSignal::new(!calm()), round: StoredValue::new(0), intro: RwSignal::new(true), real: RwSignal::new(calm()), table: RwSignal::new(0), tables: tables.len() };
+    let Player { videos, at, phase, time, auto, intro, real, table, .. } = film;
+    let several = tables.len() > 1;
+    let tables = StoredValue::new(tables);
+    let league = move || tables.with_value(|t| t.get(table.get()).map_or("", |t| t.league));
+    let label = move |text: &'static str| if several { format!("{}. {text}", league()) } else { text.into() };
     // Whoever asks for less motion keeps the introduction until they press play.
     Effect::new(move |_| {
         if videos[0].get().is_some() && !calm() {
@@ -238,19 +264,23 @@ pub fn Hero() -> impl IntoView {
             </dl>
             <div class="intro dark">
                 <h1 tabindex="-1">{pick("Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?")}</h1>
-                <p class="what">{pick("This site forecasts Serie A and shows after every matchday which clubs and players are beating expectations.", "Diese Website rechnet die Serie A voraus und zeigt nach jedem Spieltag, welche Klubs und Spieler die Erwartung schlagen.", "Questo sito prevede la Serie A e dopo ogni giornata mostra quali club e giocatori superano le attese.")}</p>
+                <p class="what">{what}</p>
                 <div class="order" aria-hidden="true">
-                    <p><span class:on=move || !real.get()>{pick("The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione")}</span><span class:on=move || real.get()>{pick("The table today", "Die Tabelle heute", "La classifica di oggi")}</span></p>
-                    <ol>{predicted_order().into_iter().enumerate().map(|(then, id)| {
-                        let today = rank_now(id) - 1;
-                        let slot = move || {
-                            let p = if real.get() { today } else { then };
-                            format!("--p:{p};--col:{};--row:{};--wait:{}ms", p % 10, p / 10, today * 35)
-                        };
-                        view! { <li style=slot><Crest id=id/></li> }
-                    }).collect_view()}{(0..20).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view()}</ol>
+                    <p><span class:on=move || !real.get()>{move || label(pick("The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione"))}</span><span class:on=move || real.get()>{move || label(pick("The table today", "Die Tabelle heute", "La classifica di oggi"))}</span></p>
+                    {move || tables.with_value(|t| t.get(table.get()).map(|t| {
+                        let n = t.clubs.len();
+                        let crests = t.clubs.iter().map(|&(id, then, today)| {
+                            let slot = move || {
+                                let p = if real.get() { today } else { then };
+                                format!("--p:{p};--col:{};--row:{};--wait:{}ms", p % 10, p / 10, today * 35)
+                            };
+                            view! { <li style=slot><Crest id=id/></li> }
+                        }).collect_view();
+                        let places = (0..n).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view();
+                        view! { <ol style=format!("--clubs:{n}")>{crests}{places}</ol> }
+                    }))}
                 </div>
-                <p class="go"><a class="pill" href=crate::router::to("season", "")>{pick("See the season", "Saison ansehen", "Guarda la stagione")}</a><a class="more" href=crate::router::to("forecast", "")>{pick("How it will end", "Wie sie ausgeht", "Come finirà")}</a></p>
+                <p class="go">{children()}</p>
             </div>
             <div class="hero-foot">
                 <div class="scenes">

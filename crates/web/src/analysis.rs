@@ -1,5 +1,5 @@
 //! What a club's results say about its style, strengths and weak spots.
-use crate::data::{db, fc, now, player, site};
+use crate::data::{db, latest, now, player, rules, site};
 use crate::matchup::typical;
 use model::site::*;
 
@@ -197,9 +197,9 @@ pub fn best_eleven(team: &str) -> Option<Eleven> {
     Some(Eleven { shape: format!("{d}-{m}-{f}"), lines: vec![gk[..1].to_vec(), df[..d].to_vec(), mf[..m].to_vec(), fw[..f].to_vec()] })
 }
 
-/// Serie A bans a player after 5, 10, 14, 17 and 19 yellow cards.
+/// Whether the next yellow card means a ban. Unknown cards never do.
 pub fn one_from_ban(p: &SitePlayer) -> bool {
-    [4, 9, 13, 16, 18].contains(&p.yellow.unwrap_or(0))
+    p.yellow.is_some_and(|cards| rules().bans.next(cards, latest()))
 }
 
 #[derive(Clone, Copy)]
@@ -235,7 +235,5 @@ pub fn impact(p: &SitePlayer) -> Impact {
 
 /// Clubs ordered by points against the prediction, best first.
 pub fn by_performance() -> Vec<&'static str> {
-    let mut v: Vec<_> = fc().performance.keys().map(String::as_str).collect();
-    v.sort_by(|a, b| fc().performance[*b].diff.total_cmp(&fc().performance[*a].diff));
-    v
+    model::glance::by_performance(site())
 }

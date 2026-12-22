@@ -1,14 +1,16 @@
 //! Builds the website into `dist/` and serves it for a local look.
 //!   cargo run -p xtask -- build     data, WebAssembly and static files
 //!   cargo run -p xtask -- serve     http://localhost:5190
-use model::{site::*, types::*};
+mod pages;
+
+use model::{address::{BASE, LANGUAGES, ORIGIN, Slugs}, glance::glance, rules::{LEAGUES, Rules}, site::*, types::*};
 use serde::de::DeserializeOwned;
 use std::{fs, io::{Read, Write}, net::TcpListener, path::{Path, PathBuf}, process::Command};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-fn read<T: DeserializeOwned>(name: &str) -> Result<T> {
-    let path = format!("data/serie-a/{name}.json");
+fn read<T: DeserializeOwned>(rules: &Rules, name: &str) -> Result<T> {
+    let path = format!("data/{}/{name}.json", rules.id);
     let bytes = fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
     Ok(serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?)
 }
@@ -38,22 +40,22 @@ fn read_clips(path: &Path) -> Result<Map<Map<(u16, u16)>>> {
     }
 }
 
-fn site_data() -> Result<(Site, Map<Career>)> {
+fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Stamp {
         generated_at: String,
     }
-    let (season, Players { players, .. }, extras): (Season, Players, Extras) = (read("season")?, read("players")?, read("extras")?);
-    let Projections { players: mut projections, mut head_to_head, .. } = read("projections")?;
-    let rules = &model::rules::SERIE_A;
+    let (season, Players { players, .. }, extras): (Season, Players, Extras) = (read(rules, "season")?, read(rules, "players")?, read(rules, "extras")?);
+    let Projections { players: mut projections, mut head_to_head, .. } = read(rules, "projections")?;
     if season.teams.len() != rules.clubs || season.matches.len() != rules.matches() {
-        return Err("the season data is incomplete".into());
+        return Err(format!("the season data of the {} is incomplete", rules.name).into());
     }
+    let folder = Path::new("data").join(rules.id);
     // Written by `update -- stats`. The site works without it.
-    let mut extra: model::live::Statistics = if Path::new("data/serie-a/statistics.json").exists() { read("statistics")? } else { Default::default() };
-    let clips = read_clips(Path::new("data/serie-a/clips.json"))?;
-    let mut videos = read_videos(Path::new("data/serie-a/videos.json"))?;
+    let mut extra: model::live::Statistics = if folder.join("statistics.json").exists() { read(rules, "statistics")? } else { Default::default() };
+    let clips = read_clips(&folder.join("clips.json"))?;
+    let mut videos = read_videos(&folder.join("videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
         let score = m.score();
         let scorers = m.scorers.unwrap_or_default();
@@ -74,18 +76,18 @@ fn site_data() -> Result<(Site, Map<Career>)> {
         Ok(SitePlayer { name: p.name, team: p.team_id, position: p.position, left: p.left_club, apps: p.apps, goals: p.goals, conceded: p.conceded, yellow: p.yellow, last: p.last_season, projection, against, id: p.id })
     }).collect::<Result<_>>()?;
     let clubs: std::collections::BTreeSet<String> = season.teams.iter().map(|t| t.id.clone()).collect();
-    let past = read::<History>("history")?.seasons.into_iter().filter(|s| s.competition == rules.name && s.season != season.season).flat_map(|s| s.results)
+    let past = read::<History>(rules, "history")?.seasons.into_iter().filter(|s| s.competition == rules.name && s.season != season.season).flat_map(|s| s.results)
         .filter(|r| clubs.contains(&r.2) && clubs.contains(&r.3)).map(|(date, _, home, away, x, y)| (date, home, away, x, y)).collect();
     let site = Site {
         competition: rules.id.into(),
         season: season.season,
-        updated: read::<Stamp>("season")?.generated_at,
+        updated: read::<Stamp>(rules, "season")?.generated_at,
         teams: season.teams,
         matches,
         players,
-        forecast: read("forecast")?,
+        forecast: read(rules, "forecast")?,
         transfers: extras.transfers.into_iter().filter(|t| t.kind != TransferKind::LoanEnd).collect(),
-        backtest: read("backtest")?,
+        backtest: read(rules, "backtest")?,
         past,
     };
     Ok((site, extras.careers))
@@ -121,54 +123,102 @@ fn build(quick: bool) -> Result<()> {
         fs::remove_dir_all(dist)?;
     }
     copy(Path::new("web"), dist)?;
-    let mut html = fs::read_to_string("web/index.html")?;
-    let mut put = |mark: &str, name: &str, ext: &str, bytes: &[u8]| -> Result<()> {
+    let store = |name: &str, ext: &str, bytes: &[u8]| -> Result<String> {
         let file = format!("{name}-{}.{ext}", hash(bytes));
         fs::write(dist.join(&file), bytes)?;
-        if !html.contains(mark) {
-            return Err(format!("index.html does not use {mark}").into());
-        }
-        html = html.replace(mark, &file);
-        Ok(())
+        Ok(file)
     };
     let mut bindings = wasm_bindgen_cli_support::Bindgen::new();
     let mut output = bindings.input_path(target.join("wasm32-unknown-unknown").join(profile).join("web.wasm")).web(true)?.typescript(false).generate_output()?;
-    put("{{wasm}}", "app", "wasm", &output.wasm_mut().emit_wasm())?;
-    put("{{js}}", "app", "js", output.js().as_bytes())?;
-    let (site, careers) = site_data()?;
-    put("{{data}}", "season", "json", &serde_json::to_vec(&site)?)?;
-    put("{{careers}}", "careers", "json", &serde_json::to_vec(&careers)?)?;
-    put("{{css}}", "style", "css", &fs::read("web/style.css")?)?;
+    let wasm = store("app", "wasm", &output.wasm_mut().emit_wasm())?;
+    let js = store("app", "js", output.js().as_bytes())?;
+    let css = store("style", "css", &fs::read("web/style.css")?)?;
     fs::remove_file(dist.join("style.css"))?;
-    fs::write(dist.join("index.html"), html)?;
+
+    // Every page knows the files of every competition; the front page is the one without a name.
+    let mut files: Map<Map<String>> = Map::new();
+    let mut leagues = vec![];
+    for rules in LEAGUES {
+        let (site, careers) = site_data(rules)?;
+        let mut own = Map::from([("season".to_string(), format!("./{}", store(rules.id, "json", &serde_json::to_vec(&site)?)?))]);
+        if !careers.is_empty() {
+            own.insert("careers".into(), format!("./{}", store(&format!("{}-careers", rules.id), "json", &serde_json::to_vec(&careers)?)?));
+        }
+        files.insert(rules.id.into(), own);
+        let slugs = Slugs::new(&site);
+        let glance = glance(&site, &slugs).ok_or_else(|| format!("nothing to show of the {}", rules.name))?;
+        leagues.push(pages::League { rules, site, slugs, glance });
+    }
+    let glances: Vec<&Glance> = leagues.iter().map(|l| &l.glance).collect();
+    files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?))]));
+
+    let mut template = fs::read_to_string("web/index.html")?;
+    for (mark, value) in [("{{base}}", BASE), ("{{origin}}", ORIGIN), ("{{css}}", &css), ("{{js}}", &js), ("{{wasm}}", &wasm), ("{{files}}", &serde_json::to_string(&files)?)] {
+        if !template.contains(mark) {
+            return Err(format!("index.html does not use {mark}").into());
+        }
+        template = template.replace(mark, value);
+    }
+    let all = pages::all(&leagues);
+    let write = |page: &pages::Page| -> std::io::Result<()> {
+        let preload = files.get(&page.league).and_then(|f| f.get("season")).map(|f| format!("<link rel=\"preload\" href=\"{f}\" as=\"fetch\" crossorigin>\n")).unwrap_or_default();
+        let html = template.replace("{{lang}}", LANGUAGES[page.lang]).replace("{{head}}", &format!("{}{preload}", page.head())).replace("{{text}}", &page.text);
+        let file = dist.join(page.file());
+        fs::create_dir_all(file.parent().unwrap_or(dist))?;
+        fs::write(file, html)
+    };
+    // Thousands of small files; one after the other takes minutes on Windows.
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    std::thread::scope(|s| {
+        let parts: Vec<_> = all.chunks(all.len().div_ceil(threads)).map(|part| s.spawn(|| part.iter().try_for_each(write))).collect();
+        parts.into_iter().try_for_each(|p| p.join().expect("a thread that writes pages"))
+    })?;
+    fs::write(dist.join("sitemap.xml"), pages::sitemap(&all))?;
+    fs::write(dist.join("robots.txt"), format!("User-agent: *\nAllow: /\nSitemap: {ORIGIN}{BASE}sitemap.xml\n"))?;
+    println!("{:>8} pages", all.len());
     for entry in fs::read_dir(dist)? {
         let entry = entry?;
-        println!("{:>8} {}", entry.metadata()?.len(), entry.file_name().display());
+        if entry.file_type()?.is_file() {
+            println!("{:>8} {}", entry.metadata()?.len(), entry.file_name().display());
+        }
     }
     Ok(())
 }
 
 fn serve() -> Result<()> {
     let listener = TcpListener::bind("127.0.0.1:5190")?;
-    println!("http://localhost:5190");
+    println!("http://localhost:5190{BASE}");
     for stream in listener.incoming() {
         let mut stream = stream?;
         std::thread::spawn(move || {
             let mut buffer = [0; 8192];
             let n = stream.read(&mut buffer).unwrap_or(0);
             let request = String::from_utf8_lossy(&buffer[..n]);
-            let path = request.split(' ').nth(1).unwrap_or("/").split('?').next().unwrap_or("/").trim_start_matches('/').to_string();
-            let path = if path.is_empty() { "index.html".into() } else { path };
-            let safe = !path.split(['/', '\\']).any(|p| p == "..") && !path.contains(':');
-            let body = safe.then(|| fs::read(Path::new("dist").join(&path)).ok()).flatten();
+            let asked = request.split(' ').nth(1).unwrap_or("/").split('?').next().unwrap_or("/");
+            // Like GitHub Pages: folders end with a slash, and an unknown address gets 404.html.
+            let known = |path: &str| !path.split(['/', '\\']).any(|p| p == "..") && !path.contains(':');
+            let path = asked.strip_prefix(BASE).filter(|p| known(p));
+            let folder = |p: &str| p.is_empty() || p.ends_with('/');
+            let moved = match path {
+                None if asked == "/" => Some(BASE.to_string()),
+                Some(p) if !folder(p) && Path::new("dist").join(p).is_dir() => Some(format!("{asked}/")),
+                _ => None,
+            };
+            if let Some(to) = moved {
+                let _ = stream.write_all(format!("HTTP/1.1 302 Found\r\nLocation: {to}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes());
+                return;
+            }
+            let path = path.map(|p| if folder(p) { format!("{p}index.html") } else { p.to_string() }).unwrap_or_default();
+            let body = (!path.is_empty()).then(|| fs::read(Path::new("dist").join(&path)).ok()).flatten();
             let kind = match path.rsplit('.').next() {
                 Some("html") => "text/html; charset=utf-8", Some("js") => "text/javascript", Some("css") => "text/css", Some("wasm") => "application/wasm",
                 Some("json") => "application/json", Some("svg") => "image/svg+xml", Some("png") => "image/png", Some("jpg") => "image/jpeg", Some("woff2") => "font/woff2", Some("mp4") => "video/mp4", _ => "application/octet-stream",
             };
+            let kind = if body.is_none() { "text/html; charset=utf-8" } else { kind };
             // Browsers ask for parts of a video to be able to jump in it.
             let from = request.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("range: bytes=")?.split('-').next()?.parse::<usize>().ok());
             let (status, extra, body) = match (body, from) {
-                (None, _) => ("404 Not Found", String::new(), b"Not found".to_vec()),
+                (None, _) => ("404 Not Found", String::new(), fs::read("dist/404.html").unwrap_or_default()),
                 (Some(b), Some(n)) if n < b.len() => ("206 Partial Content", format!("Content-Range: bytes {n}-{}/{}\r\n", b.len() - 1, b.len()), b[n..].to_vec()),
                 (Some(b), _) => ("200 OK", "Accept-Ranges: bytes\r\n".into(), b),
             };

@@ -30,9 +30,14 @@ use leptos::prelude::*;
 use wasm_bindgen::{JsCast, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
-/// Loads one of the documents named in `index.html`.
-pub async fn fetch(what: &str) -> Result<String, JsValue> {
-    let url = js_sys::Reflect::get(&window(), &what.into())?.as_string().ok_or("no address")?;
+/// Address of a data file of a competition, as the builder wrote it into the page. Not every competition has all of them.
+pub fn file(league: &str, what: &str) -> Option<String> {
+    let get = |from: &JsValue, key: &str| js_sys::Reflect::get(from, &key.into()).ok().filter(|v| !v.is_undefined());
+    get(&get(&get(&window(), "files")?, league)?, what)?.as_string()
+}
+
+pub async fn fetch(league: &str, what: &str) -> Result<String, JsValue> {
+    let url = file(league, what).ok_or("no address")?;
     let response: web_sys::Response = JsFuture::from(window().fetch_with_str(&url)).await?.dyn_into()?;
     if !response.ok() {
         return Err(response.status().into());
@@ -40,15 +45,48 @@ pub async fn fetch(what: &str) -> Result<String, JsValue> {
     JsFuture::from(response.text()?).await?.as_string().ok_or_else(|| "no text".into())
 }
 
-fn nav() -> [(&'static str, &'static str); 6] {
-    [
+/// Whether the loaded competition has something to show there.
+fn has(page: &str) -> bool {
+    match page {
+        "transfers" => !data::site().transfers.is_empty(),
+        "moments" => data::rules().id == "serie-a",
+        _ => true,
+    }
+}
+
+/// The menu. The front page has none, there the competitions are the menu.
+fn nav() -> Vec<(&'static str, &'static str)> {
+    if !data::ready() {
+        return vec![];
+    }
+    let all = vec![
         ("season", pick("Season", "Saison", "Stagione")),
         ("matches", pick("Games", "Spiele", "Partite")),
         ("forecast", pick("Forecast", "Prognose", "Previsione")),
         ("players", pick("Players", "Spieler", "Giocatori")),
         ("transfers", pick("Transfers", "Transfers", "Mercato")),
         ("moments", pick("Moments", "Momente", "Momenti")),
-    ]
+    ];
+    all.into_iter().filter(|(page, _)| has(page)).collect()
+}
+
+/// Pages that begin with a dark picture under the menu.
+fn over(page: &str) -> bool {
+    matches!(page, "home" | "moments" | "matches" | "overview")
+}
+
+/// Where the numbers come from, for the last lines of every page.
+fn origin() -> String {
+    let season = if data::ready() { Some(&data::site().season) } else { data::glances().first().map(|g| &g.season) }.map_or(String::new(), |s| s.replace('-', "/"));
+    let (sources, league) = match data::ready().then(data::rules) {
+        Some(r) if r.id == "serie-a" => ("Wikipedia (CC BY-SA 4.0), openfootball, Highlightly", "Lega Serie A"),
+        Some(r) => ("OpenLigaDB (ODbL), Wikipedia (CC BY-SA 4.0), openfootball", r.name),
+        None => ("Wikipedia (CC BY-SA 4.0), OpenLigaDB (ODbL), openfootball, Highlightly", ""),
+    };
+    if league.is_empty() {
+        return t!("Season {season}. Estimates, not betting advice. Data: {sources}. An independent fan project without ties to any league or club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten: {sources}. Ein unabhängiges Fanprojekt ohne Verbindung zu einer Liga oder einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati: {sources}. Progetto indipendente di un tifoso, non legato ad alcuna lega né ad alcun club.");
+    }
+    t!("Season {season}. Estimates, not betting advice. Data: {sources}. An independent fan project without ties to the {league} or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten: {sources}. Ein unabhängiges Fanprojekt ohne Verbindung zur {league} oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati: {sources}. Progetto indipendente di un tifoso, non legato alla {league} né ad alcun club.")
 }
 
 /// Moves the keyboard focus to the first element that fits.
@@ -103,26 +141,37 @@ fn App() -> impl IntoView {
         let r = route.get();
         menu.set(false);
         let arg = r.args.first().map_or("", String::as_str);
-        let game = || data::game(arg).map(|m| format!("{} \u{2013} {}", data::name(&m.home), data::name(&m.away)));
+        let game = || data::ready().then(|| data::game(arg)).flatten().map(|m| format!("{} \u{2013} {}", data::name(&m.home), data::name(&m.away)));
         let fixed = || match r.page.as_str() {
             "method" => Some(pick("Method", "Methode", "Metodo").to_string()),
             "duel" => Some(pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario").to_string()),
             _ => None,
         };
-        let title = nav().into_iter().find(|n| n.0 == r.page).map(|n| n.1.to_string()).or_else(fixed).or_else(game).or_else(|| data::team(arg).map(|t| t.name.clone())).or_else(|| data::player(arg).map(|p| p.name.clone()));
-        document().set_title(&title.map_or("Calciometro: Serie A".into(), |t| format!("{t} | Calciometro")));
+        if !data::ready() {
+            return document().set_title("Calciometro");
+        }
+        let title = nav().into_iter().find(|n| n.0 == r.page).map(|n| n.1.to_string()).or_else(fixed).or_else(game).or_else(|| data::team(arg).map(|_| data::name(arg))).or_else(|| data::player(arg).map(|p| p.name.clone()));
+        let league = data::rules().name;
+        document().set_title(&title.map_or(format!("{league} | Calciometro"), |t| format!("{t} | {league} | Calciometro")));
     });
     move || {
         let l = lang_signal().get();
-        let season = data::site().season.replace('-', "/");
+        let links = nav();
+        let menu_there = !links.is_empty();
         view! {
             <a class="skip" href="#main" on:click=move |e| { e.prevent_default(); if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) { let _ = h.focus(); } }>{pick("Skip to content", "Zum Inhalt", "Vai al contenuto")}</a>
-            <header class="site" class:open=menu class:over=move || matches!(page.get().as_str(), "home" | "moments" | "matches")>
+            <nav class="leagues" class:dark=move || over(&page.get()) aria-label=pick("Competitions", "Wettbewerbe", "Competizioni")><div class="wrap">
+                {router::leagues().map(|r| {
+                    let here = data::ready() && data::rules().id == r.id;
+                    view! { <a href=move || if here { router::to("home", "") } else { router::sibling(&page.get(), r.id) } aria-current=here.then_some("true")>{r.name}</a> }
+                }).collect_view()}
+            </div></nav>
+            <header class="site" class:open=menu class:over=move || over(&page.get())>
                 <div class="wrap">
-                    <a class="brand" href=crate::router::to("home", "")><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
+                    <a class="brand" href=router::at("", "home", "")><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
                     // Before the menu for the keyboard, still last on screen.
-                    <button type="button" class="burger" style="order:1" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
-                    <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{nav().map(|(id, text)| view! { <a href=format!("#/{id}") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav>
+                    {menu_there.then(|| view! { <button type="button" class="burger" style="order:1" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
+                    <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{links.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav> })}
                     <select class="lang" aria-label=pick("Language", "Sprache", "Lingua") on:change=move |e| { set_lang(&event_target_value(&e)); set_timeout(|| focus(".lang"), std::time::Duration::ZERO); }>
                         {LANGUAGES.map(|(x, c, n)| view! { <option value=c lang=c selected=x == l>{n}</option> }).collect_view()}
                     </select>
@@ -134,6 +183,7 @@ fn App() -> impl IntoView {
                 let r = route.get();
                 let arg = |i: usize| r.args.get(i).cloned().unwrap_or_default();
                 match r.page.as_str() {
+                    "overview" => view! { <pages::Overview/> }.into_any(),
                     "home" => view! { <pages::Home/> }.into_any(),
                     "matches" => view! { <pages::Matches/> }.into_any(),
                     "season" => view! { <pages::SeasonPage/> }.into_any(),
@@ -143,15 +193,15 @@ fn App() -> impl IntoView {
                     "team" => view! { <pages::TeamPage id=arg(0)/> }.into_any(),
                     "match" => view! { <pages::GamePage id=arg(0)/> }.into_any(),
                     "duel" => view! { <pages::Duel args=r.args.clone()/> }.into_any(),
-                    "transfers" => view! { <pages::Transfers/> }.into_any(),
-                    "moments" => view! { <pages::Moments/> }.into_any(),
+                    "transfers" if has("transfers") => view! { <pages::Transfers/> }.into_any(),
+                    "moments" if has("moments") => view! { <pages::Moments/> }.into_any(),
                     "method" => view! { <pages::Method/> }.into_any(),
                     _ => view! { <pages::Missing/> }.into_any(),
                 }
             }}</main>
             <footer><div class="wrap">
-                <p><a href=crate::router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=crate::router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a><a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
-                <p>{t!("Season {season}. Estimates, not betting advice. Data from Wikipedia (CC BY-SA 4.0), openfootball and Highlightly. An independent fan project without ties to Lega Serie A or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten von Wikipedia (CC BY-SA 4.0), openfootball und Highlightly. Ein unabhängiges Fanprojekt ohne Verbindung zur Lega Serie A oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati da Wikipedia (CC BY-SA 4.0), openfootball e Highlightly. Progetto indipendente di un tifoso, non legato alla Lega Serie A né ad alcun club.")}</p>
+                <p>{data::ready().then(|| view! { <a href=router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}<a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
+                <p>{origin()}</p>
             </div></footer>
             <parts::TipLayer/>
         }
@@ -161,7 +211,12 @@ fn App() -> impl IntoView {
 fn main() {
     console_error_panic_hook::set_once();
     wasm_bindgen_futures::spawn_local(async {
-        let ready = match fetch("season").await {
+        let old = router::old();
+        // An unknown competition gets the front page's data and says that nothing is there.
+        let league = if old.is_some() { "serie-a".into() } else { router::place().league };
+        let league = model::rules::by_id(&league).map_or("", |r| r.id);
+        let ready = match fetch(league, "season").await {
+            Ok(text) if league.is_empty() => data::load_glances(&text),
             Ok(text) => data::load(&text),
             Err(e) => Err(format!("{e:?}")),
         };
@@ -177,7 +232,19 @@ fn main() {
             }
             b.remove();
         }
+        // The builder's text for readers without the app.
+        if let Some(t) = document().get_element_by_id("text") {
+            t.remove();
+        }
+        match old {
+            Some(parts) => router::move_old(&parts),
+            None if router::place().lang.is_none() => router::translate(),
+            None => {}
+        }
         leptos::mount::mount_to_body(App);
-        live::start();
+        // Only the Serie A is watched live.
+        if league == "serie-a" {
+            live::start();
+        }
     });
 }

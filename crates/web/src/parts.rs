@@ -1,6 +1,6 @@
 //! Small pieces used on every page.
 use crate::browser::tween;
-use crate::data::{fixture, game, name, team};
+use crate::data::{colors, fixture, game, name};
 use crate::fmt::{percent, signed, tone};
 use crate::i18n::pick;
 use crate::router::href;
@@ -17,7 +17,7 @@ pub fn Crest(#[prop(into)] id: String) -> impl IntoView {
     if let Some((_, file)) = LOGOS.iter().find(|l| l.0 == id) {
         return view! { <span class="crest" aria-hidden="true"><img src=format!("./logos/{file}") alt="" loading="lazy" decoding="async"/></span> }.into_any();
     }
-    let colors = team(&id).map(|t| t.colors.clone()).unwrap_or_default();
+    let colors = colors(&id);
     let (a, b) = (colors.first().cloned().unwrap_or("#888".into()), colors.get(1).cloned().unwrap_or("#fff".into()));
     // The field follows the club's shirt, as fans know it.
     let (second, letter, edge): (&str, String, String) = match id.as_str() {
@@ -28,7 +28,7 @@ pub fn Crest(#[prop(into)] id: String) -> impl IntoView {
         "TOR" => ("", "#fff".into(), a.clone()),
         _ => ("M20 0h20v46H20z", "#fff".into(), "#1d1d1f".into()),
     };
-    let initial = id.chars().next().unwrap_or(' ').to_string();
+    let initial = name(&id).chars().next().unwrap_or(' ').to_string();
     view! {
         <span class="crest" aria-hidden="true">
             <svg viewBox="0 0 40 46">
@@ -90,10 +90,8 @@ pub fn hide_tip() {
 
 #[component]
 pub fn TipLayer() -> impl IntoView {
-    for event in ["hashchange", "scroll"] {
-        let l = window_event_listener_untyped(event, |_| hide_tip());
-        on_cleanup(move || l.remove());
-    }
+    let l = window_event_listener_untyped("scroll", |_| hide_tip());
+    on_cleanup(move || l.remove());
     move || {
         tip_signal().get().map(|t| {
             let wide = window().inner_width().ok().and_then(|w| w.as_f64()).unwrap_or(1000.);

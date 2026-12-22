@@ -1,7 +1,7 @@
 # Calciometro
 
-Serie A 2026/27: the table predicted before the season against the one that happened, a forecast of how it ends, and
-how any player matches up against any opponent.
+Serie A, Premier League and Bundesliga 2026/27: the table predicted before the season against the one that happened, a
+forecast of how it ends, and how any player matches up against any opponent.
 
 **Site:** https://flafliflo.github.io/serie-a-reality-check/
 
@@ -16,7 +16,7 @@ The code is a Rust workspace:
 - `crates/update` reads Wikipedia, OpenLigaDB and openfootball, compares the sources and refuses incomplete data. It also collects transfers and careers, runs the model and writes `data/`, one folder per competition. If one competition fails, the others are still updated.
 - `crates/model` fits a Dixon-Coles model, simulates 50,000 seasons and projects each player. This runs on GitHub's server.
 - `crates/web` is the site, made with Leptos and compiled to WebAssembly. It uses the same model to play the rest of the season 10,000 times live in the browser, with your own picks for the next games.
-- `crates/xtask` builds the site into `dist/` and serves it on your computer.
+- `crates/xtask` builds the site into `dist/`, with one HTML file per page and language so that search engines can read it, and serves it on your computer.
 - `web/` holds the page, styles, font, photos, video and club crests.
 
 New data is committed only when something changed, and a scheduled run without new data publishes nothing. If a source
@@ -35,7 +35,7 @@ cargo run --release -p xtask -- serve
 ```
 
 The first line fetches new data and can be left out, because `data/` is part of the repository. The site is then on
-http://localhost:5190.
+http://localhost:5190/serie-a-reality-check/. `build quick` compiles faster, for a look while working.
 
 Tests: `cargo test --release -p model -p update` and `cargo test -p web`. To repeat the accuracy check, which rewrites `backtest.json` of a competition:
 `cargo run --release -p update -- backtest serie-a`.
@@ -73,4 +73,4 @@ Club crests are trademarks of their clubs. Nine of them have no free licence and
 licences here. [web/logos/SOURCES.md](web/logos/SOURCES.md) has the details.
 The Inter typeface is under the SIL Open Font License.
 
-An independent fan project, not connected to Lega Serie A or any club. Not betting advice.
+An independent fan project, not connected to any league or club. Not betting advice.

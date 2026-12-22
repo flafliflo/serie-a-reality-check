@@ -1,37 +1,16 @@
 //! How much a coming game promises, how good a played one was, and what the papers could write. All from our own numbers.
 use crate::analysis::{by_performance, timeline};
-use crate::data::{by_diff, diff, fc, fixture, latest, name, next_round, now, perf, rank_now, site};
+use crate::data::{by_diff, diff, fc, fixture, latest, name, next_round, now, perf, rank_now, rules, site};
 use crate::fmt::{day, num, percent, signed};
-use crate::i18n::{article, pick};
+use crate::i18n::{article, pick, the_title};
 use crate::router::href;
 use crate::t;
+use model::glance;
+pub use model::glance::{derby, same};
 use model::site::SiteMatch;
 
-const DERBIES: [(&str, &str, &str); 6] = [
-    ("INT", "MIL", "Derby della Madonnina"), ("LAZ", "ROM", "Derby della Capitale"), ("JUV", "TOR", "Derby della Mole"),
-    ("INT", "JUV", "Derby d\u{2019}Italia"), ("BOL", "FIO", "Derby dell\u{2019}Appennino"), ("NAP", "ROM", "Derby del Sole"),
-];
-
-/// Are these the same two clubs, whoever plays at home?
-pub fn same(m: (&str, &str), a: &str, b: &str) -> bool {
-    m == (a, b) || m == (b, a)
-}
-
-pub fn derby(m: &SiteMatch) -> Option<&'static str> {
-    DERBIES.iter().find(|d| same((d.0, d.1), &m.home, &m.away)).map(|d| d.2)
-}
-
-/// Strength of a pairing from 0 to 1. The weaker side counts double.
-fn quality(m: &SiteMatch) -> f64 {
-    let q = |id: &str| ((now(id).exp_points - 30.) / 50.).clamp(0., 1.);
-    let (a, b) = (q(&m.home), q(&m.away));
-    (a + b + a.min(b)) / 3.
-}
-
-/// Anticipation from 0 to 10: strong clubs, an open result and a derby raise it.
 pub fn hype(m: &SiteMatch) -> f64 {
-    let open = fixture(&m.id).map_or(0.5, |f| 1. - (f.p_home - f.p_away).abs());
-    (6. * quality(m) + 4. * open + if derby(m).is_some() { 1. } else { 0. }).min(10.)
+    glance::hype(site(), rules(), m, fixture(&m.id))
 }
 
 pub fn highlight(round: &[&'static SiteMatch]) -> Option<&'static SiteMatch> {
@@ -103,7 +82,7 @@ pub fn rate(game: &'static SiteMatch) -> Option<Rating> {
     if total >= 5 {
         reasons.push(Reason::Goals(total));
     }
-    Some(Rating { game, score: mark(total, late.is_some(), turned.is_some(), chance, quality(game)), reasons })
+    Some(Rating { game, score: mark(total, late.is_some(), turned.is_some(), chance, glance::quality(site(), rules(), game)), reasons })
 }
 
 /// Played games, best first.
@@ -164,10 +143,10 @@ pub fn front_page() -> Vec<Story> {
     }
     let top = crate::data::table(latest())[0].id;
     let favourite = fc().current.teams.keys().max_by(|a, b| now(a).title.total_cmp(&now(b).title)).map_or(top, String::as_str);
-    let (lead, fav, p) = (name(top), name(favourite), percent(now(favourite).title));
+    let (lead, fav, p, title) = (name(top), name(favourite), percent(now(favourite).title), the_title());
     page.push(Story {
         title: if top == favourite { t!("{lead} lead and stay favourites", "{lead} führt und bleibt Favorit", "{lead} in testa e favorita") } else { t!("{lead} lead, {fav} are favourites", "{lead} führt, {fav} ist Favorit", "{lead} in testa, {fav} favorita") },
-        text: t!("{fav} win the title in {p} of our simulations.", "{fav} wird in {p} unserer Simulationen Meister.", "{fav} vince lo scudetto nel {p} delle nostre simulazioni."),
+        text: t!("{fav} win the title in {p} of our simulations.", "{fav} wird in {p} unserer Simulationen Meister.", "{fav} vince {title} nel {p} delle nostre simulazioni."),
         link: crate::router::to("forecast", ""),
     });
     if let Some(m) = highlight(&next_round()) {
@@ -204,10 +183,5 @@ mod tests {
         let wild = mark(5, true, true, 0.15, 0.8);
         assert!(dull < 5.5 && wild > 9. && wild <= 10., "{dull} {wild}");
         assert!(mark(3, false, false, 0.7, 0.5) < mark(3, false, false, 0.1, 0.5));
-    }
-
-    #[test]
-    fn a_pairing_is_the_same_both_ways() {
-        assert!(same(("INT", "MIL"), "MIL", "INT") && same(("INT", "MIL"), "INT", "MIL") && !same(("INT", "MIL"), "INT", "JUV"));
     }
 }

@@ -2,6 +2,7 @@
 use leptos::prelude::*;
 use std::sync::OnceLock;
 
+/// In the order of `model::address::LANGUAGES`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
     En,
@@ -19,7 +20,13 @@ pub fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
 }
 
+const ORDER: [Lang; 3] = [Lang::En, Lang::De, Lang::It];
+
+/// The language of the address wins, then an earlier choice, then the browser.
 fn detect() -> Lang {
+    if let Some(l) = crate::router::place().lang {
+        return ORDER[l];
+    }
     let saved = storage().and_then(|s| s.get_item("lang").ok().flatten()).and_then(|c| find(&c));
     saved.or_else(|| window().navigator().languages().iter().find_map(|l| find(&l.as_string()?))).unwrap_or(Lang::En)
 }
@@ -45,8 +52,18 @@ pub fn set_lang(code: &str) {
             // Without storage the choice lasts until the page is closed.
             let _ = s.set_item("lang", code);
         }
+        lang_signal().update_untracked(|x| *x = l);
+        crate::router::translate();
+        // The page is drawn again; the reader stays at the same place.
+        let y = window().scroll_y().unwrap_or(0.);
         lang_signal().set(l);
+        request_animation_frame(move || window().scroll_to_with_x_and_y(0., y));
     }
+}
+
+/// The language of an address the reader went back to.
+pub fn show(position: usize) {
+    lang_signal().set(ORDER[position]);
 }
 
 pub fn pick<T>(en: T, de: T, it: T) -> T {
@@ -69,9 +86,19 @@ macro_rules! t {
     };
 }
 
-/// Italian needs an article before a club: il Milan, la Lazio, l'Inter.
+/// An Italian club with its article: il Milan, la Lazio, l'Inter.
 pub fn article(id: &str, capital: bool) -> String {
     let name = crate::data::name(id);
-    let a = if name.starts_with(['A', 'E', 'I', 'O', 'U']) { "l\u{2019}" } else if ["FIO", "JUV", "LAZ", "ROM"].contains(&id) { "la " } else { "il " };
+    let a = model::text::article(id, &name);
     if capital { format!("{}{}{name}", a[..1].to_uppercase(), &a[1..]) } else { format!("{a}{name}") }
+}
+
+/// Only the Italian title is a scudetto.
+pub fn title_word() -> &'static str {
+    pick("Title", "Titel", if crate::data::rules().id == "serie-a" { "Scudetto" } else { "Titolo" })
+}
+
+/// "lo scudetto" or "il titolo", for sentences in Italian.
+pub fn the_title() -> &'static str {
+    if crate::data::rules().id == "serie-a" { "lo scudetto" } else { "il titolo" }
 }

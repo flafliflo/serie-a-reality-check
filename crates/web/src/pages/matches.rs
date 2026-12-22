@@ -1,6 +1,6 @@
 //! Coming games, marks for the played ones and a front page made of our own numbers.
 use crate::buzz::{best_games, front_page, highlight, hype, reason};
-use crate::data::{fc, fixture, latest, name, next_round, site};
+use crate::data::{fc, fixture, latest, name, next_round, rules, site};
 use crate::fmt::{day, matchday, num, percent};
 use crate::i18n::{code, lang, pick};
 use crate::parts::{Choice, Crest};
@@ -34,6 +34,14 @@ fn Round(k: usize) -> impl IntoView {
         }
     }).collect_view();
     view! { <ol class="fixtures">{rows}</ol> }
+}
+
+fn papers() -> &'static [(&'static str, &'static str)] {
+    match rules().id {
+        "serie-a" => &[("La Gazzetta dello Sport", "https://www.gazzetta.it/Calcio/Serie-A/"), ("Tuttosport", "https://www.tuttosport.com/"), ("Corriere dello Sport", "https://www.corrieredellosport.it/")],
+        "premier-league" => &[("BBC Sport", "https://www.bbc.com/sport/football/premier-league"), ("The Guardian", "https://www.theguardian.com/football/premierleague"), ("Sky Sports", "https://www.skysports.com/premier-league")],
+        _ => &[("kicker", "https://www.kicker.de/bundesliga/startseite"), ("Sportschau", "https://www.sportschau.de/fussball/bundesliga")],
+    }
 }
 
 #[component]
@@ -92,9 +100,7 @@ pub fn Matches() -> impl IntoView {
                 <footer>{pick("Headlines written by our model from the numbers, not by a newspaper.", "Diese Schlagzeilen schreibt unser Modell aus den Zahlen, keine Zeitung.", "Titoli scritti dal nostro modello in base ai numeri, non da un giornale.")}</footer>
             </article>
             <p class="papers"><span>{pick("Read the real papers:", "Zu den echten Zeitungen:", "I giornali veri:")}</span>
-                <a class="link" href="https://www.gazzetta.it/Calcio/Serie-A/" target="_blank" rel="noopener">"La Gazzetta dello Sport"</a>
-                <a class="link" href="https://www.tuttosport.com/" target="_blank" rel="noopener">"Tuttosport"</a>
-                <a class="link" href="https://www.corrieredellosport.it/" target="_blank" rel="noopener">"Corriere dello Sport"</a></p>
+                {papers().iter().map(|(name, url)| view! { <a class="link" href=*url target="_blank" rel="noopener">{*name}</a>" " }).collect_view()}</p>
         </div></section>
     }
 }

@@ -1,6 +1,6 @@
 //! The big game of a matchday: two crests that meet, the chances and what happened the last times.
 use crate::buzz::{countdown, derby, hype, meetings};
-use crate::data::{fixture, game, name, rank_now, team};
+use crate::data::{colors, fixture, game, name, rank_now, rules};
 use crate::fmt::{day, matchday, num, ordinal, percent};
 use crate::i18n::pick;
 use crate::parts::Crest;
@@ -34,7 +34,7 @@ const PHOTOS: &[Photo] = &[
 /// A colour of the club that shows on black.
 fn glow(id: &str) -> String {
     let bright = |c: &&String| c.trim_start_matches('#').as_bytes().chunks(2).filter_map(|h| u8::from_str_radix(std::str::from_utf8(h).ok()?, 16).ok()).max().is_some_and(|m| m > 100);
-    team(id).and_then(|t| t.colors.iter().find(bright).cloned()).unwrap_or("#8e8e93".into())
+    colors(id).iter().find(bright).cloned().unwrap_or("#8e8e93".into())
 }
 
 #[component]
@@ -85,7 +85,7 @@ pub fn Meetings(a: &'static str, b: &'static str, #[prop(optional)] before: Opti
     let mut old = meetings(a, b);
     if let Some(date) = before {old.retain(|m|m.0 < date);}
     if old.is_empty() {
-        return view! { <p class="soft center">{pick("No Serie A meeting since 2021.", "Seit 2021 kein Duell in der Serie A.", "Nessuna sfida in Serie A dal 2021.")}</p> }.into_any();
+        return view! { <p class="soft center">{let league = rules().name; t!("No {league} meeting since 2021.", "Seit 2021 kein Duell in der {league}.", "Nessuna sfida in {league} dal 2021.")}</p> }.into_any();
     }
     let won = |id: &str| old.iter().filter(|o| (o.2.0 > o.2.1 && o.1 == id) || (o.2.1 > o.2.0 && o.3 == id)).count();
     let (x, y) = (won(a), won(b));

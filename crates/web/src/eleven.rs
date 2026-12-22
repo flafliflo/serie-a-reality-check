@@ -1,6 +1,6 @@
 //! The likely line-up on a pitch in perspective.
 use crate::analysis::{best_eleven, one_from_ban};
-use crate::data::{db, team};
+use crate::data::{colors, db, latest, site};
 use crate::i18n::pick;
 use crate::parts::{hide_tip, show_tip};
 use crate::router::href;
@@ -21,10 +21,15 @@ fn halves(name: &str) -> Vec<&str> {
 #[component]
 pub fn Lineup(id: &'static str) -> impl IntoView {
     let Some(eleven) = best_eleven(id) else {
-        return view! { <p class="soft">{pick("Not enough games yet for a line-up.", "Noch zu wenige Spiele für eine Aufstellung.", "Ancora troppo poche partite per una formazione.")}</p> }.into_any();
+        let counted = site().players.iter().any(|p| p.team == id && p.apps.is_some());
+        return view! { <p class="soft center">{if counted || latest() < 3 {
+            pick("Not enough games yet for a line-up.", "Noch zu wenige Spiele für eine Aufstellung.", "Ancora troppo poche partite per una formazione.")
+        } else {
+            pick("Our sources do not list appearances for this club yet, so there is no line-up.", "Für diesen Klub nennen unsere Quellen noch keine Einsätze, darum fehlt die Aufstellung.", "Le nostre fonti non riportano ancora le presenze di questo club, quindi manca la formazione.")
+        }}</p> }.into_any();
     };
     let camera = Camera::new([-20., WIDTH / 2., 150.], [51., WIDTH / 2., 0.], 29.5, 360., 470.);
-    let colors = team(id).map(|t| t.colors.clone()).unwrap_or_default();
+    let colors = colors(id);
     let (a, b) = (colors.first().cloned().unwrap_or("#888".into()), colors.get(1).cloned().unwrap_or("#fff".into()));
     let games = db().profiles[id].games;
     let risk: Vec<_> = eleven.lines.iter().flatten().filter(|p| one_from_ban(p)).map(|p| p.name.as_str()).collect();

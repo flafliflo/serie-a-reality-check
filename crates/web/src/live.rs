@@ -219,12 +219,13 @@ fn averages(matches: &[SiteMatch], clubs: &[&str], id: &str) -> (usize, Vec<Aver
 #[component]
 pub fn ClubFigures(id: &'static str) -> impl IntoView {
     let clubs: Vec<&str> = crate::data::ids().collect();
+    let all = clubs.len();
     let (n, rows) = averages(&site().matches, &clubs, id);
     (!rows.is_empty()).then(|| view! {
         <h2>{pick("Per game", "Pro Spiel", "A partita")}</h2>
         <dl class="per-game">{rows.into_iter().map(|a| {
             let (key, text) = match a.key { "xgAgainst" => ("xg", pick("xG allowed", "xG zugelassen", "xG concessi")), k => (k, label(k)) };
-            view! { <div><dt>{text}</dt><dd>{shown(key, a.value, 1)}</dd>{a.rank.map(|r| { let r = crate::fmt::ordinal(r); view! { <dd class="rank">{t!("{r} of 20", "{r} von 20", "{r} su 20")}</dd> } })}</div> }
+            view! { <div><dt>{text}</dt><dd>{shown(key, a.value, 1)}</dd>{a.rank.map(|r| { let r = crate::fmt::ordinal(r); view! { <dd class="rank">{t!("{r} of {all}", "{r} von {all}", "{r} su {all}")}</dd> } })}</div> }
         }).collect_view()}</dl>
         <p class="fine">{t!("Average of the last {n} league games. xG: goals to expect from the chances.", "Schnitt aus den letzten {n} Ligaspielen. xG: Tore, die man aus den Chancen erwarten kann.", "Media delle ultime {n} partite di campionato. xG: gol attesi dalle occasioni create.")}</p>
     })

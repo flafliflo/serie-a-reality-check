@@ -2,11 +2,11 @@ use super::Missing;
 use crate::analysis::{Finding, strengths, targets, weaknesses};
 use crate::clips::ClubFilms;
 use crate::chart::{LineChart, Look, Series};
-use crate::data::{db, diff, latest, name, now, perf, rank_now, remaining, site, table, team};
+use crate::data::{db, diff, latest, name, now, perf, rank_now, remaining, rules, site, table, team};
 use crate::eleven::{Lineup, lineup_note};
 use crate::film::GoalFilm;
 use crate::fmt::{num, ordinal, percent, place, signed};
-use crate::i18n::pick;
+use crate::i18n::{pick, title_word};
 use crate::parts::{Choice, Crest, Diff, Outlook};
 use crate::router::href;
 use crate::t;
@@ -21,7 +21,7 @@ fn Overview(id: &'static str) -> impl IntoView {
     let next = remaining(id);
     view! {
         <dl class="facts">
-            <div><dd>{percent(t.title)}</dd><dt>{pick("Title", "Titel", "Scudetto")}</dt></div>
+            <div><dd>{percent(t.title)}</dd><dt>{title_word()}</dt></div>
             <div><dd>{percent(t.top4)}</dd><dt>{pick("Top four", "Top 4", "Prime 4")}</dt></div>
             <div><dd>{percent(t.relegation)}</dd><dt>{pick("Relegation", "Abstieg", "Retrocessione")}</dt></div>
         </dl>
@@ -43,7 +43,7 @@ fn finding(id: &'static str, f: Finding, weak: bool) -> impl IntoView {
     let (value, league, rank) = (metric_value(f.metric, f.value), metric_value(f.metric, f.league), ordinal(f.rank));
     let star = db().profiles[id].star.clone();
     let names = if weak { targets(id, roles_for(f.metric)) } else { vec![] };
-    let head = view! { <strong>{metric(f.metric)}</strong><span class="rank">{t!("{rank} of 20", "{rank} von 20", "{rank} su 20")}</span> };
+    let head = view! { <strong>{metric(f.metric)}</strong><span class="rank">{let all = rules().clubs; t!("{rank} of {all}", "{rank} von {all}", "{rank} su {all}")}</span> };
     let numbers = t!("{value}, league average {league}.", "{value}, Ligaschnitt {league}.", "{value}, media {league}.");
     if !weak {
         return view! { <li class="above"><div>{head}</div><p>{numbers}</p></li> }.into_any();
@@ -85,7 +85,7 @@ fn Style(id: &'static str) -> impl IntoView {
 
 #[component]
 fn Squad(id: &'static str) -> impl IntoView {
-    let mut squad: Vec<_> = site().players.iter().filter(|p| p.team == id && !p.left && p.apps.unwrap_or(0) > 0).collect();
+    let mut squad: Vec<_> = site().players.iter().filter(|p| p.team == id && !p.left && p.apps.is_none_or(|n| n > 0)).collect();
     squad.sort_by_key(|p| (std::cmp::Reverse((p.goals, p.apps)), &p.name));
     let moves = move |way: &'static str| {
         let mut v: Vec<_> = site().transfers.iter().filter(|m| m.team == id && m.direction == way).collect();
@@ -99,14 +99,14 @@ fn Squad(id: &'static str) -> impl IntoView {
         <table>
             <thead><tr><th scope="col">{pick("Player", "Spieler", "Giocatore")}</th><th scope="col" class="num">{pick("Games", "Spiele", "Partite")}</th><th scope="col" class="num">{pick("Goals", "Tore", "Gol")}</th><th scope="col" class="num">{pick("vs predicted", "zur Prognose", "vs previsti")}</th></tr></thead>
             <tbody>{squad.into_iter().map(|p| view! {
-                <tr><th scope="row"><a href=href("player", &p.id)>{p.name.clone()}</a></th><td class="num">{p.apps}</td>
+                <tr><th scope="row"><a href=href("player", &p.id)>{p.name.clone()}</a></th><td class="num">{p.apps.map_or("\u{2013}".into(), |n| n.to_string())}</td>
                 <td class="num">{if p.position.as_deref() == Some("GK") { view! { <small>{conceded(p)}</small> }.into_any() } else { view! { {p.goals} }.into_any() }}</td>
                 <td class="num">{match diff(p) { Some(d) => view! { <Diff value=d/> }.into_any(), None => view! { "\u{2013}" }.into_any() }}</td></tr>
             }).collect_view()}</tbody>
         </table>
-        <details class="more-block"><summary>{pick("Arrivals and departures", "Zugänge und Abgänge", "Arrivi e partenze")}</summary>
+        {(!site().transfers.is_empty()).then(|| view! { <details class="more-block"><summary>{pick("Arrivals and departures", "Zugänge und Abgänge", "Arrivi e partenze")}</summary>
             <div class="two"><div><h3>{pick("Arrivals", "Zugänge", "Arrivi")}</h3><ul class="moves">{moves("in")}</ul></div><div><h3>{pick("Departures", "Abgänge", "Partenze")}</h3><ul class="moves">{moves("out")}</ul></div></div>
-        </details>
+        </details> })}
     }
 }
 

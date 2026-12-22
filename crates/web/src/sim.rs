@@ -100,7 +100,7 @@ pub fn WhatIf() -> impl IntoView {
         <div class="whatif">
             <ul class="picks">{games}</ul>
             <div class="outcome">
-                <Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=vec![("title", pick("Title", "Titel", "Scudetto")), ("top4", pick("Top four", "Top 4", "Prime 4")), ("relegation", pick("Relegation", "Abstieg", "Retrocessione"))] value=metric on_pick=move |v| metric.set(v)/>
+                <Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=vec![("title", crate::i18n::title_word()), ("top4", pick("Top four", "Top 4", "Prime 4")), ("relegation", pick("Relegation", "Abstieg", "Retrocessione"))] value=metric on_pick=move |v| metric.set(v)/>
                 <ol class="odds">{rows}</ol>
                 <p class="fine" role="status">{move || {
                     let (n, s) = (num(f64::from(done.get()), 0), num(took.get() / 1000., 1));

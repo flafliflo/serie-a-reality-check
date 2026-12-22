@@ -1,7 +1,7 @@
 use crate::{
     browser::calm,
     clips::notice,
-    data::name,
+    data::{name, site},
     flight::{Flight, venue},
     fmt::day,
     i18n::{code, lang, pick},
@@ -26,11 +26,13 @@ enum Phase {
 
 #[component]
 pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
-    let phase = RwSignal::new(Phase::Idle);
+    let (_, stadium, city) = venue(&m.home);
+    // Without a model of the stadium there is nothing to fly to.
+    let ground = !stadium.is_empty();
+    let phase = RwSignal::new(if ground { Phase::Idle } else { Phase::Result });
     let progress = RwSignal::new(0.);
     let player = NodeRef::<Iframe>::new();
     let skip = NodeRef::<Button>::new();
-    let (_, stadium, city) = venue(&m.home);
     let title = format!("{} – {}", name(&m.home), name(&m.away));
     let video = m.video.as_deref();
     let finish = Callback::new(move |landed: bool| {
@@ -75,7 +77,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
         pick("Fly to the stadium", "Ins Stadion fliegen", "Vola allo stadio")
     };
     view! {
-        <header class="flight-stage dark">
+        <header class="flight-stage dark" class:grounded=!ground>
             <h1 class="sr" tabindex="-1">{title.clone()}</h1>
             <Show when=move ||phase.get()==Phase::Idle || (phase.get()==Phase::Flying && progress.get()==0.)>
                 <div class="flight-orbit" class:flight-still=still aria-hidden="true"></div>
@@ -100,7 +102,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                         <button class="pill" type="button" on:click=move |_|if still{finish.run(false)}else{phase.set(Phase::Flying)}>{button}</button>
                     </Show>
                     <Show when=move ||phase.get()!=Phase::Idle>
-                        {if m.score.is_some(){view!{<p>{pick("Highlights are not available yet.","Das Video ist noch nicht verfügbar.","Gli highlights non sono ancora disponibili.")}</p>}.into_any()}
+                        {if m.score.is_some(){let videos=site().matches.iter().any(|m|m.video.is_some());view!{<p hidden=!videos>{pick("Highlights are not available yet.","Das Video ist noch nicht verfügbar.","Gli highlights non sono ancora disponibili.")}</p>}.into_any()}
                         else{view!{<Outlook id=&m.id plain=true/>}.into_any()}}
                     </Show>
                 </div>
@@ -124,8 +126,8 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                 <Show when=move ||phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
                 <a class="link" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
             </div><p>{notice()}</p>})}
-            <p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
-                {pick("The stadium is our model.","Das Stadion ist unser Modell.","Lo stadio è un nostro modello.")}</p>
+            {ground.then(||view!{<p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
+                {pick("The stadium is our model.","Das Stadion ist unser Modell.","Lo stadio è un nostro modello.")}</p>})}
             <TourCredits home=m.home.clone()/>
         </aside>
     }

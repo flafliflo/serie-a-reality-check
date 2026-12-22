@@ -1,0 +1,70 @@
+//! Words that the website and the builder of its pages both need. Languages in the order of `address::LANGUAGES`.
+
+/// Clubs with a name of their own in English or Italian. German uses the name from the data.
+const CLUBS: [(&str, &str, &str); 11] = [
+    ("FCB", "Bayern Munich", "Bayern Monaco"),
+    ("RBL", "Leipzig", "Lipsia"),
+    ("SGE", "Frankfurt", "Francoforte"),
+    ("VFB", "Stuttgart", "Stoccarda"),
+    ("SCF", "Freiburg", "Friburgo"),
+    ("M05", "Mainz", "Magonza"),
+    ("FCA", "Augsburg", "Augusta"),
+    ("SVW", "Bremen", "Brema"),
+    ("FCU", "Union Berlin", "Union Berlino"),
+    ("KOE", "Cologne", "Colonia"),
+    ("HSV", "Hamburg", "Amburgo"),
+];
+
+/// The name of a club as fans of this language know it.
+pub fn club<'a>(id: &str, name: &'a str, lang: usize) -> &'a str {
+    match (CLUBS.iter().find(|c| c.0 == id), lang) {
+        (Some(c), 0) => c.1,
+        (Some(c), 2) => c.2,
+        _ => name,
+    }
+}
+
+/// Italian needs an article before a club: il Milan, la Lazio, l'Inter, lo Schalke.
+pub fn article(id: &str, name: &str) -> &'static str {
+    let mut letters = name.chars();
+    let (first, second) = (letters.next().unwrap_or(' '), letters.next().unwrap_or(' '));
+    match first {
+        'A' | 'E' | 'I' | 'O' | 'U' | 'H' => "l\u{2019}",
+        'S' if !"aeiou".contains(second) => "lo ",
+        _ if ["FIO", "JUV", "LAZ", "ROM"].contains(&id) => "la ",
+        _ => "il ",
+    }
+}
+
+const MONTHS: [[&str; 12]; 3] = [
+    ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+    ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+    ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
+];
+
+/// "2027-01-02" becomes "2 January", "2. Januar" or "2 gennaio".
+pub fn day(iso: &str, lang: usize) -> String {
+    let part = |r: std::ops::Range<usize>| iso.get(r).and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
+    let month = MONTHS[lang][part(5..7).clamp(1, 12) - 1];
+    format!("{}{} {month}", part(8..10), if lang == 1 { "." } else { "" })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clubs_have_their_italian_article() {
+        for (id, name, with) in [("VFB", "Stuttgart", "lo Stoccarda"), ("S04", "Schalke", "lo Schalke"), ("TSG", "Hoffenheim", "l\u{2019}Hoffenheim"), ("HSV", "Hamburg", "l\u{2019}Amburgo"),
+            ("SUN", "Sunderland", "il Sunderland"), ("SAS", "Sassuolo", "il Sassuolo"), ("ROM", "Roma", "la Roma"), ("INT", "Inter", "l\u{2019}Inter"), ("FCB", "Bayern München", "il Bayern Monaco")] {
+            let name = club(id, name, 2);
+            assert_eq!(format!("{}{name}", article(id, name)), with);
+        }
+        assert_eq!((club("KOE", "Köln", 0), club("KOE", "Köln", 1)), ("Cologne", "Köln"));
+    }
+
+    #[test]
+    fn days_are_written_out() {
+        assert_eq!([0, 1, 2].map(|l| day("2027-01-02", l)), ["2 January", "2. Januar", "2 gennaio"]);
+    }
+}

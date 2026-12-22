@@ -1,7 +1,7 @@
 use super::Missing;
 use super::duel::DuelBoard;
 use crate::clips::{GoalClip, WatchGoal};
-use crate::data::{db, diff, name, player, site};
+use crate::data::{db, diff, name, player, rules, site};
 use crate::fmt::{day, num, percent, plural};
 use crate::i18n::pick;
 use crate::matchup::typical;
@@ -22,11 +22,16 @@ enum Load {
     Failed,
 }
 
+/// Whether this competition has careers at all.
+fn known() -> bool {
+    crate::file(rules().id, "careers").is_some()
+}
+
 fn careers() -> RwSignal<Load> {
-    let state = RwSignal::new(if CAREERS.get().is_some() { Load::Ready } else { Load::Waiting });
+    let state = RwSignal::new(if CAREERS.get().is_some() || !known() { Load::Ready } else { Load::Waiting });
     if state.get_untracked() == Load::Waiting {
         leptos::task::spawn_local(async move {
-            let loaded = match crate::fetch("careers").await {
+            let loaded = match crate::fetch(rules().id, "careers").await {
                 Ok(text) => serde_json::from_str(&text).ok().map(|c| CAREERS.get_or_init(|| c)),
                 Err(_) => None,
             };
@@ -104,6 +109,8 @@ pub fn Person(id: String) -> impl IntoView {
     let keeper = p.position.as_deref() == Some("GK");
     let games = db().profiles[p.team.as_str()].games;
     let tab = RwSignal::new("now");
+    let mut tabs = vec![("now", pick("Season", "Saison", "Stagione")), ("career", pick("Career", "Karriere", "Carriera")), ("duel", pick("Next opponent", "Nächster Gegner", "Prossimo avversario"))];
+    tabs.retain(|t| t.0 != "career" || known());
     let years = move || (state.get() == Load::Ready).then(|| CAREERS.get()?.get(&p.id)?.born.as_deref().and_then(age)).flatten().map(|a| t!(", {a} years old", ", {a} Jahre", ", {a} anni"));
     view! {
         <header class="wrap opening person">
@@ -112,12 +119,12 @@ pub fn Person(id: String) -> impl IntoView {
             <p class="lead">{position(p.position.as_deref())}{years}{p.left.then(|| pick(", has left the club", ", nicht mehr im Klub", ", ceduto"))}</p>
             <dl class="facts">
                 <div><dd>{p.apps.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{t!("of {games} games", "von {games} Spielen", "su {games} partite")}</dt></div>
-                {if keeper { view! { <div><dd>{p.conceded.unwrap_or(0)}</dd><dt>{pick("conceded", "Gegentore", "subiti")}</dt></div> }.into_any() } else { view! { <div><dd>{p.goals.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{pick("goals", "Tore", "gol")}</dt></div> }.into_any() }}
+                {if keeper { p.conceded.map(|n| view! { <div><dd>{n}</dd><dt>{pick("conceded", "Gegentore", "subiti")}</dt></div> }).into_any() } else { view! { <div><dd>{p.goals.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{pick("goals", "Tore", "gol")}</dt></div> }.into_any() }}
                 {p.projection.rates.as_ref().map(|r| view! { <div><dd>{num(r.expected_goals, 1)}</dd><dt>{pick("predicted", "erwartet", "previsti")}</dt></div> })}
                 {diff(p).map(|d| view! { <div><dd><Diff value=d/></dd><dt>{pick("difference", "Differenz", "differenza")}</dt></div> })}
                 {typical(p).map(|c| view! { <div><dd>{percent(c)}</dd><dt>{pick("scores per game", "trifft pro Spiel", "segna a partita")}</dt></div> })}
             </dl>
-            <Choice label=pick("View", "Ansicht", "Vista") options=vec![("now", pick("Season", "Saison", "Stagione")), ("career", pick("Career", "Karriere", "Carriera")), ("duel", pick("Next opponent", "Nächster Gegner", "Prossimo avversario"))] value=tab on_pick=move |v| tab.set(v)/>
+            <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=tab on_pick=move |v| tab.set(v)/>
         </header>
         <section class="wrap narrow tab">{move || match tab.get() {
             "career" => view! { <CareerTable p=p state=state/> }.into_any(),

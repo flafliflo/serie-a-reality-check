@@ -1,5 +1,5 @@
 //! Numbers, places and dates in the visitor's language.
-use crate::i18n::{Lang, lang, pick};
+use crate::i18n::{Lang, lang};
 use crate::t;
 
 fn grouped(whole: &str, sep: char) -> String {
@@ -54,14 +54,7 @@ pub fn place(n: usize) -> String {
 }
 
 pub fn day(iso: &str) -> String {
-    let months = pick(
-        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-        ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
-        ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
-    );
-    let part = |r: std::ops::Range<usize>| iso.get(r).and_then(|s| s.parse::<usize>().ok()).unwrap_or(1);
-    let (d, m) = (part(8..10), months[(part(5..7) - 1).min(11)]);
-    t!("{d} {m}", "{d}. {m}", "{d} {m}")
+    model::text::day(iso, lang() as usize)
 }
 
 pub fn plural(n: usize, one: &str, many: &str) -> String {

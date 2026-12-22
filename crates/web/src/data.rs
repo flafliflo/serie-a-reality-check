@@ -1,16 +1,14 @@
 //! Everything the pages read. Loaded once, then never changed.
 use crate::fmt::fold;
+use crate::i18n::lang;
+use model::address::Slugs;
+use model::glance;
+pub use model::glance::Row;
+use model::rules::Rules;
 use model::site::*;
 use model::types::*;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::OnceLock;
-
-pub struct Row {
-    pub id: &'static str,
-    pub points: u32,
-    pub gf: u32,
-    pub ga: u32,
-}
 
 pub struct Db {
     pub site: &'static Site,
@@ -21,21 +19,43 @@ pub struct Db {
     /// Lower-case, accent-free player names.
     pub folded: HashMap<&'static str, String>,
     /// League table after every matchday; the first entry is before the season.
-    tables: Vec<Vec<Row>>,
+    tables: Vec<Vec<Row<'static>>>,
+    slugs: Slugs,
+    rules: &'static Rules,
     pub profiles: BTreeMap<&'static str, crate::analysis::Profile>,
 }
 
 static DB: OnceLock<Db> = OnceLock::new();
+/// What the front page shows. It has no `Db`.
+static GLANCES: OnceLock<Vec<Glance>> = OnceLock::new();
 
 pub fn db() -> &'static Db {
     DB.get().expect("data is loaded before the first page")
 }
 
+/// Whether the data of one competition is loaded.
+pub fn ready() -> bool {
+    DB.get().is_some()
+}
+
+pub fn slugs() -> Option<&'static Slugs> {
+    DB.get().map(|d| &d.slugs)
+}
+
+pub fn load_glances(json: &str) -> Result<(), String> {
+    GLANCES.set(serde_json::from_str(json).map_err(|e| e.to_string())?).map_err(|_| "loaded twice".into())
+}
+
+pub fn glances() -> &'static [Glance] {
+    GLANCES.get().map_or(&[], Vec::as_slice)
+}
+
 pub fn load(json: &str) -> Result<(), String> {
     let site: &'static Site = Box::leak(Box::new(serde_json::from_str(json).map_err(|e| e.to_string())?));
+    let rules = model::rules::by_id(&site.competition).ok_or("an unknown competition")?;
     let folded = site.players.iter().map(|p| (p.id.as_str(), fold(&p.name))).collect();
     let profiles = site.teams.iter().map(|t| (t.id.as_str(), crate::analysis::profile(site, &t.id))).collect();
-    let tables = (0..=site.forecast.matchday).map(|k| table_at(site, k)).collect();
+    let tables = (0..=site.forecast.matchday).map(|k| glance::table(site, k)).collect();
     let fresh = DB.set(Db {
         site,
         teams: site.teams.iter().map(|t| (t.id.as_str(), t)).collect(),
@@ -44,6 +64,8 @@ pub fn load(json: &str) -> Result<(), String> {
         fixtures: site.forecast.fixtures.iter().map(|f| (f.id.as_str(), f)).collect(),
         folded,
         tables,
+        slugs: Slugs::new(site),
+        rules,
         profiles,
     });
     fresh.map_err(|_| "loaded twice".into())
@@ -52,8 +74,8 @@ pub fn load(json: &str) -> Result<(), String> {
 pub fn site() -> &'static Site {
     db().site
 }
-pub fn rules() -> &'static model::rules::Rules {
-    model::rules::by_id(&site().competition).expect("a known competition")
+pub fn rules() -> &'static Rules {
+    db().rules
 }
 pub fn fc() -> &'static Forecast {
     &db().site.forecast
@@ -62,11 +84,20 @@ pub fn latest() -> usize {
     fc().matchday
 }
 pub fn team(id: &str) -> Option<&'static Team> {
-    db().teams.get(id).copied()
+    DB.get()?.teams.get(id).copied()
 }
-/// Name of a club from the data. Unknown ids come back as they are.
+/// Colours of a club, also on the front page.
+pub fn colors(id: &str) -> &'static [String] {
+    team(id).map(|t| t.colors.as_slice()).or_else(|| at_a_glance(id).map(|p| p.colors.as_slice())).unwrap_or(&[])
+}
+/// The club as the front page knows it.
+fn at_a_glance(id: &str) -> Option<&'static Place> {
+    glances().iter().flat_map(|g| &g.clubs).find(|p| p.id == id)
+}
+/// Name of a club in the reader's language. Unknown ids come back as they are.
 pub fn name(id: &str) -> String {
-    team(id).map_or_else(|| id.to_string(), |t| t.name.clone())
+    let known = team(id).map(|t| &t.name).or_else(|| at_a_glance(id).map(|p| &p.name));
+    known.map_or(id, |n| model::text::club(id, n, lang() as usize)).into()
 }
 pub fn player(id: &str) -> Option<&'static SitePlayer> {
     db().players.get(id).copied()
@@ -90,23 +121,7 @@ pub fn ids() -> impl Iterator<Item = &'static str> {
     site().teams.iter().map(|t| t.id.as_str())
 }
 
-/// Order by points, goal difference and goals scored.
-fn table_at(site: &'static Site, matchday: usize) -> Vec<Row> {
-    let mut rows: Vec<Row> = site.teams.iter().map(|t| Row { id: &t.id, points: 0, gf: 0, ga: 0 }).collect();
-    for m in site.matches.iter().filter(|m| m.matchday <= matchday) {
-        let Some((x, y)) = m.score else { continue };
-        for (id, f, a) in [(&m.home, x, y), (&m.away, y, x)] {
-            let r = rows.iter_mut().find(|r| r.id == id).expect("a club of the season");
-            r.points += u32::from(model::sim::win_points(f, a));
-            r.gf += u32::from(f);
-            r.ga += u32::from(a);
-        }
-    }
-    rows.sort_by_key(|r| (std::cmp::Reverse((r.points, r.gf as i32 - r.ga as i32, r.gf)), r.id));
-    rows
-}
-
-pub fn table(matchday: usize) -> &'static [Row] {
+pub fn table(matchday: usize) -> &'static [Row<'static>] {
     &db().tables[matchday.min(latest())]
 }
 pub fn rank_now(id: &str) -> usize {
@@ -115,9 +130,7 @@ pub fn rank_now(id: &str) -> usize {
 
 /// Clubs in the order predicted for August.
 pub fn predicted_order() -> Vec<&'static str> {
-    let mut v: Vec<_> = ids().collect();
-    v.sort_by_key(|id| perf(id).preseason_rank);
-    v
+    glance::predicted(site())
 }
 
 /// Points minus the points predicted for the same games, after a matchday.
@@ -135,11 +148,7 @@ pub fn remaining(id: &str) -> Vec<&'static SiteMatch> {
 
 /// Games of the next matchday.
 pub fn next_round() -> Vec<&'static SiteMatch> {
-    let mut v: Vec<_> = site().matches.iter().filter(|m| m.score.is_none()).collect();
-    v.sort_by_key(|m| (&m.date, m.matchday, &m.id));
-    let round = v.first().map(|m| m.matchday);
-    v.retain(|m| Some(m.matchday) == round);
-    v
+    glance::next_round(site())
 }
 
 pub fn diff(p: &SitePlayer) -> Option<f64> {

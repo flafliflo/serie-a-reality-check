@@ -3,7 +3,7 @@ use super::match_stage::MatchStage;
 use crate::analysis::{timeline, weaknesses};
 use crate::buzz::{rate, reason};
 use crate::clips::{GoalClip, WatchGoal};
-use crate::data::{fixture, game, name, site};
+use crate::data::{fixture, game, name, rules, site};
 use crate::eleven::{Lineup, lineup_note};
 use crate::fmt::{day, matchday, percent};
 use crate::i18n::pick;
@@ -74,7 +74,7 @@ pub fn GamePage(id: String) -> impl IntoView {
         <section class="wrap">{move || if tab.get() == "lineups" {
             view! { <div class="two">{sides.map(|(t, _, _)| view! { <div><h2 class="center"><ClubLink id=t/></h2><Lineup id=t/></div> }).collect_view()}</div><p class="fine center">{lineup_note()}</p> }.into_any()
         } else if tab.get() == "past" {
-            view! { <div class="narrow center-box"><Meetings a=&m.home b=&m.away/><p class="fine center">{pick("Serie A games since 2021.", "Spiele in der Serie A seit 2021.", "Partite di Serie A dal 2021.")}</p></div> }.into_any()
+            view! { <div class="narrow center-box"><Meetings a=&m.home b=&m.away/><p class="fine center">{let league = rules().name; t!("{league} games since 2021.", "Spiele in der {league} seit 2021.", "Partite di {league} dal 2021.")}</p></div> }.into_any()
         } else {
             view! { <div class="two">{sides.map(|(t, rival, venue)| {
                 let mut threats: Vec<_> = site().players.iter().filter(|p| p.team == t && !p.left && p.apps.unwrap_or(0) >= 5).map(|p| (p, matchup(p, rival, venue))).filter(|x| matches!(x.1.outcome, Outcome::Goals { .. })).collect();

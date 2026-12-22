@@ -170,14 +170,17 @@ pub struct PlayerCheck {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Glance {
     pub league: String,
-    pub updated: String,
+    pub season: String,
     pub matchday: usize,
-    /// Best clubs of the real table.
-    pub top: Vec<Place>,
+    /// All clubs in the order predicted before the season. The value is their place today.
+    pub clubs: Vec<Place>,
+    /// First in the real table, with its points.
+    pub leader: Place,
     /// Best chance of the title.
     pub favourite: Place,
+    /// Furthest ahead of the prediction, in points.
     pub surprise: Place,
-    pub next: Vec<NextGame>,
+    pub next: Option<NextGame>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -186,16 +189,15 @@ pub struct Place {
     pub name: String,
     pub slug: String,
     pub colors: Vec<String>,
-    /// Points, chance or difference, depending on where it stands.
+    /// Place, points, chance or difference, depending on where it stands.
     pub value: f64,
 }
 
+/// The most promising game of the next matchday. The clubs carry their chance to win.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct NextGame {
     pub slug: String,
     pub date: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub kickoff: Option<String>,
     pub home: Place,
     pub away: Place,
     pub draw: f64,

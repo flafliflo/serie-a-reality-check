@@ -1,8 +1,8 @@
 use crate::browser::flip;
 use crate::chart::{LineChart, Look, Series};
-use crate::data::{august, fc, ids, name, now};
+use crate::data::{august, fc, ids, name, now, rules};
 use crate::fmt::{num, ordinal, percent};
-use crate::i18n::pick;
+use crate::i18n::{pick, the_title, title_word};
 use crate::parts::{Choice, ClubLink, Rolling, hide_tip, show_tip};
 use crate::router::replace;
 use crate::sim::WhatIf;
@@ -12,7 +12,7 @@ use leptos::prelude::*;
 use model::types::TeamForecast;
 
 fn metrics() -> Vec<(&'static str, &'static str)> {
-    vec![("title", pick("Title", "Titel", "Scudetto")), ("top4", pick("Top four", "Top 4", "Prime 4")), ("relegation", pick("Relegation", "Abstieg", "Retrocessione"))]
+    vec![("title", title_word()), ("top4", pick("Top four", "Top 4", "Prime 4")), ("relegation", pick("Relegation", "Abstieg", "Retrocessione"))]
 }
 fn value(t: &TeamForecast, metric: &str) -> f64 {
     match metric { "title" => t.title, "top4" => t.top4, _ => t.relegation }
@@ -45,7 +45,7 @@ fn FinalTable() -> impl IntoView {
         <table class="final">
             <thead><tr>
                 <th scope="col"><span class="sr">{pick("Place", "Platz", "Posizione")}</span></th><th scope="col">{pick("Club", "Klub", "Club")}</th>
-                <th scope="col" class="wide">{pick("Final place, 1st to 20th", "Endplatz, 1 bis 20", "Posizione finale, da 1 a 20")}</th>
+                <th scope="col" class="wide">{let n = rules().clubs; t!("Final place, 1st to {n}th", "Endplatz, 1 bis {n}", "Posizione finale, da 1 a {n}")}</th>
                 <th scope="col" class="num">{pick("Points", "Punkte", "Punti")}</th>
                 <th scope="col" class="num">{move || metrics().into_iter().find(|m| m.0 == metric.get()).map(|m| m.1)}</th>
             </tr></thead>
@@ -64,6 +64,7 @@ fn FinalTable() -> impl IntoView {
                 </For>
             </tbody>
         </table>
+        {rules().playoff.map(|n| { let o = ordinal(n); let below = rules().below; view! { <p class="fine center">{t!("Relegation means the direct places. The club that finishes {o} plays off against the third of the {below}, which is not counted here.", "Abstieg heisst hier direkter Abstieg. Der Klub auf Platz {n} spielt noch gegen den Dritten der {below}, das ist nicht eingerechnet.", "Retrocessione significa retrocessione diretta. Chi arriva in {o} posizione gioca lo spareggio contro la terza della {below}, qui non incluso.")}</p> } })}
     }
 }
 
@@ -95,10 +96,10 @@ pub fn ForecastPage(tab: String) -> impl IntoView {
     let shown = RwSignal::new(first);
     let mut race: Vec<&'static str> = ids().collect();
     race.sort_by(|a, b| now(b).title.total_cmp(&now(a).title));
-    let (club, chance) = (name(race[0]), percent(now(race[0]).title));
+    let (club, chance, title) = (name(race[0]), percent(now(race[0]).title), the_title());
     view! {
         <header class="wrap opening">
-            <h1 tabindex="-1">{t!("{club}: {chance} for the title.", "{club}: {chance} für den Titel.", "{club}: {chance} di vincere lo scudetto.")}</h1>
+            <h1 tabindex="-1">{t!("{club}: {chance} for the title.", "{club}: {chance} für den Titel.", "{club}: {chance} di vincere {title}.")}</h1>
             <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=shown on_pick=move |v| { shown.set(v); replace(&crate::router::to("forecast", v)); }/>
         </header>
         <section class="wrap">{move || match shown.get() {
