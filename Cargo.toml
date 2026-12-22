@@ -17,3 +17,8 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[profile.quick]
+inherits = "dev"
+opt-level = 1
+debug = false

@@ -1,7 +1,7 @@
 //! Builds the published forecast: one fit and 50,000 seasons per matchday.
 use crate::fit::{CUTOFF, Games, Likelihood, Posterior, Settings, THIS_YEAR, day_number, fit};
 use crate::math::round;
-use crate::sim::{Scores, Simulator, Tie, run_parallel, win_points};
+use crate::sim::{Scores, Simulator, State, Tie, run_parallel, win_points};
 use crate::types::*;
 
 pub const SEED: u64 = 271_828;
@@ -35,7 +35,7 @@ pub fn forecast(history: &History, season: &Season, cfg: &Settings, draws: u32) 
         let problem = Likelihood::new(&games, keep, newest.max(cutoff), cfg.half_life, &prior);
         let f = fit(&problem, &start)?;
         let posterior = Posterior::new(&f, &games.codes, &teams, cfg.drift);
-        let ties: Vec<Tie> = season.matches.iter().map(|m| Tie { home: place(&m.home), away: place(&m.away), score: m.score().filter(|_| m.matchday <= k) }).collect();
+        let ties: Vec<Tie> = season.matches.iter().map(|m| Tie { home: place(&m.home), away: place(&m.away), state: m.score().filter(|_| m.matchday <= k).map_or(State::Open, |(x, y)| State::Played(x, y)) }).collect();
         let (tally, track) = run_parallel(&Simulator { posterior: &posterior, ties: &ties }, draws, SEED, k == 0);
         current = teams.iter().enumerate().map(|(i, c)| (c.clone(), tally.team(i))).collect::<Map<TeamForecast>>();
         if k == 0 {

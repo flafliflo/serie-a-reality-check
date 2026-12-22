@@ -106,8 +106,23 @@ impl Tally {
 pub struct Tie {
     pub home: usize,
     pub away: usize,
-    /// A fixed result. Real ones and the visitor's own picks work the same way.
-    pub score: Option<(u8, u8)>,
+    pub state: State,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Winner {
+    Home,
+    Draw,
+    Away,
+}
+
+/// What is known about a match before a season is played out.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum State {
+    Open,
+    Played(u8, u8),
+    /// The visitor decided who wins. The score stays random.
+    Picked(Winner),
 }
 
 /// Points per side and match in every draw, kept only for the pre-season baseline.
@@ -144,9 +159,16 @@ impl Simulator<'_> {
             }
             table.clear();
             for t in self.ties {
-                let (x, y) = t.score.unwrap_or_else(|| {
-                    draw_score(home[t.home] * wall[t.away], away[t.away] * wall[t.home], s[2 * n + 2], rng)
-                });
+                let mut draw = || draw_score(home[t.home] * wall[t.away], away[t.away] * wall[t.home], s[2 * n + 2], rng);
+                let (x, y) = match t.state {
+                    State::Played(x, y) => (x, y),
+                    State::Open => draw(),
+                    State::Picked(w) => (0..60).map(|_| draw()).find(|(x, y)| winner(*x, *y) == w).unwrap_or(match w {
+                        Winner::Home => (1, 0),
+                        Winner::Draw => (1, 1),
+                        Winner::Away => (0, 1),
+                    }),
+                };
                 table.add(t.home, t.away, x, y);
                 if let Some(track) = track.as_deref_mut() {
                     track.push([win_points(x, y), win_points(y, x)]);
@@ -183,6 +205,14 @@ pub fn run_parallel(sim: &Simulator, draws: u32, seed: u64, track: bool) -> (Tal
         path.extend(p);
     }
     (tally, path)
+}
+
+fn winner(x: u8, y: u8) -> Winner {
+    match x.cmp(&y) {
+        std::cmp::Ordering::Greater => Winner::Home,
+        std::cmp::Ordering::Equal => Winner::Draw,
+        std::cmp::Ordering::Less => Winner::Away,
+    }
 }
 
 pub fn win_points(f: u8, a: u8) -> u8 {
@@ -306,7 +336,7 @@ mod tests {
     #[test]
     fn every_place_is_taken_once() {
         let p = Posterior { teams: ["A", "B", "C", "D"].map(String::from).to_vec(), mean: vec![0.; 11], root: vec![0.; 66], drift: 0.2 };
-        let ties: Vec<Tie> = (0..4).flat_map(|h| (0..4).filter(move |a| *a != h).map(move |a| Tie { home: h, away: a, score: (h == 0).then_some((3, 0)) })).collect();
+        let ties: Vec<Tie> = (0..4).flat_map(|h| (0..4).filter(move |a| *a != h).map(move |a| Tie { home: h, away: a, state: if h == 0 { State::Picked(Winner::Home) } else { State::Open } })).collect();
         let mut tally = Tally::new(4);
         Simulator { posterior: &p, ties: &ties }.run(500, &mut Rng::new(2), &mut tally, None);
         let teams: Vec<_> = (0..4).map(|i| tally.team(i)).collect();

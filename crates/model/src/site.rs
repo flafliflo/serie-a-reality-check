@@ -1,0 +1,152 @@
+//! The one document the website loads, trimmed to what it shows.
+use crate::types::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+#[derive(Serialize, Deserialize)]
+pub struct Site {
+    pub season: String,
+    pub updated: String,
+    pub teams: Vec<Team>,
+    pub matches: Vec<SiteMatch>,
+    pub players: Vec<SitePlayer>,
+    pub forecast: Forecast,
+    pub transfers: Vec<Transfer>,
+    pub backtest: Backtest,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct SiteMatch {
+    pub id: String,
+    pub matchday: usize,
+    pub date: String,
+    pub home: String,
+    pub away: String,
+    pub score: Option<(u8, u8)>,
+    pub goals: Vec<Goal>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GoalKind {
+    #[serde(rename = "g")]
+    Goal,
+    #[serde(rename = "p")]
+    Penalty,
+    #[serde(rename = "o")]
+    Own,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Goal {
+    /// Counts for the home side.
+    pub home: bool,
+    pub minute: String,
+    pub player: String,
+    pub kind: GoalKind,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct SitePlayer {
+    pub id: String,
+    pub name: String,
+    pub team: String,
+    pub position: Option<String>,
+    pub left: bool,
+    pub apps: Option<u32>,
+    pub goals: Option<u32>,
+    pub conceded: Option<u32>,
+    pub yellow: Option<u32>,
+    pub last: Option<LastSeason>,
+    pub projection: Projection,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub against: Map<u32>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TransferKind {
+    Permanent,
+    Bought,
+    Loan,
+    LoanOption,
+    LoanObligation,
+    Free,
+    Released,
+    Other,
+    LoanEnd,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Transfer {
+    pub team: String,
+    pub direction: String,
+    pub window: String,
+    pub position: String,
+    pub name: String,
+    pub club: Option<String>,
+    pub kind: TransferKind,
+    pub fee: Option<f64>,
+    pub player: Option<String>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Career {
+    pub born: Option<String>,
+    pub clubs: Vec<Spell>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Spell {
+    pub years: String,
+    pub now: bool,
+    pub club: String,
+    pub loan: bool,
+    pub apps: Option<u32>,
+    pub goals: Option<u32>,
+    pub conceded: Option<u32>,
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Extras {
+    pub transfers: Vec<Transfer>,
+    pub careers: Map<Career>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Backtest {
+    pub evaluation: Map<Evaluation>,
+    pub preseason: Map<PreseasonCheck>,
+    pub player_check: PlayerCheck,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Evaluation {
+    pub matches: u32,
+    pub scores: Map<Loss>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Loss {
+    pub log_loss: f64,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct PreseasonCheck {
+    pub dc: Miss,
+    pub baseline: Miss,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Miss {
+    pub mae_bounds: (f64, f64),
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlayerCheck {
+    pub players: u32,
+    pub preseason_better: bool,
+}

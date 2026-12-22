@@ -1,0 +1,73 @@
+use crate::analysis::by_performance;
+use crate::browser::flip;
+use crate::data::{by_diff, diff, name, perf, rank_now};
+use crate::fmt::{num, place, signed, tone};
+use crate::i18n::pick;
+use crate::parts::{Choice, Crest};
+use crate::replay::Replay;
+use crate::router::href;
+use crate::t;
+use leptos::html::Ul;
+use leptos::prelude::*;
+
+/// Clubs or players furthest from their prediction, as bars to both sides.
+#[component]
+fn Surprises() -> impl IntoView {
+    let what = RwSignal::new("clubs");
+    let all = RwSignal::new(false);
+    let list = NodeRef::<Ul>::new();
+    let rows = move || {
+        let items: Vec<(&'static str, &'static str, String, String, f64)> = if what.get() == "clubs" {
+            by_performance().into_iter().map(|id| {
+                let p = perf(id);
+                let (n, e) = (p.points, num(p.expected_points, 0));
+                (id, id, name(id), t!("{n} points, {e} predicted", "{n} Punkte, erwartet {e}", "{n} punti, previsti {e}"), p.diff)
+            }).collect()
+        } else {
+            by_diff().into_iter().filter_map(|p| {
+                let r = p.projection.rates.as_ref()?;
+                let (n, e) = (p.goals.unwrap_or(0), num(r.expected_goals, 1));
+                Some((p.id.as_str(), p.team.as_str(), p.name.clone(), t!("{n} goals, {e} predicted", "{n} Tore, erwartet {e}", "{n} gol, previsti {e}"), diff(p)?))
+            }).collect()
+        };
+        let n = items.len();
+        let most = items.iter().map(|i| i.4.abs()).fold(1., f64::max);
+        let keep = if all.get() { 20 } else { 5 };
+        let page = if what.get() == "clubs" { "team" } else { "player" };
+        let digits = usize::from(page == "player");
+        items.into_iter().enumerate().filter(|(i, _)| *i < keep || *i >= n - keep.min(n / 2)).map(|(i, (id, club, title, sub, d))| {
+            let size = d.abs() / most * 50.;
+            view! {
+                <li data-key=id class:gap=!all.get() && i + keep == n>
+                    <a href=href(page, id)><Crest id=club/><span class="name">{title}<small>{sub}</small></span>
+                    <span class="scale" aria-hidden="true"><i class=tone(d, 0.5) style=format!("width:{size:.1}%;{}:50%", if d >= 0. { "left" } else { "right" })></i></span>
+                    <span class=format!("num diff {}", tone(d, 0.5))>{signed(d, digits)}</span></a>
+                </li>
+            }
+        }).collect_view()
+    };
+    view! {
+        <section class="band">
+            <div class="wrap narrow">
+                <h2>{pick("Above and below.", "Darüber und darunter.", "Sopra e sotto.")}</h2>
+                <Choice label=pick("Show", "Anzeigen", "Mostra") options=vec![("clubs", pick("Clubs", "Klubs", "Club")), ("players", pick("Players", "Spieler", "Giocatori"))] value=what on_pick=move |v| { what.set(v); all.set(false); }/>
+                <ul class="surprises" node_ref=list>{rows}</ul>
+                <button type="button" class="link" hidden=move || all.get() on:click=move |_| flip(list.get_untracked().map(|l| (*l).clone().into()), move || all.set(true))>{pick("Show more", "Mehr anzeigen", "Mostra altro")}</button>
+            </div>
+        </section>
+    }
+}
+
+#[component]
+pub fn SeasonPage() -> impl IntoView {
+    let best = by_performance()[0];
+    let (club, then, today) = (name(best), perf(best).preseason_rank, place(rank_now(best)));
+    view! {
+        <header class="wrap opening">
+            <h1 tabindex="-1">{pick("The season against the prediction.", "Die Saison gegen die Prognose.", "La stagione contro la previsione.")}</h1>
+            <p class="lead">{t!("In August we had {club} in place {then}. Now they are {today}.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub {today}.", "Ad agosto vedevamo {club} al posto {then}. Ora è {today}.")}</p>
+        </header>
+        <Replay/>
+        <Surprises/>
+    }
+}

@@ -1,0 +1,118 @@
+use super::Missing;
+use super::duel::DuelBoard;
+use crate::data::{db, diff, name, player, site};
+use crate::fmt::{day, num, percent};
+use crate::i18n::pick;
+use crate::matchup::typical;
+use crate::parts::{Choice, ClubLink, Crest, Diff};
+use crate::t;
+use crate::words::{age, club_name, deal, position};
+use leptos::prelude::*;
+use model::site::{Career, GoalKind, SitePlayer};
+use model::types::Map;
+use std::sync::OnceLock;
+
+static CAREERS: OnceLock<Map<Career>> = OnceLock::new();
+
+#[derive(Clone, Copy, PartialEq)]
+enum Load {
+    Waiting,
+    Ready,
+    Failed,
+}
+
+fn careers() -> RwSignal<Load> {
+    let state = RwSignal::new(if CAREERS.get().is_some() { Load::Ready } else { Load::Waiting });
+    if state.get_untracked() == Load::Waiting {
+        leptos::task::spawn_local(async move {
+            let loaded = match crate::fetch("careers").await {
+                Ok(text) => serde_json::from_str(&text).ok().map(|c| CAREERS.get_or_init(|| c)),
+                Err(_) => None,
+            };
+            state.try_set(if loaded.is_some() { Load::Ready } else { Load::Failed });
+        });
+    }
+    state
+}
+
+#[component]
+fn ThisSeason(p: &'static SitePlayer) -> impl IntoView {
+    let goals: Vec<_> = site().matches.iter().filter(|m| m.home == p.team || m.away == p.team).flat_map(|m| {
+        let home = m.home == p.team;
+        m.goals.iter().filter(move |g| g.home == home && g.player == p.name && g.kind != GoalKind::Own).map(move |g| (g, m))
+    }).collect();
+    let moves: Vec<_> = site().transfers.iter().filter(|m| m.player.as_deref() == Some(&p.id)).collect();
+    view! {
+        {(!goals.is_empty()).then(|| view! {
+            <h2>{pick("Every goal", "Jedes Tor", "Ogni gol")}</h2>
+            <ol class="goals-list">{goals.into_iter().map(|(g, m)| {
+                let them = if m.home == p.team { &m.away } else { &m.home };
+                let score = m.score.map_or(String::new(), |(x, y)| format!("{x}:{y}"));
+                view! { <li><b>{g.minute.clone()}"\u{2032}"</b><Crest id=them.clone()/><span class="name">{name(them)}{(g.kind == GoalKind::Penalty).then(|| view! { <small>{pick("penalty", "Elfmeter", "rigore")}</small> })}</span><small>{score}", "{day(&m.date)}</small></li> }
+            }).collect_view()}</ol>
+        })}
+        {(!moves.is_empty()).then(|| view! {
+            <h2>{pick("Transfer", "Wechsel", "Trasferimento")}</h2>
+            <ul class="moves">{moves.into_iter().map(|m| {
+                let (from, to) = if m.direction == "in" { (club_name(m.club.as_deref()), name(&m.team)) } else { (name(&m.team), club_name(m.club.as_deref())) };
+                view! { <li><span>{t!("{from} to {to}", "{from} zu {to}", "{from} a {to}")}</span><small>{deal(m)}</small></li> }
+            }).collect_view()}</ul>
+        })}
+    }
+}
+
+#[component]
+fn CareerTable(p: &'static SitePlayer, state: RwSignal<Load>) -> impl IntoView {
+    let keeper = p.position.as_deref() == Some("GK");
+    move || match (state.get(), CAREERS.get().and_then(|c| c.get(&p.id))) {
+        (Load::Waiting, _) => view! { <p class="soft center">{pick("Loading.", "Wird geladen.", "Caricamento.")}</p> }.into_any(),
+        (Load::Failed, _) => view! { <p class="soft center">{pick("The career could not be loaded. Reload the page.", "Die Karriere konnte nicht geladen werden. Lade die Seite neu.", "Impossibile caricare la carriera. Ricarica la pagina.")}</p> }.into_any(),
+        (Load::Ready, None) => view! { <p class="soft center">{pick("Wikipedia has no readable career table for this player.", "Wikipedia hat für diesen Spieler keine auswertbare Karrieretabelle.", "Wikipedia non ha una tabella della carriera leggibile per questo giocatore.")}</p> }.into_any(),
+        (Load::Ready, Some(c)) => {
+            let games: u32 = c.clubs.iter().filter_map(|s| s.apps).sum();
+            let goals: u32 = c.clubs.iter().filter_map(|s| s.goals).sum();
+            let most = c.clubs.iter().filter_map(|s| s.apps).max().unwrap_or(1).max(1);
+            view! {
+                <dl class="facts"><div><dd>{games}</dd><dt>{pick("League games", "Ligaspiele", "Partite di campionato")}</dt></div>{(!keeper).then(|| view! { <div><dd>{goals}</dd><dt>{pick("League goals", "Ligatore", "Gol in campionato")}</dt></div> })}</dl>
+                <ol class="career">{c.clubs.iter().rev().enumerate().map(|(i, s)| {
+                    let n = if keeper { s.conceded } else { s.goals };
+                    let (apps, n) = (s.apps.map_or("\u{2013}".into(), |a| a.to_string()), n.map_or("\u{2013}".into(), |a| a.to_string()));
+                    let years = s.years.replace('-', "\u{2013}");
+                    let years = if s.now { t!("{years} to now", "{years} bis heute", "{years} a oggi") } else { years };
+                    let line = if keeper { t!("{apps} games, {n} conceded", "{apps} Spiele, {n} Gegentore", "{apps} partite, {n} subiti") } else { t!("{apps} games, {n} goals", "{apps} Spiele, {n} Tore", "{apps} partite, {n} gol") };
+                    view! { <li class:now=s.now style=format!("--w:{:.1}%;animation-delay:{}ms", f64::from(s.apps.unwrap_or(0)) / f64::from(most) * 100., i * 60)><small>{years}</small><strong>{club_name(Some(&s.club))}{s.loan.then(|| view! { <small>{pick("on loan", "Leihe", "prestito")}</small> })}</strong><span>{line}</span><i aria-hidden="true"></i></li> }
+                }).collect_view()}</ol>
+            }.into_any()
+        }
+    }
+}
+
+#[component]
+pub fn Person(id: String) -> impl IntoView {
+    let Some(p) = player(&id) else { return view! { <Missing/> }.into_any() };
+    let state = careers();
+    let keeper = p.position.as_deref() == Some("GK");
+    let games = db().profiles[p.team.as_str()].games;
+    let tab = RwSignal::new("now");
+    let years = move || (state.get() == Load::Ready).then(|| CAREERS.get()?.get(&p.id)?.born.as_deref().and_then(age)).flatten().map(|a| t!(", {a} years old", ", {a} Jahre", ", {a} anni"));
+    view! {
+        <header class="wrap opening person">
+            <ClubLink id=p.team.clone()/>
+            <h1 tabindex="-1">{p.name.clone()}</h1>
+            <p class="lead">{position(p.position.as_deref())}{years}{p.left.then(|| pick(", has left the club", ", nicht mehr im Klub", ", ceduto"))}</p>
+            <dl class="facts">
+                <div><dd>{p.apps.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{t!("of {games} games", "von {games} Spielen", "su {games} partite")}</dt></div>
+                {if keeper { view! { <div><dd>{p.conceded.unwrap_or(0)}</dd><dt>{pick("conceded", "Gegentore", "subiti")}</dt></div> }.into_any() } else { view! { <div><dd>{p.goals.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{pick("goals", "Tore", "gol")}</dt></div> }.into_any() }}
+                {p.projection.rates.as_ref().map(|r| view! { <div><dd>{num(r.expected_goals, 1)}</dd><dt>{pick("predicted", "erwartet", "previsti")}</dt></div> })}
+                {diff(p).map(|d| view! { <div><dd><Diff value=d/></dd><dt>{pick("difference", "Differenz", "differenza")}</dt></div> })}
+                {typical(p).map(|c| view! { <div><dd>{percent(c)}</dd><dt>{pick("scores per game", "trifft pro Spiel", "segna a partita")}</dt></div> })}
+            </dl>
+            <Choice label=pick("View", "Ansicht", "Vista") options=vec![("now", pick("Season", "Saison", "Stagione")), ("career", pick("Career", "Karriere", "Carriera")), ("duel", pick("Next opponent", "Nächster Gegner", "Prossimo avversario"))] value=tab on_pick=move |v| tab.set(v)/>
+        </header>
+        <section class="wrap narrow tab">{move || match tab.get() {
+            "career" => view! { <CareerTable p=p state=state/> }.into_any(),
+            "duel" => view! { <DuelBoard who=Signal::derive(move || p) start=None/> }.into_any(),
+            _ => view! { <ThisSeason p=p/> }.into_any(),
+        }}</section>
+    }.into_any()
+}

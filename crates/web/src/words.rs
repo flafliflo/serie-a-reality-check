@@ -1,0 +1,167 @@
+//! Wording shared by several pages.
+use crate::analysis::{Impact, Metric};
+use crate::fmt::{num, percent};
+use crate::i18n::{Lang, lang, pick};
+use crate::t;
+use model::site::{SitePlayer, Transfer, TransferKind};
+
+/// Italian Wikipedia uses Italian city names: Italian, English, German.
+const CITIES: [(&str, &str, &str); 34] = [
+    ("Bayern Monaco", "Bayern Munich", "Bayern München"), ("Lipsia", "Leipzig", "Leipzig"), ("Strasburgo", "Strasbourg", "Strassburg"), ("Siviglia", "Sevilla", "Sevilla"),
+    ("Marsiglia", "Marseille", "Marseille"), ("Lione", "Lyon", "Lyon"), ("Nizza", "Nice", "Nizza"), ("Francoforte", "Frankfurt", "Frankfurt"), ("Stoccarda", "Stuttgart", "Stuttgart"),
+    ("Friburgo", "Freiburg", "Freiburg"), ("Magonza", "Mainz", "Mainz"), ("Colonia", "Cologne", "Köln"), ("Amburgo", "Hamburg", "Hamburg"), ("Brema", "Bremen", "Bremen"),
+    ("Augusta", "Augsburg", "Augsburg"), ("Berlino", "Berlin", "Berlin"), ("Salisburgo", "Salzburg", "Salzburg"), ("Basilea", "Basel", "Basel"), ("Zurigo", "Zurich", "Zürich"),
+    ("Lucerna", "Lucerne", "Luzern"), ("San Gallo", "St. Gallen", "St. Gallen"), ("Losanna", "Lausanne", "Lausanne"), ("Ginevra", "Geneva", "Genf"), ("Lilla", "Lille", "Lille"),
+    ("Tolosa", "Toulouse", "Toulouse"), ("Maiorca", "Mallorca", "Mallorca"), ("Barcellona", "Barcelona", "Barcelona"), ("Lisbona", "Lisbon", "Lissabon"), ("Anversa", "Antwerp", "Antwerpen"),
+    ("Copenaghen", "Copenhagen", "Kopenhagen"), ("Zagabria", "Zagreb", "Zagreb"), ("Mosca", "Moscow", "Moskau"), ("Belgrado", "Belgrade", "Belgrad"), ("Praga", "Prague", "Prag"),
+];
+
+/// Replaces whole words only, so club names stay intact.
+fn swap(name: &str, from: &str, to: &str) -> Option<String> {
+    let i = name.find(from)?;
+    let (before, after) = (&name[..i], &name[i + from.len()..]);
+    let edge = |c: Option<char>| !c.is_some_and(char::is_alphabetic);
+    (edge(before.chars().next_back()) && edge(after.chars().next())).then(|| format!("{before}{to}{after}"))
+}
+
+pub fn club_name(name: Option<&str>) -> String {
+    let Some(name) = name else { return t!("No club", "Vereinslos", "Svincolato") };
+    if lang() == Lang::It {
+        return name.into();
+    }
+    CITIES.iter().fold(name.to_string(), |s, (it, en, de)| swap(&s, it, pick(en, de, it)).unwrap_or(s))
+}
+
+pub fn position(p: Option<&str>) -> &'static str {
+    match p {
+        Some("FW") => pick("Forward", "Sturm", "Attaccante"),
+        Some("MF") => pick("Midfield", "Mittelfeld", "Centrocampista"),
+        Some("DF") => pick("Defence", "Abwehr", "Difensore"),
+        Some("GK") => pick("Goalkeeper", "Tor", "Portiere"),
+        _ => pick("Position unknown", "Position unbekannt", "Ruolo non indicato"),
+    }
+}
+
+fn kind(k: TransferKind) -> &'static str {
+    use TransferKind::*;
+    match k {
+        Permanent => pick("Permanent", "Fester Transfer", "A titolo definitivo"),
+        Bought => pick("Bought after a loan", "Nach Leihe gekauft", "Riscattato"),
+        Loan | LoanEnd => pick("Loan", "Leihe", "Prestito"),
+        LoanOption => pick("Loan with option", "Leihe mit Kaufoption", "Prestito con diritto"),
+        LoanObligation => pick("Loan, then a purchase", "Leihe mit Kaufpflicht", "Prestito con obbligo"),
+        Free => pick("Free agent", "Ablösefrei", "Svincolato"),
+        Released => pick("Released", "Vertrag aufgelöst", "Risoluzione"),
+        Other => pick("Other", "Anderes", "Altro"),
+    }
+}
+
+pub fn millions(n: f64) -> String {
+    if n == 0. {
+        return t!("Free", "Gratis", "Gratuito");
+    }
+    let s = num(n, usize::from(n.fract() != 0.));
+    t!("€{s}m", "{s} Mio. €", "{s} mln €")
+}
+
+/// The type of deal. For a loan, the sum is what a later purchase would cost.
+pub fn deal(m: &Transfer) -> String {
+    let k = kind(m.kind);
+    let later = matches!(m.kind, TransferKind::Loan | TransferKind::LoanOption | TransferKind::LoanObligation);
+    match m.fee {
+        None => k.into(),
+        Some(f) if later && f > 0. => format!("{k}, {} {}", pick("later", "später", "poi"), millions(f)),
+        Some(f) => format!("{k}, {}", millions(f)),
+    }
+}
+
+/// A sum already due, as opposed to a possible later purchase.
+pub fn paid(m: &Transfer) -> Option<f64> {
+    matches!(m.kind, TransferKind::Permanent | TransferKind::Bought).then_some(m.fee).flatten()
+}
+
+pub fn impact(i: Impact) -> &'static str {
+    match i {
+        Impact::Hit => pick("Beating the prediction", "Schlägt ein", "Sopra le attese"),
+        Impact::Regular => pick("Regular", "Stammkraft", "Titolare"),
+        Impact::Rotation => pick("Rotation", "Rotation", "Rotazione"),
+        Impact::Fringe => pick("Hardly plays", "Spielt kaum", "Gioca poco"),
+        Impact::Behind => pick("Behind the prediction", "Unter den Erwartungen", "Sotto le attese"),
+    }
+}
+
+pub fn metric(m: Metric) -> &'static str {
+    use Metric::*;
+    match m {
+        Scored => pick("Goals per game", "Tore pro Spiel", "Gol a partita"),
+        Conceded => pick("Conceded per game", "Gegentore pro Spiel", "Gol subiti a partita"),
+        Late => pick("Conceded late, after minute 75", "Späte Gegentore ab der 76. Minute", "Gol subiti dopo il 75º"),
+        Early => pick("Conceded early, first 30 minutes", "Frühe Gegentore in den ersten 30 Minuten", "Gol subiti nei primi 30 minuti"),
+        Dropped => pick("Points lost after leading", "Nach Führung verspielte Punkte", "Punti persi dopo il vantaggio"),
+        Behind => pick("Points won after conceding first", "Punkte nach Rückstand", "Punti dopo lo svantaggio"),
+        Star => pick("Goals from one player", "Tore von einem einzigen Spieler", "Gol da un solo giocatore"),
+        HomePoints => pick("Points at home", "Punkte zu Hause", "Punti in casa"),
+        AwayPoints => pick("Points away", "Punkte auswärts", "Punti in trasferta"),
+        Support => pick("Goals from midfield and defence", "Tore aus Mittelfeld und Abwehr", "Gol da centrocampo e difesa"),
+    }
+}
+
+pub fn metric_value(m: Metric, v: f64) -> String {
+    if m == Metric::Star { percent(v) } else { num(v, 2) }
+}
+
+/// What a club could try. General coaching ideas tied to the measure, not inside knowledge.
+pub fn advice(m: Metric, star: &str) -> String {
+    use Metric::*;
+    match m {
+        Scored => t!("Commit one more player to attacks and look for a proven scorer.", "Einen Spieler mehr in die Angriffe schicken und einen erprobten Torjäger suchen.", "Portare un uomo in più in attacco e cercare un bomber affidabile."),
+        Conceded => t!("Keep the lines closer together and protect the area in front of the defence.", "Enger zusammenstehen und den Raum vor der Abwehr besser schützen.", "Tenere le linee più strette e proteggere lo spazio davanti alla difesa."),
+        Late => t!("Bring on fresh legs before minute 70 and defend further from the own goal.", "Vor der 70. Minute frische Kräfte bringen und weiter weg vom eigenen Tor verteidigen.", "Inserire forze fresche prima del 70º e difendere più lontano dalla porta."),
+        Early => t!("Start with less risk: secure passing first, press later.", "Mit weniger Risiko beginnen: erst sicher passen, später pressen.", "Iniziare con meno rischi: prima il possesso sicuro, poi il pressing."),
+        Dropped => t!("When ahead, keep the ball longer instead of dropping back.", "Nach einer Führung den Ball länger halten, statt sich zurückzuziehen.", "In vantaggio, tenere di più il pallone invece di abbassarsi."),
+        Behind => t!("Prepare a second plan with an extra attacker for when they fall behind.", "Einen zweiten Plan mit zusätzlichem Angreifer für Rückstände einüben.", "Preparare un piano B con un attaccante in più in caso di svantaggio."),
+        Star => t!("Find a second source of goals, so that a quiet day for {star} is not decisive.", "Eine zweite Torquelle finden, damit ein schwacher Tag von {star} nicht entscheidet.", "Trovare una seconda fonte di gol, così una giornata storta di {star} non decide tutto."),
+        HomePoints => t!("Take more initiative at home against teams that defend deep.", "Zu Hause mehr Initiative zeigen, wenn der Gegner tief verteidigt.", "In casa prendere più iniziativa contro chi si chiude."),
+        AwayPoints => t!("Play away games more compactly and look for quick counter-attacks.", "Auswärts kompakter spielen und auf schnelle Konter setzen.", "In trasferta giocare più compatti e puntare sul contropiede."),
+        Support => t!("Let midfielders arrive in the box more often and practise set pieces.", "Mittelfeldspieler öfter in den Strafraum nachrücken lassen und Standards üben.", "Far inserire di più i centrocampisti in area e lavorare sui calci piazzati."),
+    }
+}
+
+/// Positions that would help with a weak spot.
+pub fn roles_for(m: Metric) -> &'static [&'static str] {
+    match m {
+        Metric::Scored | Metric::Star => &["FW"],
+        Metric::Support => &["MF", "DF"],
+        _ => &[],
+    }
+}
+
+pub fn age(born: &str) -> Option<u32> {
+    let mut parts = born.split('-').map(|x| x.parse::<u32>().ok());
+    let (y, m, d) = (parts.next()??, parts.next()??, parts.next()??);
+    let now = js_sys::Date::new_0();
+    let before = (now.get_month() + 1, now.get_date()) < (m, d);
+    now.get_full_year().checked_sub(y + u32::from(before))
+}
+
+/// Surname, or everything after the first word.
+pub fn short_name(p: &SitePlayer) -> &str {
+    p.name.split_once(' ').map_or(&p.name, |x| x.1)
+}
+
+pub fn conceded(p: &SitePlayer) -> String {
+    let n = p.conceded.unwrap_or(0);
+    t!("{n} conceded", "{n} Gegentore", "{n} subiti")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cities_change_only_as_whole_words() {
+        assert_eq!(swap("Olympique Lione", "Lione", "Lyon").as_deref(), Some("Olympique Lyon"));
+        assert_eq!(swap("Lionel", "Lione", "Lyon"), None);
+        assert_eq!(swap("Colonia", "Colonia", "Köln").as_deref(), Some("Köln"));
+    }
+}

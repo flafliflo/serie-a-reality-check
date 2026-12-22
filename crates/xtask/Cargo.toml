@@ -5,4 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+model = { version = "0.1.0", path = "../model" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 wasm-bindgen-cli-support = "0.2.130"

@@ -1,0 +1,55 @@
+use crate::data::{fc, site};
+use crate::fmt::{day, num};
+use crate::i18n::pick;
+use crate::t;
+use leptos::prelude::*;
+
+fn link(url: &'static str, text: &'static str) -> impl IntoView {
+    view! { <a href=url target="_blank" rel="noopener">{text}</a> }
+}
+
+#[component]
+fn Part(title: &'static str, #[prop(optional)] open: bool, children: Children) -> impl IntoView {
+    view! { <details class="more-block" open=open><summary>{title}</summary><div>{children()}</div></details> }
+}
+
+#[component]
+pub fn Method() -> impl IntoView {
+    let b = &site().backtest;
+    let label = |y: &str| y.parse::<u32>().map_or_else(|_| y.into(), |n| format!("{n}/{:02}", (n + 1) % 100));
+    let years: Vec<&String> = b.evaluation.keys().collect();
+    let misses: Vec<f64> = b.preseason.values().flat_map(|s| [s.dc.mae_bounds.0, s.dc.mae_bounds.1]).collect();
+    let low = num(misses.iter().copied().fold(f64::MAX, f64::min), 0);
+    let high = num(misses.iter().copied().fold(0., f64::max), 0);
+    let beaten = b.preseason.iter().filter(|(_, s)| s.baseline.mae_bounds.1 < s.dc.mae_bounds.0).map(|(y, _)| label(y)).collect::<Vec<_>>().join(", ");
+    let (cutoff, updated, n) = (day(&fc().preseason.cutoff), day(&site().updated), num(f64::from(fc().draws), 0));
+    view! {
+        <header class="wrap opening">
+            <h1 tabindex="-1">{pick("How it works.", "So funktioniert es.", "Come funziona.")}</h1>
+            <p class="lead">{t!("The model learns from every result since 2021 how well each club attacks and defends. Then it plays the season {n} times.", "Das Modell lernt aus allen Ergebnissen seit 2021, wie gut jeder Klub angreift und verteidigt. Dann spielt es die Saison {n} Mal durch.", "Il modello impara da tutti i risultati dal 2021 quanto ogni club attacca e difende bene. Poi gioca la stagione {n} volte.")}</p>
+        </header>
+        <section class="wrap narrow prose">
+            <Part title=pick("How accurate is it?", "Wie genau ist das?", "Quanto è preciso?") open=true>
+                <p>{pick("We predicted each past match using only earlier results. Lower is better.", "Jedes vergangene Spiel haben wir nur mit früheren Ergebnissen vorhergesagt. Tiefer ist besser.", "Abbiamo previsto ogni partita passata usando solo i risultati precedenti. Più basso è meglio.")}</p>
+                <table><thead><tr><th scope="col">{pick("Error (log loss)", "Fehler (Log Loss)", "Errore (log loss)")}</th>{years.iter().map(|y| view! { <th scope="col" class="num">{label(y)}</th> }).collect_view()}</tr></thead>
+                <tbody>{[("dc", pick("This model", "Dieses Modell", "Questo modello")), ("elo", pick("Elo ratings", "Elo-Wertung", "Punteggio Elo")), ("base", pick("League averages", "Ligadurchschnitt", "Medie del campionato"))].map(|(k, text)| view! { <tr><th scope="row">{text}</th>{b.evaluation.values().map(|e| view! { <td class="num">{e.scores.get(k).map(|s| num(s.log_loss, 3))}</td> }).collect_view()}</tr> }).collect_view()}</tbody></table>
+                <p>{pick("Clearly better than league averages. The lead over Elo, a simpler system, is small enough to be chance.", "Klar besser als der Ligadurchschnitt. Der Vorsprung auf Elo, ein einfacheres System, ist so klein, dass er Zufall sein kann.", "Nettamente meglio delle medie del campionato. Il vantaggio su Elo, un sistema più semplice, è così piccolo che potrebbe essere un caso.")}</p>
+                <p>{t!("Pre-season tables are much rougher: {low} to {high} points off per club.", "Tabellen vor der Saison sind viel ungenauer: {low} bis {high} Punkte daneben pro Klub.", "Le classifiche prima del via sono molto meno precise: da {low} a {high} punti di errore per club.")}{(!beaten.is_empty()).then(|| t!(" In {beaten}, repeating the previous season\u{2019}s points would have been closer.", " In {beaten} wären die Punkte der Vorsaison näher dran gewesen.", " Nel {beaten} ripetere i punti dell\u{2019}anno prima sarebbe stato più preciso."))}</p>
+            </Part>
+            <Part title=pick("Clubs and players", "Klubs und Spieler", "Club e giocatori")>
+                <p>{t!("Recent matches count more. The August prediction uses only matches before {cutoff}, but it was calculated later in the season.", "Neuere Spiele zählen mehr. Die August-Prognose nutzt nur Spiele vor dem {cutoff}, wurde aber erst während der Saison berechnet.", "Le partite recenti contano di più. La previsione di agosto usa solo le partite prima del {cutoff}, ma è stata calcolata a stagione in corso.")}</p>
+                <p>{pick("Players start from the average for their position, then last season and this one are added. Goals from Serie B count for 70%, which is our assumption.", "Spieler starten beim Durchschnitt ihrer Position, dann kommen letzte und aktuelle Saison dazu. Tore aus der Serie B zählen zu 70%, das ist unsere Annahme.", "I giocatori partono dalla media del ruolo, poi si aggiungono la scorsa stagione e quella in corso. I gol in Serie B valgono il 70%, ed è una nostra ipotesi.")}</p>
+                <p>{pick("It does not know injuries, suspensions or minutes played. A late substitute counts like a starter. Line-ups are estimates that we have not tested.", "Verletzungen, Sperren und Spielminuten kennt es nicht. Wer spät eingewechselt wird, zählt wie ein Startspieler. Die Aufstellungen sind Schätzungen, die wir nicht getestet haben.", "Non conosce infortuni, squalifiche e minuti giocati. Chi entra nel finale conta come un titolare. Le formazioni sono stime che non abbiamo verificato.")}</p>
+            </Part>
+            <Part title=pick("Shots and xG", "Schüsse und Torchance (xG)", "Tiri e xG")>
+                <p>{pick("In \u{201c}Your shot\u{201d}, the odds follow distance and angle, using a published formula: ", "Bei \u{ab}Dein Schuss\u{bb} folgt die Chance aus Distanz und Winkel, nach einer veröffentlichten Formel: ", "In \u{ab}Il tuo tiro\u{bb} la probabilità dipende da distanza e angolo, secondo una formula pubblicata: ")}{link("https://arxiv.org/abs/2401.09940", "Davis & Robberechts, 2024")}" (CC BY 4.0). "{pick("Defenders and the goalkeeper\u{2019}s position are not included. The penalty in the opening video uses the usual conversion rate of about 78%.", "Verteidiger und die Position des Torwarts sind nicht enthalten. Beim Elfmeter im Startvideo gilt die übliche Trefferquote von rund 78%.", "Difensori e posizione del portiere non sono inclusi. Per il rigore nel video iniziale vale la media abituale di circa il 78%.")}</p>
+                <p>{pick("We have no xG for this season\u{2019}s Serie A matches, because no freely usable source offers it.", "Für die Spiele dieser Serie-A-Saison haben wir keine xG-Werte, weil keine frei nutzbare Quelle sie anbietet.", "Non abbiamo valori xG per le partite di questa Serie A, perché nessuna fonte liberamente utilizzabile li offre.")}</p>
+            </Part>
+            <Part title=pick("Sources, pictures and logos", "Quellen, Bilder und Logos", "Fonti, immagini e loghi")>
+                <p>{pick("Results and statistics: ", "Ergebnisse und Statistiken: ", "Risultati e statistiche: ")}{link("https://it.wikipedia.org/wiki/Serie_A_2026-2027", "Wikipedia (it)")}", "{link("https://en.wikipedia.org/wiki/2026%E2%80%9327_Serie_A", "Wikipedia (en)")}", "{link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}". "{pick("We combined and recalculated them; our versions carry the same licence. Fixtures and past seasons: ", "Wir haben sie zusammengeführt und neu berechnet, unsere Fassungen stehen unter derselben Lizenz. Spielplan und frühere Saisons: ", "Li abbiamo combinati e ricalcolati, con la stessa licenza. Calendario e stagioni passate: ")}{link("https://github.com/openfootball/football.json", "openfootball")}"."</p>
+                <p>{t!("New results are checked several times a day. Last change: {updated}.", "Neue Ergebnisse werden mehrmals am Tag gesucht. Letzte Änderung: {updated}.", "I nuovi risultati vengono cercati più volte al giorno. Ultima modifica: {updated}.")}</p>
+                <p>{pick("Logos are trademarks of the clubs and only identify them. Where no logo may be used freely, you see a badge of our own. ", "Logos sind Marken der Klubs und dienen nur der Kennzeichnung. Wo kein Logo frei nutzbar ist, zeigen wir ein eigenes Abzeichen. ", "I loghi sono marchi dei club e servono solo a identificarli. Dove nessun logo è liberamente utilizzabile, mostriamo un nostro stemma. ")}{link("https://github.com/flafliflo/serie-a-reality-check/blob/main/web/SOURCES.md", pick("All picture and logo sources", "Alle Bild- und Logoquellen", "Tutte le fonti di immagini e loghi"))}</p>
+            </Part>
+        </section>
+    }
+}
