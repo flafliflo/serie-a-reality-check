@@ -4,6 +4,7 @@ pub mod fit;
 pub mod forecast;
 pub mod math;
 pub mod players;
+pub mod rules;
 pub mod sim;
 pub mod site;
 pub mod types;

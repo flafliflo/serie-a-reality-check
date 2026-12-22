@@ -2,6 +2,7 @@
 //!   cargo run --release -p update                 live sources
 //!   cargo run --release -p update -- --offline    saved sample in .cache/raw
 //!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
+//!   cargo run --release -p update -- forecast     the forecast again from the saved data
 //!   cargo run --release -p update -- stats        statistics of finished games, needs HIGHLIGHTLY_KEY
 //!   cargo run --release -p update -- live DIR     watches the games of today, DIR is a clone with the branch `live`
 mod backtest;
@@ -14,7 +15,7 @@ mod season;
 mod squads;
 mod wikitext;
 
-use model::{fit::Settings, forecast, players, site::Extras, types::Season};
+use model::{fit::Settings, forecast, players, rules::SERIE_A, site::Extras, types::Season};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{fs, path::Path, time::SystemTime};
@@ -140,7 +141,7 @@ fn update(offline: bool) -> Result<()> {
     let [(_, season), (_, squads), (_, history), ..] = &files.0[..] else { unreachable!("five files") };
     let season: Season = parse_json(season, "season")?;
     let tuned: Tuned = load("backtest")?;
-    let (f, cv) = forecast::forecast(&parse_json(history, "history")?, &season, &tuned.settings, forecast::DRAWS)?;
+    let (f, cv) = forecast::forecast(&parse_json(history, "history")?, &season, &SERIE_A, &tuned.settings, forecast::DRAWS)?;
     let p = players::project(&parse_json(squads, "players")?, &season, &f.matchups, &cv);
     files.0.extend([("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]);
     files.save()?;
@@ -174,14 +175,23 @@ fn watch(dir: &Path) -> Result<()> {
     live::watch(&mut api, old, &now, &std::thread::sleep, &|l| live::publish(dir, l))
 }
 
+/// The forecast again from the saved data, after a change to the model.
+fn recalculate() -> Result<()> {
+    let (season, tuned): (Season, Tuned) = (load("season")?, load("backtest")?);
+    let (f, cv) = forecast::forecast(&load("history")?, &season, &SERIE_A, &tuned.settings, forecast::DRAWS)?;
+    let p = players::project(&load("players")?, &season, &f.matchups, &cv);
+    Files(vec![("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]).save()
+}
+
 fn main() -> Result<()> {
     match std::env::args().nth(1).as_deref() {
         None => update(false),
         Some("--offline") => update(true),
         Some("backtest") => {
-            let result = backtest::run(&load("history")?, &load("season")?, &load("players")?)?;
+            let result = backtest::run(&load("history")?, &load("season")?, &load("players")?, &SERIE_A)?;
             Files(vec![("backtest", bytes(&result)?)]).save()
         }
+        Some("forecast") => recalculate(),
         Some("stats") => statistics(),
         Some("live") => watch(Path::new(&std::env::args().nth(2).ok_or("which directory?")?)),
         Some(other) => Err(format!("unknown argument {other}").into()),

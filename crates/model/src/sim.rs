@@ -1,6 +1,7 @@
 //! Score probabilities for one match and complete simulated seasons.
 use crate::fit::Posterior;
 use crate::math::{Rng, ln_gamma, round};
+use crate::rules::{Order, Rules};
 use crate::types::TeamForecast;
 
 const GOALS: usize = 32;
@@ -60,6 +61,7 @@ impl Scores {
 pub struct Tally {
     pub draws: u32,
     n: usize,
+    down: usize,
     places: Vec<u32>,
     points: Vec<u32>,
 }
@@ -67,8 +69,8 @@ pub struct Tally {
 const MAX_POINTS: usize = 38 * 3 + 1;
 
 impl Tally {
-    pub fn new(n: usize) -> Tally {
-        Tally { draws: 0, n, places: vec![0; n * n], points: vec![0; n * MAX_POINTS] }
+    pub fn new(n: usize, rules: &Rules) -> Tally {
+        Tally { draws: 0, n, down: rules.down, places: vec![0; n * n], points: vec![0; n * MAX_POINTS] }
     }
 
     pub fn add(&mut self, other: &Tally) {
@@ -97,7 +99,7 @@ impl Tally {
             positions: places.iter().map(|c| round(share(*c), 6)).collect(),
             title: share(places[0]),
             top4: round(share(places.iter().take(4).sum()), 6),
-            relegation: round(share(places[self.n.saturating_sub(3)..].iter().sum()), 6),
+            relegation: round(share(places[self.n.saturating_sub(self.down)..].iter().sum()), 6),
         }
     }
 }
@@ -131,6 +133,7 @@ pub type Track = Vec<[u8; 2]>;
 pub struct Simulator<'a> {
     pub posterior: &'a Posterior,
     pub ties: &'a [Tie],
+    pub rules: &'a Rules,
 }
 
 impl Simulator<'_> {
@@ -143,7 +146,7 @@ impl Simulator<'_> {
         // Goal rates as products, so that each draw needs few exponentials.
         let (mut home, mut away) = (vec![0.; n], vec![0.; n]);
         let mut wall = vec![0.; n];
-        let mut table = Table::new(n);
+        let mut table = Table::new(n, self.rules.order);
         for _ in 0..draws {
             z.iter_mut().for_each(|z| *z = rng.normal());
             for i in 0..k {
@@ -190,7 +193,7 @@ pub fn run_parallel(sim: &Simulator, draws: u32, seed: u64, track: bool) -> (Tal
     let batches: Vec<u64> = (0..u64::from(draws.div_ceil(BATCH))).collect();
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
     let one = |b: u64| {
-        let (mut tally, mut path) = (Tally::new(sim.posterior.teams.len()), vec![]);
+        let (mut tally, mut path) = (Tally::new(sim.posterior.teams.len(), sim.rules), vec![]);
         let size = BATCH.min(draws - b as u32 * BATCH);
         sim.run(size, &mut Rng::new(seed + b), &mut tally, track.then_some(&mut path));
         (tally, path)
@@ -199,7 +202,7 @@ pub fn run_parallel(sim: &Simulator, draws: u32, seed: u64, track: bool) -> (Tal
         let hands: Vec<_> = batches.chunks(batches.len().div_ceil(workers).max(1)).map(|c| scope.spawn(move || c.iter().map(|b| one(*b)).collect::<Vec<_>>())).collect();
         hands.into_iter().flat_map(|h| h.join().expect("a simulation thread")).collect()
     });
-    let (mut tally, mut path) = (Tally::new(sim.posterior.teams.len()), vec![]);
+    let (mut tally, mut path) = (Tally::new(sim.posterior.teams.len(), sim.rules), vec![]);
     for (t, p) in parts {
         tally.add(&t);
         path.extend(p);
@@ -244,6 +247,7 @@ fn draw_score(u: f64, v: f64, rho: f64, rng: &mut Rng) -> (u8, u8) {
 
 struct Table {
     n: usize,
+    rule: Order,
     points: Vec<i32>,
     gf: Vec<i32>,
     ga: Vec<i32>,
@@ -255,8 +259,8 @@ struct Table {
 }
 
 impl Table {
-    fn new(n: usize) -> Table {
-        Table { n, points: vec![0; n], gf: vec![0; n], ga: vec![0; n], direct: vec![(0, 0); n * n], order: (0..n).collect(), keys: vec![[0; 5]; n], lottery: vec![0; n] }
+    fn new(n: usize, rule: Order) -> Table {
+        Table { n, rule, points: vec![0; n], gf: vec![0; n], ga: vec![0; n], direct: vec![(0, 0); n * n], order: (0..n).collect(), keys: vec![[0; 5]; n], lottery: vec![0; n] }
     }
 
     fn clear(&mut self) {
@@ -277,7 +281,7 @@ impl Table {
         }
     }
 
-    /// Serie A order: points, points and goals among the tied clubs, goal difference, goals, then a lottery.
+    /// Points first, a lottery last. The rules say what comes in between.
     fn sort(&mut self, rng: &mut Rng) {
         let n = self.n;
         for i in 0..n {
@@ -289,7 +293,11 @@ impl Table {
                     mg += d.1;
                 }
             }
-            self.keys[i] = [-self.points[i], -mp, -mg, self.ga[i] - self.gf[i], -self.gf[i]];
+            let (points, difference, goals) = (-self.points[i], self.ga[i] - self.gf[i], -self.gf[i]);
+            self.keys[i] = match self.rule {
+                Order::DirectFirst => [points, -mp, -mg, difference, goals],
+                Order::DifferenceFirst => [points, difference, goals, -mp, 0],
+            };
             self.lottery[i] = rng.bits();
         }
         let (keys, lottery) = (&self.keys, &self.lottery);
@@ -304,13 +312,16 @@ mod tests {
     #[test]
     fn head_to_head_comes_before_overall_difference() {
         // A and B are level on points and split their games, but B won by more. A is better overall.
-        let mut t = Table::new(3);
+        let mut t = Table::new(3, Order::DirectFirst);
         for (h, a, x, y) in [(0, 1, 1, 0), (1, 0, 2, 0), (0, 2, 9, 0), (2, 0, 0, 5), (1, 2, 1, 0), (2, 1, 0, 1)] {
             t.add(h, a, x, y);
         }
         assert_eq!(t.points, [9, 9, 0]);
         t.sort(&mut Rng::new(1));
         assert_eq!(t.order, [1, 0, 2]);
+        t.rule = Order::DifferenceFirst;
+        t.sort(&mut Rng::new(1));
+        assert_eq!(t.order, [0, 1, 2]);
     }
 
     #[test]
@@ -337,8 +348,8 @@ mod tests {
     fn every_place_is_taken_once() {
         let p = Posterior { teams: ["A", "B", "C", "D"].map(String::from).to_vec(), mean: vec![0.; 11], root: vec![0.; 66], drift: 0.2 };
         let ties: Vec<Tie> = (0..4).flat_map(|h| (0..4).filter(move |a| *a != h).map(move |a| Tie { home: h, away: a, state: if h == 0 { State::Picked(Winner::Home) } else { State::Open } })).collect();
-        let mut tally = Tally::new(4);
-        Simulator { posterior: &p, ties: &ties }.run(500, &mut Rng::new(2), &mut tally, None);
+        let mut tally = Tally::new(4, &crate::rules::SERIE_A);
+        Simulator { posterior: &p, ties: &ties, rules: &crate::rules::SERIE_A }.run(500, &mut Rng::new(2), &mut tally, None);
         let teams: Vec<_> = (0..4).map(|i| tally.team(i)).collect();
         for place in 0..4 {
             assert!((teams.iter().map(|t| t.positions[place]).sum::<f64>() - 1.).abs() < 1e-9);

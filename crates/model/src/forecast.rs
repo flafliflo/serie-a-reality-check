@@ -1,6 +1,7 @@
 //! Builds the published forecast: one fit and 50,000 seasons per matchday.
 use crate::fit::{CUTOFF, Games, Likelihood, Posterior, Settings, THIS_YEAR, day_number, fit};
 use crate::math::round;
+use crate::rules::Rules;
 use crate::sim::{Scores, Simulator, State, Tie, run_parallel, win_points};
 use crate::types::*;
 
@@ -8,11 +9,11 @@ pub const SEED: u64 = 271_828;
 pub const DRAWS: u32 = 50_000;
 
 /// Published forecast and the uncertainty of each club's defence.
-pub fn forecast(history: &History, season: &Season, cfg: &Settings, draws: u32) -> Result<(Forecast, Map<f64>), String> {
+pub fn forecast(history: &History, season: &Season, rules: &Rules, cfg: &Settings, draws: u32) -> Result<(Forecast, Map<f64>), String> {
     let mut teams: Vec<String> = season.teams.iter().map(|t| t.id.clone()).collect();
     teams.sort();
     let place = |c: &str| teams.iter().position(|t| t == c).expect("known club");
-    let games = Games::read(history, season);
+    let games = Games::read(history, season, rules);
     let ids: Vec<usize> = teams.iter().map(|c| games.index(c)).collect();
     let prior = games.prior(THIS_YEAR, &ids, cfg.shrinkage);
     let played: Vec<&Match> = season.matches.iter().filter(|m| m.score().is_some()).collect();
@@ -36,7 +37,7 @@ pub fn forecast(history: &History, season: &Season, cfg: &Settings, draws: u32) 
         let f = fit(&problem, &start)?;
         let posterior = Posterior::new(&f, &games.codes, &teams, cfg.drift);
         let ties: Vec<Tie> = season.matches.iter().map(|m| Tie { home: place(&m.home), away: place(&m.away), state: m.score().filter(|_| m.matchday <= k).map_or(State::Open, |(x, y)| State::Played(x, y)) }).collect();
-        let (tally, track) = run_parallel(&Simulator { posterior: &posterior, ties: &ties }, draws, SEED, k == 0);
+        let (tally, track) = run_parallel(&Simulator { posterior: &posterior, ties: &ties, rules }, draws, SEED, k == 0);
         current = teams.iter().enumerate().map(|(i, c)| (c.clone(), tally.team(i))).collect::<Map<TeamForecast>>();
         if k == 0 {
             baseline = track;
@@ -146,7 +147,7 @@ mod tests {
     #[test]
     fn later_results_never_reach_earlier_snapshots() {
         let cfg = Settings { half_life: 250., shrinkage: 12., drift: 0.09 };
-        let run = |changed| { let (h, s) = league(changed); forecast(&h, &s, &cfg, 200).unwrap().0 };
+        let run = |changed| { let (h, s) = league(changed); forecast(&h, &s, &crate::rules::SERIE_A, &cfg, 200).unwrap().0 };
         let (first, again, other) = (run(false), run(false), run(true));
         assert!(first == again);
         assert!(first.preseason == other.preseason && first.snapshots[0] == other.snapshots[0]);

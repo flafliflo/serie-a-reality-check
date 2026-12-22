@@ -52,6 +52,9 @@ pub fn load(json: &str) -> Result<(), String> {
 pub fn site() -> &'static Site {
     db().site
 }
+pub fn rules() -> &'static model::rules::Rules {
+    model::rules::by_id(&site().competition).expect("a known competition")
+}
 pub fn fc() -> &'static Forecast {
     &db().site.forecast
 }

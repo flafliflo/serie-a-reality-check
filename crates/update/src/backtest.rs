@@ -4,6 +4,7 @@ use model::{
     fit::{Games, Likelihood, Posterior, Settings, fit},
     math::{Rng, round},
     players::project,
+    rules::Rules,
     sim::{Scores, Simulator, State, Tie, run_parallel, win_points},
     types::*,
 };
@@ -146,7 +147,7 @@ fn tables(g: &Games) -> Tables {
 }
 
 /// Forecasts a past season before its first match, next to last season's points as a plain guess.
-fn preseason(g: &Games, year: i32, cfg: &Settings, tables: &Tables) -> Result<Value> {
+fn preseason(g: &Games, year: i32, cfg: &Settings, tables: &Tables, rules: &Rules) -> Result<Value> {
     let (now, before) = (&tables[&year], &tables[&(year - 1)]);
     let ids: Vec<usize> = now.keys().copied().collect();
     let names: Vec<String> = ids.iter().map(|&i| g.codes[i].clone()).collect();
@@ -156,14 +157,15 @@ fn preseason(g: &Games, year: i32, cfg: &Settings, tables: &Tables) -> Result<Va
     let posterior = Posterior::new(&f, &g.codes, &names, cfg.drift);
     let n = ids.len();
     let ties: Vec<Tie> = (0..n).flat_map(|home| (0..n).filter(move |a| *a != home).map(move |away| Tie { home, away, state: State::Open })).collect();
-    let (tally, _) = run_parallel(&Simulator { posterior: &posterior, ties: &ties }, model::forecast::DRAWS, model::forecast::SEED, false);
+    let (tally, _) = run_parallel(&Simulator { posterior: &posterior, ties: &ties, rules }, model::forecast::DRAWS, model::forecast::SEED, false);
+    let rounds = 2 * (rules.clubs as u32 - 1);
     // How wrong the plain guess was in complete seasons before this one.
     let (mut residuals, mut promoted) = (vec![], vec![]);
     for (_, pair) in tables.keys().zip(tables.values().collect::<Vec<_>>().windows(2)).filter(|(y, _)| **y + 1 < year) {
         let (old, new) = (pair[0], pair[1]);
-        let full: Vec<(&usize, f64)> = new.iter().filter(|(_, r)| r.1 == 38).map(|(i, r)| (i, r.0)).collect();
+        let full: Vec<(&usize, f64)> = new.iter().filter(|(_, r)| r.1 == rounds).map(|(i, r)| (i, r.0)).collect();
         let newcomers: Vec<f64> = full.iter().filter(|(i, _)| !old.contains_key(*i)).map(|r| r.1).collect();
-        residuals.extend(full.iter().filter_map(|(i, p)| old.get(*i).filter(|r| r.1 == 38).map(|r| p - r.0)));
+        residuals.extend(full.iter().filter_map(|(i, p)| old.get(*i).filter(|r| r.1 == rounds).map(|r| p - r.0)));
         if !promoted.is_empty() {
             residuals.extend(newcomers.iter().map(|p| p - mean(&promoted)));
         }
@@ -178,12 +180,12 @@ fn preseason(g: &Games, year: i32, cfg: &Settings, tables: &Tables) -> Result<Va
             let (points, played) = now[id];
             let t = tally.team(i);
             let guesses: Vec<(f64, f64, f64)> = if plain {
-                let (p, games) = before.get(id).copied().unwrap_or((mean(&promoted), 38));
-                open(games < 38).iter().map(|d| (p + d, p + d + low, p + d + high)).collect()
+                let (p, games) = before.get(id).copied().unwrap_or((mean(&promoted), rounds));
+                open(games < rounds).iter().map(|d| (p + d, p + d + low, p + d + high)).collect()
             } else {
                 vec![(t.exp_points, t.p10.into(), t.p90.into())]
             };
-            let cases: Vec<(f64, f64)> = guesses.iter().flat_map(|(v, lo, hi)| open(played == 37).iter().map(move |d| ((points + d - v).abs(), f64::from((*lo..=*hi).contains(&(points + d)))))).collect();
+            let cases: Vec<(f64, f64)> = guesses.iter().flat_map(|(v, lo, hi)| open(played == rounds - 1).iter().map(move |d| ((points + d - v).abs(), f64::from((*lo..=*hi).contains(&(points + d)))))).collect();
             let fold = |f: fn(f64, f64) -> f64, k: fn(&(f64, f64)) -> f64| cases.iter().map(k).reduce(f).unwrap_or(f64::NAN);
             best.push(fold(f64::min, |c| c.0));
             worst.push(fold(f64::max, |c| c.0));
@@ -217,8 +219,8 @@ fn player_check(players: &Players, season: &Season) -> Value {
     json!({"players": own.len(), "preseasonPoissonDeviance": round(mean(&own), 5), "positionAveragePoissonDeviance": round(mean(&plain), 5), "preseasonBetter": mean(&own) < mean(&plain)})
 }
 
-pub fn run(history: &History, season: &Season, players: &Players) -> Result<Value> {
-    let g = Games::read(history, season);
+pub fn run(history: &History, season: &Season, players: &Players, rules: &Rules) -> Result<Value> {
+    let g = Games::read(history, season, rules);
     let truth = |ids: &[usize]| -> Vec<usize> { ids.iter().map(|&i| outcome(g.list[i].x, g.list[i].y)).collect() };
     let tuning = in_years(&g, &TUNE);
     let known = truth(&tuning);
@@ -256,7 +258,7 @@ pub fn run(history: &History, season: &Season, players: &Players) -> Result<Valu
     let mut before = Map::new();
     for year in [2023, 2024, 2025] {
         // Settings a forecaster would have picked at the time.
-        before.insert(year.to_string(), preseason(&g, year, &best(&|y| y < year), &tables)?);
+        before.insert(year.to_string(), preseason(&g, year, &best(&|y| y < year), &tables, rules)?);
     }
     let tuning: Vec<Value> = grid.iter().map(|(s, p)| json!({"settings": s, "logLoss": log_loss(p, &|_| true), "bySeason": TUNE.iter().map(|t| (t.to_string(), log_loss(p, &|y| y == *t))).collect::<Map<f64>>()})).collect();
     Ok(json!({

@@ -1,6 +1,6 @@
 //! Plays the rest of the season in the visitor's browser, with their own picks for the next games.
 use crate::browser::now_ms;
-use crate::data::{fc, name, next_round, site};
+use crate::data::{fc, name, next_round, rules, site};
 use crate::fmt::{num, percent, signed};
 use crate::i18n::pick;
 use crate::parts::{Choice, Crest};
@@ -44,7 +44,7 @@ pub fn WhatIf() -> impl IntoView {
         round.update_value(|r| *r += 1);
         let id = round.get_value();
         let games = ties(&picks.get_untracked());
-        let mut tally = Tally::new(fc().posterior.teams.len());
+        let mut tally = Tally::new(fc().posterior.teams.len(), rules());
         let mut rng = Rng::new(js_sys::Date::now() as u64);
         let mut count = 0;
         let start = now_ms();
@@ -55,7 +55,7 @@ pub fn WhatIf() -> impl IntoView {
             }
             let frame = now_ms();
             while now_ms() - frame < 12. && count < SEASONS {
-                Simulator { posterior: &fc().posterior, ties: &games }.run(BATCH, &mut rng, &mut tally, None);
+                Simulator { posterior: &fc().posterior, ties: &games, rules: rules() }.run(BATCH, &mut rng, &mut tally, None);
                 count += BATCH;
             }
             result.set((0..fc().posterior.teams.len()).map(|i| tally.team(i)).collect());

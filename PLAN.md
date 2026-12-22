@@ -77,3 +77,34 @@ highlights play at full width, followed by goals and statistics. During a match 
   refresh every five to ten minutes. Wikipedia stays the record of final results.
 - **Done when** every played match opens with flight and score, a match without a video says so, and nothing breaks
   without the keys.
+
+## Milestone: four competitions on one site
+
+**Goal.** Serie A, Premier League, Bundesliga and Champions League with the same pages and the same depth, without
+losing the overview, and with addresses that search engines can read.
+
+- **Overview.** One switch for the competition in the header, always in the same place. Below it every competition has the
+  same pages. The front page shows all four at a glance: leader, biggest surprise, next big game. A club that plays in two
+  competitions links to its other page.
+- **Addresses.** Real paths instead of `#/…`: language, competition, page, id. `xtask` writes one small HTML file per page
+  with title, description, readable text, language links and structured data, plus `sitemap.xml`. The app takes over once
+  it has loaded. Old `#/…` links are redirected. The base address is one constant, so an own domain can follow later.
+- **Loading.** Each competition has its own data file. Changing the competition is a normal page load, the program itself
+  comes from the browser's cache.
+- **Data.** `data/<competition>/…`, one rule set per competition (number of clubs, tie-breakers, zones).
+
+| Competition | Fixtures, results, scorers | Player statistics | Past seasons |
+| --- | --- | --- | --- |
+| Serie A | as before | Italian Wikipedia | openfootball |
+| Premier League | English Wikipedia, openfootball, checked against OpenLigaDB | English Wikipedia club seasons, all 20 | openfootball |
+| Bundesliga | OpenLigaDB, checked against openfootball | English Wikipedia club seasons, all 18 | openfootball |
+| Champions League | OpenLigaDB | club seasons where we have them, otherwise goals only | OpenLigaDB, openfootball |
+
+- **Model.** The same model per league, tuned and checked per league. For the Champions League one joint fit over the
+  domestic leagues and past European games, because clubs of different leagues rarely meet. Then the league phase and the
+  knockout rounds are simulated.
+- **Order.** 1 rules and data per competition, 2 Bundesliga and Premier League, 3 addresses, switch and front page,
+  4 Champions League, 5 crests, videos, stadiums, 6 the model itself: measure, compare candidates, keep only what is better
+  on past seasons.
+- **Done when** every league passes the same checks as Serie A, one failing source never blocks another competition, and
+  every page is reachable from the sitemap.

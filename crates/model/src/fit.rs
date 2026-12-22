@@ -1,5 +1,6 @@
 //! Time-weighted, penalised Dixon–Coles likelihood with a Laplace approximation of the uncertainty.
 use crate::math::{Matrix, round};
+use crate::rules::Rules;
 use crate::types::{History, Season};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -48,9 +49,9 @@ pub struct Prior {
 }
 
 impl Games {
-    pub fn read(history: &History, season: &Season) -> Games {
+    pub fn read(history: &History, season: &Season, rules: &Rules) -> Games {
         let mut rows: Vec<(&str, i32, &str, &str, u8, u8)> = vec![];
-        for s in history.seasons.iter().filter(|s| s.competition == "Serie A") {
+        for s in history.seasons.iter().filter(|s| s.competition == rules.name) {
             let year = s.season[..4].parse().expect("season year");
             rows.extend(s.results.iter().map(|(d, _, h, a, x, y)| (d.as_str(), year, h.as_str(), a.as_str(), *x, *y)));
         }

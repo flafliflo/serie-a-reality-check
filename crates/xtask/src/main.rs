@@ -46,7 +46,8 @@ fn site_data() -> Result<(Site, Map<Career>)> {
     }
     let (season, Players { players, .. }, extras): (Season, Players, Extras) = (read("season")?, read("players")?, read("extras")?);
     let Projections { players: mut projections, mut head_to_head, .. } = read("projections")?;
-    if season.teams.len() != 20 || season.matches.len() != 380 {
+    let rules = &model::rules::SERIE_A;
+    if season.teams.len() != rules.clubs || season.matches.len() != rules.matches() {
         return Err("the season data is incomplete".into());
     }
     // Written by `update -- stats`. The site works without it.
@@ -73,9 +74,10 @@ fn site_data() -> Result<(Site, Map<Career>)> {
         Ok(SitePlayer { name: p.name, team: p.team_id, position: p.position, left: p.left_club, apps: p.apps, goals: p.goals, conceded: p.conceded, yellow: p.yellow, last: p.last_season, projection, against, id: p.id })
     }).collect::<Result<_>>()?;
     let clubs: std::collections::BTreeSet<String> = season.teams.iter().map(|t| t.id.clone()).collect();
-    let past = read::<History>("history")?.seasons.into_iter().filter(|s| s.competition == "Serie A" && s.season != season.season).flat_map(|s| s.results)
+    let past = read::<History>("history")?.seasons.into_iter().filter(|s| s.competition == rules.name && s.season != season.season).flat_map(|s| s.results)
         .filter(|r| clubs.contains(&r.2) && clubs.contains(&r.3)).map(|(date, _, home, away, x, y)| (date, home, away, x, y)).collect();
     let site = Site {
+        competition: rules.id.into(),
         season: season.season,
         updated: read::<Stamp>("season")?.generated_at,
         teams: season.teams,

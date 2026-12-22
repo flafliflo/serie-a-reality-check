@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 #[derive(Serialize, Deserialize)]
 pub struct Site {
+    /// Id of the rules in `rules.rs`.
+    pub competition: String,
     pub season: String,
     pub updated: String,
     pub teams: Vec<Team>,
@@ -13,7 +15,7 @@ pub struct Site {
     pub forecast: Forecast,
     pub transfers: Vec<Transfer>,
     pub backtest: Backtest,
-    /// Earlier Serie A games between clubs of this season: date, home, away, goals.
+    /// Earlier league games between clubs of this season: date, home, away, goals.
     #[serde(default)]
     pub past: Vec<(String, String, String, u8, u8)>,
 }
