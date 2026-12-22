@@ -288,8 +288,12 @@ canvas{display:block;width:100%;height:100%}
 /* Films */
 .cinema{padding-bottom:var(--gap)}
 .cinema section{margin-bottom:88px}
-.cinema h2{margin-bottom:28px}
+.cinema .head{align-items:center;margin-bottom:28px}
 .reel{grid-auto-columns:min(520px,82vw)}
+.turn{display:flex;justify-content:flex-end;margin-top:20px}
+.steps.none{display:none}
+@media (hover:hover) and (pointer:fine){.reel{scrollbar-width:thin;scrollbar-color:#6e6e73 transparent;padding-bottom:18px}}
+@media (prefers-reduced-motion:no-preference){.reel{scroll-behavior:smooth}}
 .films{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:20px;margin-bottom:16px}
 .film button{position:relative;display:block;width:100%;aspect-ratio:16/10;border-radius:20px;overflow:hidden;text-align:left;background:#1d1d1f center/cover no-repeat}
 .film button::before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,#0009 65%,#000d);transition:opacity .3s}

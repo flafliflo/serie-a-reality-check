@@ -2,7 +2,7 @@
 use crate::i18n::{code, lang, pick};
 use crate::parts::Crest;
 use crate::t;
-use leptos::html::Iframe;
+use leptos::html::{Div, Iframe};
 use leptos::prelude::*;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -127,9 +127,38 @@ pub fn Film(clip: &'static Clip) -> impl IntoView {
     }
 }
 
+/// A row of films that runs off the screen. Arrows move it, because a mouse cannot swipe.
 #[component]
-pub fn Reel(kinds: &'static [Kind], #[prop(default = 99)] limit: usize) -> impl IntoView {
-    view! { <div class="reel">{CLIPS.iter().filter(|c| kinds.contains(&c.kind)).take(limit).map(|clip| view! { <Film clip=clip/> }).collect_view()}</div> }
+pub fn Reel(kinds: &'static [Kind], #[prop(default = 99)] limit: usize, #[prop(optional)] title: &'static str) -> impl IntoView {
+    let row = NodeRef::<Div>::new();
+    // Whether there is more to the left and to the right.
+    let more = RwSignal::new((false, true));
+    let look = move || if let Some(r) = row.get_untracked() {
+        let at = r.scroll_left();
+        let now = (at > 4, at + r.client_width() < r.scroll_width() - 4);
+        if now != more.get_untracked() { more.set(now) }
+    };
+    Effect::new(move |_| if row.get().is_some() { request_animation_frame(look) });
+    let resize = window_event_listener(leptos::ev::resize, move |_| look());
+    on_cleanup(move || resize.remove());
+    // As many whole films as fit into the page column.
+    let turn = move |way: f64| if let Some(r) = row.get_untracked() {
+        let left = |i| r.children().item(i).map_or(0., |c| c.get_bounding_client_rect().left());
+        let film = (left(1) - left(0)).max(1.);
+        let column = f64::from(r.client_width()).min(1140.);
+        r.scroll_by_with_x_and_y(way * film * (column / film).floor().max(1.), 0.);
+    };
+    let arrows = move || view! {
+        <div class="steps" class:none=move || more.get() == (false, false)>
+            <button type="button" class="round-button" aria-label=pick("Previous videos", "Vorherige Videos", "Video precedenti") disabled=move || !more.get().0 on:click=move |_| turn(-1.)><i class="to-left"></i></button>
+            <button type="button" class="round-button" aria-label=pick("More videos", "Weitere Videos", "Altri video") disabled=move || !more.get().1 on:click=move |_| turn(1.)><i></i></button>
+        </div>
+    };
+    view! {
+        {(!title.is_empty()).then(|| view! { <div class="wrap head"><h2>{title}</h2>{arrows()}</div> })}
+        <div class="reel" node_ref=row on:scroll=move |_| look()>{CLIPS.iter().filter(|c| kinds.contains(&c.kind)).take(limit).map(|clip| view! { <Film clip=clip/> }).collect_view()}</div>
+        {title.is_empty().then(|| view! { <div class="wrap turn">{arrows()}</div> })}
+    }
 }
 
 /// The films of one club.
