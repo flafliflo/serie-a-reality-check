@@ -1,0 +1,7 @@
+//! The forecast model. It runs once per update on the server and again in the visitor's browser.
+pub mod fit;
+pub mod forecast;
+pub mod math;
+pub mod players;
+pub mod sim;
+pub mod types;

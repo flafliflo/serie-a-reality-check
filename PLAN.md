@@ -102,3 +102,23 @@ Codex implements each milestone; Claude reviews the changes and runs the checks.
 
 New public repository, suggested name `serie-a-reality-check`. Public is needed for free GitHub Pages hosting.
 The GitHub command-line tool is not installed on this computer, so it needs a one-time install and sign-in.
+
+## Umbau auf Rust (22. Dezember 2026)
+
+Entscheid des Nutzers: alles, was heute Python und TypeScript ist, wird Rust. HTML, CSS und das kleine von `wasm-bindgen`
+erzeugte Ladeskript bleiben, weil Browser sie brauchen. Die bisherige Seite bleibt online, bis die neue gleichwertig ist.
+
+| Teil | Bisher | Neu |
+|---|---|---|
+| Prognosemodell | `model/` (numpy, scipy) | `crates/model`, läuft auf GitHub und als WebAssembly im Browser |
+| Datenabruf | `pipeline/` | `crates/update` |
+| Website | `site/` (React) | `crates/web` (Leptos, nur im Browser) und `web/` für HTML, CSS, Logos, Schrift |
+| Bauwerkzeug | Vite | `crates/xtask` |
+
+Neu für Besucher: eigene Ergebnisse für kommende Spiele eintragen und 10 000 Saisons live im Browser simulieren.
+
+Reihenfolge und Abnahme:
+1. Modell: gleiche geschätzte Parameter wie Python (Abweichung unter 0.001), Wahrscheinlichkeiten im Rahmen des Zufallsfehlers.
+2. Website: alle bisherigen Seiten in drei Sprachen, neuer Apple-Look, Handy und Desktop, reduzierte Bewegung.
+3. Datenabruf: gleiche JSON-Dateien wie Python aus denselben zwischengespeicherten Seiten.
+4. Erst dann `main` ersetzen und Python und React entfernen.
