@@ -1,5 +1,5 @@
 //! How much a coming game promises, how good a played one was, and what the papers could write. All from our own numbers.
-use crate::analysis::{by_performance, timeline};
+use crate::analysis::{by_performance, game_goals};
 use crate::data::{by_diff, diff, fc, fixture, latest, name, next_round, now, perf, rank_now, rules, site};
 use crate::fmt::{day, num, percent, signed};
 use crate::i18n::{article, pick, the_title};
@@ -20,7 +20,7 @@ pub fn highlight(round: &[&'static SiteMatch]) -> Option<&'static SiteMatch> {
 /// The last meetings since 2021, newest first: date, home club, goals, away club.
 pub fn meetings(a: &str, b: &str) -> Vec<(&'static str, &'static str, (u8, u8), &'static str)> {
     let past = site().past.iter().map(|p| (p.0.as_str(), p.1.as_str(), (p.3, p.4), p.2.as_str()));
-    let here = site().matches.iter().filter_map(|m| Some((m.date.as_str(), m.home.as_str(), m.score?, m.away.as_str())));
+    let here = crate::data::db().index.original(a).iter().filter_map(|m| Some((m.date.as_str(), m.home.as_str(), m.score?, m.away.as_str())));
     let mut v: Vec<_> = past.chain(here).filter(|x| same((x.1, x.3), a, b)).collect();
     v.sort_by(|x, y| y.0.cmp(x.0));
     v
@@ -56,7 +56,7 @@ pub fn rate(game: &'static SiteMatch) -> Option<Rating> {
     };
     let pair = fc().matchups.get(&game.home).and_then(|m| m.get(&game.away));
     let chance = pair.map_or(0.4, |p| if x > y { p.p_home } else if x < y { p.p_away } else { p.p_draw });
-    let goals: Vec<_> = timeline(site(), &game.home).into_iter().filter(|t| t.game.id == game.id).collect();
+    let goals: Vec<_> = game_goals(game, &game.home);
     // Goals can be missing in the source. Then only the score counts.
     let full = goals.len() == total as usize;
     let decisive = goals.iter().rfind(|t| match winner {

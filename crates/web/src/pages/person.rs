@@ -1,7 +1,7 @@
 use super::Missing;
 use super::duel::DuelBoard;
 use crate::clips::{GoalClip, WatchGoal};
-use crate::data::{db, diff, name, player, rules, site};
+use crate::data::{db, diff, name, player, rules};
 use crate::fmt::{day, num, percent, plural};
 use crate::i18n::pick;
 use crate::matchup::typical;
@@ -27,15 +27,25 @@ fn known() -> bool {
     crate::file(rules().id, "careers").is_some()
 }
 
+async fn read() -> bool {
+    match crate::fetch(rules().id, "careers").await {
+        Ok(text) => serde_json::from_str(&text).ok().map(|c| CAREERS.get_or_init(|| c)).is_some(),
+        Err(_) => false,
+    }
+}
+
+/// Fetches the careers while the reader looks at a list of players, so that the next page has them at once.
+pub fn warm() {
+    if CAREERS.get().is_none() && known() && !crate::browser::saves_data() {
+        set_timeout(|| leptos::task::spawn_local(async { read().await; }), std::time::Duration::from_millis(1500));
+    }
+}
+
 fn careers() -> RwSignal<Load> {
     let state = RwSignal::new(if CAREERS.get().is_some() || !known() { Load::Ready } else { Load::Waiting });
     if state.get_untracked() == Load::Waiting {
         leptos::task::spawn_local(async move {
-            let loaded = match crate::fetch(rules().id, "careers").await {
-                Ok(text) => serde_json::from_str(&text).ok().map(|c| CAREERS.get_or_init(|| c)),
-                Err(_) => None,
-            };
-            state.try_set(if loaded.is_some() { Load::Ready } else { Load::Failed });
+            state.try_set(if read().await { Load::Ready } else { Load::Failed });
         });
     }
     state
@@ -43,12 +53,12 @@ fn careers() -> RwSignal<Load> {
 
 #[component]
 fn ThisSeason(p: &'static SitePlayer) -> impl IntoView {
-    let goals: Vec<_> = site().matches.iter().filter(|m| m.home == p.team || m.away == p.team).flat_map(|m| {
+    let goals: Vec<_> = db().index.original(&p.team).iter().copied().flat_map(|m| {
         let home = m.home == p.team;
         m.goals.iter().filter(move |g| g.home == home && g.player == p.name && g.kind != GoalKind::Own).map(move |g| (g, m))
     }).collect();
     let open = RwSignal::new(None::<usize>);
-    let moves: Vec<_> = site().transfers.iter().filter(|m| m.player.as_deref() == Some(&p.id)).collect();
+    let moves = db().index.moves(&p.id);
     view! {
         {(!goals.is_empty()).then(|| view! {
             <h2>{pick("Every goal", "Jedes Tor", "Ogni gol")}</h2>

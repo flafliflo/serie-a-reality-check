@@ -1,6 +1,6 @@
 //! Every goal of a club as a short scene. Scorer, minute and score are real, the ball's path is drawn.
 use crate::analysis::{Timed, scorer, timeline};
-use crate::data::{name, site, team};
+use crate::data::{db, name, team};
 use crate::fmt::matchday;
 use crate::i18n::pick;
 use crate::parts::{hide_tip, show_tip};
@@ -25,7 +25,7 @@ fn play(club: &str, g: &Timed) -> Play {
     let route = if g.goal.kind == GoalKind::Penalty {
         vec![(LENGTH - 11., mid)]
     } else {
-        let depth = match scorer(site(), attack, g.goal).and_then(|p| p.position.as_deref()) {
+        let depth = match scorer(&db().index, attack, g.goal).and_then(|p| p.position.as_deref()) {
             Some("DF") => 6.5,
             Some("MF") => 19.,
             _ => 10.,
@@ -40,7 +40,7 @@ fn play(club: &str, g: &Timed) -> Play {
 
 #[component]
 pub fn GoalFilm(id: &'static str) -> impl IntoView {
-    let goals = StoredValue::new(timeline(site(), id));
+    let goals = StoredValue::new(timeline(&db().index, id));
     let count = goals.with_value(Vec::len);
     if count == 0 {
         return view! { <p class="soft">{pick("No goals yet.", "Noch keine Tore.", "Ancora nessun gol.")}</p> }.into_any();

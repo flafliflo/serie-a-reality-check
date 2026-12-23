@@ -85,10 +85,11 @@ fn Style(id: &'static str) -> impl IntoView {
 
 #[component]
 fn Squad(id: &'static str) -> impl IntoView {
-    let mut squad: Vec<_> = site().players.iter().filter(|p| p.team == id && !p.left && p.apps.is_none_or(|n| n > 0)).collect();
+    super::person::warm();
+    let mut squad: Vec<_> = db().index.squad(id).iter().copied().filter(|p| !p.left && p.apps.is_none_or(|n| n > 0)).collect();
     squad.sort_by_key(|p| (std::cmp::Reverse((p.goals, p.apps)), &p.name));
     let moves = move |way: &'static str| {
-        let mut v: Vec<_> = site().transfers.iter().filter(|m| m.team == id && m.direction == way).collect();
+        let mut v: Vec<_> = db().index.deals(id).iter().copied().filter(|m| m.direction == way).collect();
         v.sort_by(|a, b| paid(b).unwrap_or(-1.).total_cmp(&paid(a).unwrap_or(-1.)).then(b.player.is_some().cmp(&a.player.is_some())));
         v.into_iter().take(10).map(|m| view! { <li>{match &m.player { Some(p) => view! { <a href=href("player", p)>{m.name.clone()}</a> }.into_any(), None => view! { <span>{m.name.clone()}</span> }.into_any() }}<small>{club_name(m.club.as_deref())}", "{deal(m)}</small></li> }).collect_view()
     };

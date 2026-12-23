@@ -6,7 +6,7 @@ use leptos::prelude::*;
 use model::address::{self, BASE, ORIGIN, Place};
 use model::rules;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use wasm_bindgen::{JsCast, JsValue};
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -171,16 +171,65 @@ fn leave() {
     LEFT.with_borrow_mut(|l| l.insert(SHOWN.with_borrow(Clone::clone), y));
 }
 
-/// The address of a plain click on a link that this app can show itself: same competition, same language.
-fn ours(e: &web_sys::MouseEvent) -> Option<String> {
-    if e.default_prevented() || e.button() != 0 || e.meta_key() || e.ctrl_key() || e.shift_key() || e.alt_key() {
-        return None;
-    }
+/// A link of this site under the pointer or the focus, and its address.
+fn link(e: &web_sys::Event) -> Option<(web_sys::Element, String)> {
     let link = e.target()?.dyn_into::<web_sys::Element>().ok()?.closest("a[href]").ok().flatten()?;
-    let url = link.get_attribute("href").filter(|_| !link.has_attribute("target"))?;
-    let path = url.split('?').next().unwrap_or_default();
-    let place = address::read(path);
-    (path.starts_with(BASE) && place.lang == Some(lang() as usize) && place.league == league()).then_some(url)
+    let url = link.get_attribute("href").filter(|u| u.starts_with(BASE) && !link.has_attribute("target"))?;
+    Some((link, url))
+}
+
+fn plain(e: &web_sys::MouseEvent) -> bool {
+    !(e.default_prevented() || e.button() != 0 || e.meta_key() || e.ctrl_key() || e.shift_key() || e.alt_key())
+}
+
+/// Whether this app can show the address itself: same competition, same language.
+fn ours(url: &str) -> bool {
+    let place = address::read(url.split('?').next().unwrap_or_default());
+    place.lang == Some(lang() as usize) && place.league == league()
+}
+
+/// Shows at once that another competition is on its way, because its page is loaded anew.
+fn depart(link: &web_sys::Element) {
+    let Some(root) = document().document_element() else { return };
+    let _ = root.set_attribute("data-leaving", "");
+    if let Some(row) = link.closest(".leagues").ok().flatten() {
+        if let Some(old) = row.query_selector("[aria-current]").ok().flatten() {
+            let _ = old.remove_attribute("aria-current");
+            let _ = old.set_attribute("data-here", "");
+        }
+        let _ = link.set_attribute("aria-current", "true");
+    }
+    set_timeout(stay, std::time::Duration::from_secs(12));
+}
+
+/// Undoes `depart` when the reader is still here or comes back.
+fn stay() {
+    let Some(root) = document().document_element().filter(|r| r.has_attribute("data-leaving")) else { return };
+    let _ = root.remove_attribute("data-leaving");
+    if let Some(old) = document().query_selector(".leagues [data-here]").ok().flatten() {
+        if let Some(new) = document().query_selector(".leagues [aria-current]").ok().flatten() {
+            let _ = new.remove_attribute("aria-current");
+        }
+        let _ = old.remove_attribute("data-here");
+        let _ = old.set_attribute("aria-current", "true");
+    }
+}
+
+/// Fetches the page and the numbers of another competition as soon as somebody aims at its link.
+fn prepare(url: &str) {
+    thread_local!(static ASKED: RefCell<BTreeSet<String>> = const { RefCell::new(BTreeSet::new()) });
+    if ours(url) || crate::browser::saves_data() || !ASKED.with_borrow_mut(|a| a.insert(url.into())) {
+        return;
+    }
+    if let (Ok(hint), Some(head)) = (document().create_element("link"), document().head()) {
+        let _ = hint.set_attribute("rel", "prefetch");
+        let _ = hint.set_attribute("href", url);
+        let _ = head.append_child(&hint);
+    }
+    let next = address::read(url.split('?').next().unwrap_or_default()).league;
+    leptos::task::spawn_local(async move {
+        let _ = crate::fetch(&next, "season").await;
+    });
 }
 
 pub fn watch() -> RwSignal<Route> {
@@ -192,13 +241,23 @@ pub fn watch() -> RwSignal<Route> {
         let _ = h.set_scroll_restoration(web_sys::ScrollRestoration::Manual);
     }
     let clicks = window_event_listener(leptos::ev::click, move |e| {
-        if let Some(url) = ours(&e) {
-            e.prevent_default();
-            leave();
-            write(&url, url != address_bar());
-            arrive(route, 0.);
+        match link(&e).filter(|_| plain(&e)) {
+            Some((_, url)) if ours(&url) => {
+                e.prevent_default();
+                leave();
+                write(&url, url != address_bar());
+                arrive(route, 0.);
+            }
+            Some((link, _)) => depart(&link),
+            None => {}
         }
     });
+    for aim in ["pointerover", "touchstart", "focusin"] {
+        let aimed = window_event_listener_untyped(aim, |e| if let Some((_, url)) = link(&e) { prepare(&url) });
+        on_cleanup(move || aimed.remove());
+    }
+    let shown = window_event_listener_untyped("pageshow", |_| stay());
+    on_cleanup(move || shown.remove());
     on_cleanup(move || clicks.remove());
     let back = window_event_listener_untyped("popstate", move |_| {
         leave();

@@ -12,6 +12,7 @@ use model::site::SitePlayer;
 
 #[component]
 pub fn Players() -> impl IntoView {
+    super::person::warm();
     let query = RwSignal::new(String::new());
     let team = RwSignal::new(String::new());
     let role = RwSignal::new("");

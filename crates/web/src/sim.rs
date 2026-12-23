@@ -49,7 +49,7 @@ pub fn WhatIf() -> impl IntoView {
         let mut count = 0;
         let start = now_ms();
         // One batch per frame keeps the page smooth and shows the odds settling.
-        each_frame(move || {
+        let step = move || {
             if round.try_get_value() != Some(id) {
                 return false;
             }
@@ -62,7 +62,9 @@ pub fn WhatIf() -> impl IntoView {
             done.set(count);
             took.set(now_ms() - start);
             count < SEASONS
-        });
+        };
+        // The pressed button is painted first: the second frame comes after that.
+        request_animation_frame(move || request_animation_frame(move || each_frame(step)));
     };
     let value = move |t: &TeamForecast| match metric.get() { "title" => t.title, "top4" => t.top4, _ => t.relegation };
     let before = move |id: &str| { let t = &fc().current.teams[id]; match metric.get() { "title" => t.title, "top4" => t.top4, _ => t.relegation } };

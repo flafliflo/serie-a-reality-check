@@ -1,9 +1,9 @@
 use super::Missing;
 use super::match_stage::MatchStage;
-use crate::analysis::{timeline, weaknesses};
+use crate::analysis::{game_goals, weaknesses};
 use crate::buzz::{rate, reason};
 use crate::clips::{GoalClip, WatchGoal};
-use crate::data::{fixture, game, name, rules, site};
+use crate::data::{fixture, game, name, rules, db};
 use crate::eleven::{Lineup, lineup_note};
 use crate::fmt::{day, matchday, percent};
 use crate::i18n::pick;
@@ -19,7 +19,7 @@ use model::site::{GoalKind, SiteMatch};
 
 #[component]
 fn Played(m: &'static SiteMatch) -> impl IntoView {
-    let goals = timeline(site(), &m.home).into_iter().filter(|g| g.game.id == m.id);
+    let goals = game_goals(m, &m.home).into_iter();
     let rating = rate(m);
     let open = RwSignal::new(None::<usize>);
     view! {
@@ -77,7 +77,7 @@ pub fn GamePage(id: String) -> impl IntoView {
             view! { <div class="narrow center-box"><Meetings a=&m.home b=&m.away/><p class="fine center">{let league = rules().name; t!("{league} games since 2021.", "Spiele in der {league} seit 2021.", "Partite di {league} dal 2021.")}</p></div> }.into_any()
         } else {
             view! { <div class="two">{sides.map(|(t, rival, venue)| {
-                let mut threats: Vec<_> = site().players.iter().filter(|p| p.team == t && !p.left && p.apps.unwrap_or(0) >= 5).map(|p| (p, matchup(p, rival, venue))).filter(|x| matches!(x.1.outcome, Outcome::Goals { .. })).collect();
+                let mut threats: Vec<_> = db().index.squad(t).iter().copied().filter(|p| !p.left && p.apps.unwrap_or(0) >= 5).map(|p| (p, matchup(p, rival, venue))).filter(|x| matches!(x.1.outcome, Outcome::Goals { .. })).collect();
                 threats.sort_by(|a, b| b.1.chance.total_cmp(&a.1.chance));
                 let weak = weaknesses(rival);
                 let them = name(rival);

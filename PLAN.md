@@ -157,7 +157,7 @@ still use the old `#/` addresses, and all of them the path of Edge on Windows. `
 
 **Tested on 23 December 2026 with Dortmund.** Open laser data (18 points per square metre) and an open aerial photograph (25 cm per pixel as loaded) rendered in Blender 5.3 with evening light: 5 to 7 seconds per picture at 1600 x 900. Roofs, solar panels and light look like film. Walls do not: laser data only sees from above, so facades, stands, trusses and trees have to be modelled.
 
-**The film, about 10 seconds**
+**The film, about 15 seconds** (the user allows longer films; the extra time goes to the ground and the fans)
 1. Earth from space, clouds, the sun on the edge of the planet.
 2. One unbroken dive through a thin cloud layer to the city at dusk, street lamps coming on.
 3. Half a circle around the ground: real roof, real facade, light spilling out.
@@ -172,11 +172,63 @@ still use the old `#/` addresses, and all of them the path of Edge on Windows. `
 - Facade, stands, crowd, trees and cars come from shared building blocks, so ground 40 is far quicker than ground 1.
 
 **Steps, each with a gate**
-1. Pilot Dortmund, complete film. Gate: the user says it is right.
+1. Pilot Dortmund, complete film. Gate: the user says it is right. (Style approved on 23 December 2026.)
 2. San Siro without laser data. Gate: recognisable at first sight next to a photograph.
-3. Building blocks, then the ten biggest grounds, then the rest, rendered at night.
-4. The site plays the film: 1080p for computers, 720p for phones, loaded only after the tap, skippable, a still picture for reduced motion. Target at most 6 MB and 2.5 MB. The whole site must stay below GitHub's limit of 1 GB.
+3. The famous grounds first and each in full quality, even if one takes long: San Siro, Allianz Arena, Anfield, Old Trafford, Emirates, Olimpico, Tottenham, Maradona, Juventus. Then the rest, rendered at night.
+4. The flights and photo tours that are on the site now stay until everything else is done. They are replaced or adapted last.
+5. The site plays the film: 1080p for computers, 720p for phones, loaded only after the tap, skippable, a still picture for reduced motion. Target at most 9 MB and 4 MB. The whole site must stay below GitHub's limit of 1 GB.
+
+**State on 23 December 2026, 14:55.** Dortmund: full quality is being computed, 91 of 450 pictures done. Munich: Allianz Arena built from survey heights with every cushion of its skin, flight tested in twelve pictures, queued behind Dortmund. San Siro: built from its mapped plan (three rings, eleven towers, girders, gate roofs), flight tested in twelve pictures, queued behind Munich. No open aerial photograph of Milan exists, so its surroundings are painted from open map data (Overture Maps, OpenStreetMap contributors, ODbL); the same way serves the other cities. Inter needs its own version: blue and black, landing in front of the north stand.
+
+**From good to 10/10, in this order**
+1. **Real shape.** Each ground is compared with photographs from the same angle before it is computed. It must be recognised without a caption.
+2. **Life.** Fans jump, scarves and flags wave, floodlights glare; no stiff rows, no toy figures.
+3. **Camera.** One unbroken move, never through a roof or lamp; every tenth picture of the dive is checked.
+4. **Surroundings.** Real streets, houses, trees and street lamps up to the horizon, no visible edge of the map.
+5. **Sound.** Stadium noise that swells on the way in, from a free recording, off until tapped.
+6. **Handover.** The last picture stays until the official video plays, so there is no black gap.
+7. **Second look.** The finished film is watched in full on a phone and a computer; anything below 9 goes back.
+
+**Feedback on the first six seconds of Dortmund (23 December 2026): "I cannot tell where on Earth it goes."** The planet is cut off at the bottom and half in the dark. To fix in every film, before Munich and San Siro are computed:
+- Start with the whole globe in the picture, Europe in the middle and in daylight, so that coasts and countries can be read, as in the older flight.
+- Thin country borders (Natural Earth, public domain); the destination country lights up, then a point marks the city.
+- The camera waits about a second on Europe and dives straight at that point, which stays in the middle all the way down.
+- **Only the name of the ground** (user, 23 December 2026): lit letters on the building as in reality, and the name once as text for about three seconds while the ground comes into view. No country and no city. The lit country and the point show the way.
+- Day turns to dusk during the dive, hidden by the clouds, so the evening at the ground stays.
+- State 23 December, 15:35: built and checked in small test pictures for Dortmund. The film is 1.5 s longer (495 pictures). Pictures 0 to 174 are new; from 175 on every old picture n is picture n + 45 (measured difference 1.9 to 3.4 of 255, from the smaller test size).
+
+**What the user does** (nothing has to be bought or installed; Blender is there and free)
+- Computer on mains power, sleep switched off while plugged in, lid open, app open. It sleeps after five minutes at present.
+- Optional: own phone clips from grounds (crowd, flags, walk to the seat), filmed by the user.
+- Judge each of the first films: faster, slower, brighter, closer to the fans.
 
 **Measures:** no picture without a subject, no visible seams, no melted walls, 30 pictures per second, starts within 1.5 seconds on a normal connection.
 
 **Risks:** modelling time per ground; rendering needs this computer on for several nights; the size of the repository.
+
+## Milestone: the opening show
+
+Wish of 23 December 2026: a very imaginative animation that shows a little of every feature, and a choice of league with striking animations. Starts only when films, goal clips, the Champions League and the better forecast are done.
+
+- **Show:** one connected journey instead of a list of features. Idea to test first: a ball flies through the site; every touch opens a feature (table replay, simulated seasons, player careers, goal clips, stadium flight, live score), all with real data of the day.
+- **Choice of league:** each league is a world of its own with its colours, trophy shape drawn by us and its leader; choosing one flies into it and hands over to the league page without a cut.
+- **Limits:** skippable at any time, still pictures for reduced motion, first text readable within one second, 60 pictures per second on a mid-range phone, no league or trophy artwork that belongs to others.
+- **Gate:** three sketches are shown to the user before one is built.
+
+**Fixed rule for the look.** The plain Apple look stays: much space, few words, calm colours, Inter, the
+colour tokens of `web/style.css`, light and dark. From three.js, GSAP, Magic UI, Motion and p5.js the site
+takes movement and ideas only, never their own styling. One strong movement per screen; anything playful
+that does not explain a number goes.
+
+**Libraries.** GSAP core and ScrollTrigger (standard no-charge licence) and three.js (MIT), self-hosted and
+loaded only on the page that uses them. p5.js and Motion bring nothing these two lack, so their code is not
+used. A working sketch with real data exists: ball of 10,000 points, title chances, forecast against table,
+three leagues as worlds. The user tried it on 23 December 2026 and said
+yes, so it is built in now, before the films are finished, and the three sketches of the gate are not needed any more.
+It goes on the front page: opening, title chances, forecast against table, choice of league, then the existing shot
+films (they stay), then the leagues at a glance. The heading names the real 50,000 simulated seasons; one point stands
+for five of them. The heroes of the league pages do not change.
+
+**Libraries for the stadium films** (question of 23 December). The film stays a Blender render: three.js draws live
+in the browser like the old flight, which did not look real enough. GSAP may time what lies around the film, the name
+of the ground and the soft change to the official video, if that is better than the present CSS.

@@ -1,5 +1,6 @@
 //! Calciometro: the website, running entirely in the browser.
 mod analysis;
+mod approach;
 mod browser;
 mod buzz;
 mod chart;

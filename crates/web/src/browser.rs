@@ -21,6 +21,12 @@ pub fn calm() -> bool {
     window().match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches())
 }
 
+/// The visitor asked the browser to save data.
+pub fn saves_data() -> bool {
+    let get = |from: &JsValue, key: &str| js_sys::Reflect::get(from, &key.into()).ok().filter(|v| !v.is_undefined());
+    get(&window().navigator(), "connection").and_then(|c| get(&c, "saveData")).is_some_and(|v| v.is_truthy())
+}
+
 pub fn now_ms() -> f64 {
     window().performance().map_or(0., |p| p.now())
 }

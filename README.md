@@ -64,7 +64,9 @@ They were checked against the match reports in the clubs' season articles. The r
 from the season articles in the English Wikipedia, under CC BY-SA 4.0.
 
 Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, and counts appearances from line-ups for clubs without a table of them, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
-`data/serie-a/clips.json` holds the seconds at which each goal starts and ends in the official video of its match. They were noted by hand up to matchday 16; a goal without an entry simply has no button.
+The `clips.json` of each competition holds the seconds at which each goal starts and ends in the official video of its match. They were noted by watching the videos up to matchday 16; a goal without an entry simply has no button.
+
+`web/sw.js` keeps files that rarely change in the visitor's browser, because GitHub Pages allows only ten minutes. Files with a hash in their name never get old, fonts and crests are refreshed in the background.
 
 `data/tour.json` lists the photos shown after a stadium flight: the stands, a landmark and the town, per home club.
 

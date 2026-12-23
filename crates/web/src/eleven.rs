@@ -1,6 +1,6 @@
 //! The likely line-up on a pitch in perspective.
 use crate::analysis::{best_eleven, one_from_ban};
-use crate::data::{colors, db, latest, site};
+use crate::data::{colors, db, latest};
 use crate::i18n::pick;
 use crate::parts::{hide_tip, show_tip};
 use crate::router::href;
@@ -21,7 +21,7 @@ fn halves(name: &str) -> Vec<&str> {
 #[component]
 pub fn Lineup(id: &'static str) -> impl IntoView {
     let Some(eleven) = best_eleven(id) else {
-        let counted = site().players.iter().any(|p| p.team == id && p.apps.is_some());
+        let counted = db().index.squad(id).iter().any(|p| p.apps.is_some());
         return view! { <p class="soft center">{if counted || latest() < 3 {
             pick("Not enough games yet for a line-up.", "Noch zu wenige Spiele für eine Aufstellung.", "Ancora troppo poche partite per una formazione.")
         } else {

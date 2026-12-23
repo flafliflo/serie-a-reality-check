@@ -14,6 +14,8 @@
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="preload" href="./fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="./{{js}}" crossorigin>
+<link rel="preload" href="./{{wasm}}" as="fetch" type="application/wasm" crossorigin>
 <link rel="stylesheet" href="./{{css}}">
 <script>
 window.files = {{files}};
@@ -35,6 +37,14 @@ init({ module_or_path: './{{wasm}}' }).catch(e => {
   const b = document.getElementById('boot');
   if (b) b.textContent = 'This browser cannot show the site. Please update it and reload.';
 });
+// Keeps files that rarely change for the next visit.
+if ('serviceWorker' in navigator) addEventListener('load', () => setTimeout(async () => {
+  try {
+    await navigator.serviceWorker.register('./sw.js');
+    const { active } = await navigator.serviceWorker.ready;
+    active.postMessage(performance.getEntriesByType('resource').map(r => r.name));
+  } catch { /* The site works without it. */ }
+}, 3000));
 </script>
 </body>
 </html>

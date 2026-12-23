@@ -1,5 +1,5 @@
 use crate::analysis::{Newcomer, impact, newcomers};
-use crate::data::{db, diff, ids, name, site};
+use crate::data::{db, diff, ids, name};
 use crate::fmt::{percent, plural};
 use crate::i18n::pick;
 use crate::parts::{Choice, ClubLink, Crest, Diff};
@@ -54,7 +54,7 @@ pub fn Transfers() -> impl IntoView {
         let mut v: Vec<_> = ids().map(|id| {
             let goals: u32 = fresh.with_value(|f| f.iter().filter(|n| n.player.team == id).filter_map(|n| n.player.goals).sum());
             let all: u32 = db().profiles[id].scored_by.iter().sum();
-            let sum = |way: &str| site().transfers.iter().filter(|m| m.currency == currency && m.team == id && m.direction == way).filter_map(paid).sum::<f64>();
+            let sum = |way: &str| db().index.deals(id).iter().copied().filter(|m| m.currency == currency && m.direction == way).filter_map(paid).sum::<f64>();
             (id, goals, f64::from(goals) / f64::from(all.max(1)), sum("in"), sum("out"))
         }).collect();
         v.sort_by(|a, b| b.2.total_cmp(&a.2));

@@ -30,7 +30,7 @@ fn title(s: &'static Shot) -> &'static str {
 }
 const SECONDS: f64 = 2.5;
 
-/// Loads its pictures at once and plays when told to.
+/// Plays when told to. The first two pictures load at once, each later one while the two before it are shown.
 #[component]
 pub fn Tour(#[prop(into)] home: String, #[prop(into)] play: Signal<bool>, done: Callback<bool>) -> impl IntoView {
     let shots = shots(&home);
@@ -63,9 +63,10 @@ pub fn Tour(#[prop(into)] home: String, #[prop(into)] play: Signal<bool>, done: 
         <div class="tour" class:playing=move || now.get().is_some()>
             {shots.iter().enumerate().map(|(i, s)| {
                 let shown = move || now.get().is_some_and(|n| i == n || i + 1 == n);
+                let near = Memo::new(move |was: Option<&bool>| was == Some(&true) || i <= now.get().map_or(1, |n| n + 2));
                 view! {
                     <figure class:shown=shown class:tall=s.tall class:past=move || now.get().is_some_and(|n| i < n) style=format!("--way:{}", if i % 2 == 0 { 1 } else { -1 })>
-                        <img src=format!("./tour/{}.webp", s.file) alt="" on:error=move |_| missing.update(|m| m.push(i))/>
+                        <img src=move || near.get().then(|| format!("./tour/{}.webp", s.file)) alt="" decoding="async" on:error=move |_| missing.update(|m| m.push(i))/>
                         <figcaption><strong>{title(s)}</strong><small>{credit(s)}</small></figcaption>
                     </figure>
                 }

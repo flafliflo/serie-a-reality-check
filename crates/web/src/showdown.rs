@@ -59,7 +59,7 @@ pub fn Showdown(id: &'static str, #[prop(optional)] home: bool) -> impl IntoView
                     Some(p) => {
                         let y = p.5;
                         let caption = format!("{} \u{2013} {}, {}", name(&m.home), name(&m.away), y);
-                        view! { <figure><img src=format!("./photos/{}", p.2) width=p.3 height=p.4 alt=caption.clone()/><figcaption>{t!("From {y}", "Aus der Saison {y}", "Stagione {y}")}</figcaption></figure> }.into_any()
+                        view! { <figure><img src=format!("./photos/{}", p.2) width=p.3 height=p.4 alt=caption.clone() loading=home.then_some("lazy") decoding="async"/><figcaption>{t!("From {y}", "Aus der Saison {y}", "Stagione {y}")}</figcaption></figure> }.into_any()
                     }
                     None => view! { <b aria-hidden="true">"VS"</b> }.into_any(),
                 }}{side(&m.away, "r")}</div>

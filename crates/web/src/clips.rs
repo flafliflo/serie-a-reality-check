@@ -104,8 +104,8 @@ pub fn Film(clip: &'static Clip) -> impl IntoView {
             .into_any()
         } else {
             let (class, back) = match clip.art {
-                Art::Photo(file, _) => ("film photo", format!("background-image:url(./photos/{file})")),
-                _ => ("film", String::new()),
+                Art::Photo(file, _) => ("film photo", Some(format!("./photos/{file}"))),
+                _ => ("film", None),
             };
             let drawn = match clip.art {
                 Art::Photo(..) => None,
@@ -114,7 +114,8 @@ pub fn Film(clip: &'static Clip) -> impl IntoView {
             };
             view! {
                 <figure class=class>
-                    <button type="button" style=back on:click=move |_| open.set(true) aria-label=t!("Play: {title}", "Abspielen: {title}", "Guarda: {title}")>
+                    <button type="button" on:click=move |_| open.set(true) aria-label=t!("Play: {title}", "Abspielen: {title}", "Guarda: {title}")>
+                        {back.map(|src| view! { <img src=src alt="" loading="lazy" decoding="async"/> })}
                         {drawn.map(|d| view! { <span class="art" aria-hidden="true">{d}</span> })}
                         <svg class="play" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24"/><path d="M19 15.500v17l14-8.500z"/></svg>
                         <span class="film-text"><strong>{title}</strong><span>{line}</span></span>

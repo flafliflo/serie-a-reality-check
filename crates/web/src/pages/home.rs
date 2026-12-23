@@ -46,7 +46,7 @@ pub fn Home() -> impl IntoView {
             </div>
         </section>
         {(rules().id == "serie-a").then(|| view! { <section class="goose dark">
-            <header><div class="wrap head"><h2>{pick("Goose bumps.", "Gänsehaut.", "Da brividi.")}</h2><a class="more" href=to("moments", "")>{pick("All moments", "Alle Momente", "Tutti i momenti")}</a></div></header>
+            <header><img src="./photos/marassi.jpg" alt="" loading="lazy" decoding="async"/><div class="wrap head"><h2>{pick("Goose bumps.", "Gänsehaut.", "Da brividi.")}</h2><a class="more" href=to("moments", "")>{pick("All moments", "Alle Momente", "Tutti i momenti")}</a></div></header>
             <Reel kinds=&[Kind::Now, Kind::Joy] limit=8/>
             <p class="wrap fine">{pick("Background: Genoa\u{2019}s Gradinata Nord, 2023. Photo: ", "Hintergrund: die Gradinata Nord von Genoa, 2023. Foto: ", "Sfondo: la Gradinata Nord del Genoa, 2023. Foto: ")}<a href="https://commons.wikimedia.org/wiki/File:Foto_Gradinata_Nord_Genoa_2023-24.jpg" target="_blank" rel="noopener">"GiacomOC123"</a>", "<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">"CC BY-SA 4.0"</a></p>
         </section> })}

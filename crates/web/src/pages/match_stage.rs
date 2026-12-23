@@ -1,4 +1,5 @@
 use crate::{
+    approach::{self, Approach, FilmCredits, film},
     browser::calm,
     clips::notice,
     data::{name, site},
@@ -24,9 +25,18 @@ enum Phase {
     Video,
 }
 
+fn country() -> &'static str {
+    match crate::data::rules().id {
+        "premier-league" => pick("England", "England", "Inghilterra"),
+        "bundesliga" => pick("Germany", "Deutschland", "Germania"),
+        _ => pick("Italy", "Italien", "Italia"),
+    }
+}
+
 #[component]
 pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
-    let (_, stadium, city) = venue(&m.home);
+    let (id, stadium, city) = venue(&m.home);
+    let film = film(id);
     // Without a model of the stadium there is nothing to fly to.
     let ground = !stadium.is_empty();
     let phase = RwSignal::new(if ground || m.video.is_some() { Phase::Idle } else { Phase::Result });
@@ -35,10 +45,15 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
     let skip = NodeRef::<Button>::new();
     let title = format!("{} – {}", name(&m.home), name(&m.away));
     let video = m.video.as_deref();
-    let finish = Callback::new(move |landed: bool| {
+    let landed = RwSignal::new(false);
+    let finish = Callback::new(move |arrived: bool| {
+        landed.set(arrived);
+        if !arrived {
+            approach::stop();
+        }
         phase.set(if video.is_some() {
             Phase::Video
-        } else if landed {
+        } else if arrived {
             Phase::Landed
         } else {
             Phase::Result
@@ -82,7 +97,13 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
             <Show when=move ||phase.get()==Phase::Idle || (phase.get()==Phase::Flying && progress.get()==0.)>
                 <div class="flight-orbit" class:flight-still=still aria-hidden="true"></div>
             </Show>
-            <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Tour|Phase::Landed)>
+            {film.filter(|_| still).map(|f| view! { <img class="flight-poster" src=format!("./films/{}.webp", f.id) alt=""/> })}
+            {film.map(|f| view! {
+                <Show when=move || matches!(phase.get(), Phase::Flying | Phase::Tour | Phase::Landed) || (phase.get() == Phase::Video && landed.get())>
+                    <div class="flight-canvas flight-film"><Approach film=f done=arrive progress/></div>
+                </Show>
+            })}
+            <Show when=move ||film.is_none() && matches!(phase.get(),Phase::Flying|Phase::Tour|Phase::Landed)>
                 <div class="flight-canvas" class:flight-finish=move ||{video.is_some() && shots(&m.home).is_empty() && progress.get()>0.975 && crate::flight::still_frame().is_none()}>
                     <Flight home=&m.home away=&m.away done=arrive progress/>
                 </div>
@@ -111,8 +132,13 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
             <Show when=move ||matches!(phase.get(),Phase::Flying|Phase::Tour)>
                 <button node_ref=skip class="flight-skip pill quiet" type="button" on:click=move |_|finish.run(false)>{pick("Skip","Überspringen","Salta")}</button>
             </Show>
-            <Show when=move ||phase.get()==Phase::Flying>
-                <div class="flight-caption"><strong>{move ||if progress.get()<0.36{pick("Italy","Italien","Italia")}else if progress.get()<0.56{city}else{stadium}}</strong>
+            <Show when=move ||phase.get()==Phase::Flying && film.is_some_and(|f| f.name.contains(&progress.get()))>
+                <div class="flight-caption named"><strong>{stadium}</strong></div>
+            </Show>
+            <Show when=move ||film.is_none() && phase.get()==Phase::Flying>
+                <div class="flight-caption"><strong>{move || {
+                        if progress.get() < 0.36 { country() } else if progress.get() < 0.56 { city } else { stadium }
+                    }}</strong>
                     <span>{name(&m.home)}" – "{name(&m.away)}" · "{day(&m.date)}</span></div>
             </Show>
             {video.map(|v|{
@@ -127,7 +153,8 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                 <Show when=move ||ground && phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
                 <a class="link" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
             </div><p>{notice()}</p>})}
-            {ground.then(||view!{<p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
+            {film.map(|_| view! { <FilmCredits/> })}
+            {(ground && film.is_none()).then(||view!{<p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
                 {pick("The stadium is our model.","Das Stadion ist unser Modell.","Lo stadio è un nostro modello.")}</p>})}
             <TourCredits home=m.home.clone()/>
         </aside>

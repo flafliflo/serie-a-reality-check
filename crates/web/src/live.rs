@@ -8,6 +8,7 @@ use crate::t;
 use js_sys::Date;
 use leptos::prelude::*;
 use model::live::{Figures, Live, LiveGame, Phase};
+use std::collections::HashMap;
 use model::site::SiteMatch;
 use std::sync::OnceLock;
 use std::time::Duration;
@@ -198,9 +199,21 @@ struct Average {
 
 /// Averages of a club over the games that have statistics, and how many those are.
 fn averages(matches: &[SiteMatch], clubs: &[&str], id: &str) -> (usize, Vec<Average>) {
-    let mean = |club: &str, key: &str, against: bool| -> (usize, f64) {
-        let v: Vec<f64> = matches.iter().filter(|m| m.home == club || m.away == club).filter_map(|m| m.figures.get(key).map(|&(x, y)| if (m.home == club) != against { x } else { y })).collect();
-        (v.len(), v.iter().sum::<f64>() / v.len().max(1) as f64)
+    // Number and sum for each club and figure, its own and what opponents reached.
+    let mut sums = HashMap::<(&str, &str, bool), (usize, f64)>::new();
+    for m in matches {
+        for (key, &(x, y)) in &m.figures {
+            for (club, own, other) in [(&m.home, x, y), (&m.away, y, x)] {
+                for (against, value) in [(false, own), (true, other)] {
+                    let sum = sums.entry((club, key, against)).or_default();
+                    *sum = (sum.0 + 1, sum.1 + value);
+                }
+            }
+        }
+    }
+    let mean = |club: &str, key: &str, against: bool| {
+        let (n, sum) = sums.get(&(club, key, against)).copied().unwrap_or_default();
+        (n, sum / n.max(1) as f64)
     };
     let games = mean(id, "shots", false).0;
     // Key, figure, of the opponent, and whether less is better.

@@ -37,6 +37,7 @@ pub fn venue(home: &str) -> (&str, &'static str, &'static str) {
         "TOR" => ("Stadio Olimpico Grande Torino", pick("Turin", "Turin", "Torino")),
         "UDI" => ("Stadio Friuli", "Udine"),
         "VEN" => ("Stadio Pier Luigi Penzo", pick("Venice", "Venedig", "Venezia")),
+        "BVB" => ("Signal Iduna Park", "Dortmund"),
         _ => ("", ""),
     };
     (id, ground, city)

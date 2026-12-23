@@ -19,6 +19,8 @@ const MOVE: u64 = 2400;
 const INTRO: u64 = 8500;
 /// How long each table stays when several competitions take turns.
 const TURN: u64 = 5200;
+/// How long before its start a film is fetched.
+const AHEAD: u64 = 4000;
 const N: usize = SHOTS.len();
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Debug)]
@@ -97,7 +99,10 @@ impl Player {
             set_timeout(show(true), Duration::from_millis(begin + MOVE));
         }
         if self.auto.get_untracked() {
-            self.rest(id, if self.tables > 1 { TURN * self.tables as u64 } else { INTRO });
+            let end = if self.tables > 1 { TURN * self.tables as u64 } else { INTRO };
+            // The introduction covers the films, so the first one can wait until shortly before.
+            set_timeout(move || if self.live(id) { self.load(0) }, Duration::from_millis(end.saturating_sub(AHEAD)));
+            self.rest(id, end);
         }
     }
 
@@ -236,9 +241,8 @@ pub fn Hero(tables: Vec<Table>, #[prop(into)] what: String, children: Children) 
     let from = move |p: Phase| phase.get() >= p;
     let odds = crate::browser::tween(Signal::derive(move || if from(Phase::Odds) { shot().chance() } else { 0. }));
     let points = |list: &[(f64, f64)]| list.iter().map(|(x, y)| format!(" {x} {y}")).collect::<String>();
-    let films = SHOTS.iter().zip(videos).enumerate().map(|(i, (s, video))| {
-        let first = i == 0;
-        view! { <video node_ref=video class:on=move || at.get() == i poster=first.then(|| s.poster()) src=first.then(|| s.clip()) muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video> }
+    let films = videos.into_iter().enumerate().map(|(i, video)| {
+        view! { <video node_ref=video class:on=move || at.get() == i muted playsinline preload="auto" aria-hidden="true" tabindex="-1"></video> }
     }).collect_view();
     view! {
         <section class="hero" class:telling=move || intro.get() class:odds=move || from(Phase::Odds) class:flight=move || from(Phase::Flight) class:net=move || from(Phase::Net)>

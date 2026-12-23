@@ -1,5 +1,5 @@
 //! What a club's results say about its style, strengths and weak spots.
-use crate::data::{db, latest, now, player, rules, site};
+use crate::data::{Indexes, db, latest, now, player, rules, site};
 use crate::matchup::typical;
 use model::site::*;
 
@@ -15,22 +15,26 @@ pub struct Timed {
 }
 
 /// Every goal in a club's league games in order, with the running score from its side.
-pub fn timeline(site: &'static Site, team: &str) -> Vec<Timed> {
-    let mut games: Vec<_> = site.matches.iter().filter(|m| m.score.is_some() && (m.home == team || m.away == team)).collect();
-    games.sort_by_key(|m| (m.matchday, &m.date));
-    games.into_iter().flat_map(|game| {
-        let mut goals: Vec<_> = game.goals.iter().map(|goal| {
-            let (base, extra) = goal.minute.split_once('+').unwrap_or((&goal.minute, "0"));
-            Timed { game, goal, base: base.parse().unwrap_or(0), extra: extra.parse().unwrap_or(0), ours: (game.home == team) == goal.home, us: 0, them: 0 }
-        }).collect();
-        goals.sort_by_key(|g| (g.base, g.extra));
-        let (mut us, mut them) = (0, 0);
-        for g in &mut goals {
-            if g.ours { us += 1 } else { them += 1 }
-            (g.us, g.them) = (us, them);
-        }
-        goals
-    }).collect()
+pub fn timeline(index: &Indexes, team: &str) -> Vec<Timed> {
+    index.games(team).iter().flat_map(|game| game_goals(game, team)).collect()
+}
+
+/// The goals of one game, seen from one of its clubs.
+pub fn game_goals(game: &'static SiteMatch, team: &str) -> Vec<Timed> {
+    if game.score.is_none() {
+        return vec![];
+    }
+    let mut goals: Vec<_> = game.goals.iter().map(|goal| {
+        let (base, extra) = goal.minute.split_once('+').unwrap_or((&goal.minute, "0"));
+        Timed { game, goal, base: base.parse().unwrap_or(0), extra: extra.parse().unwrap_or(0), ours: (game.home == team) == goal.home, us: 0, them: 0 }
+    }).collect();
+    goals.sort_by_key(|g| (g.base, g.extra));
+    let (mut us, mut them) = (0, 0);
+    for g in &mut goals {
+        if g.ours { us += 1 } else { them += 1 }
+        (g.us, g.them) = (us, them);
+    }
+    goals
 }
 
 /// Quarter hours 0 to 5. Added time belongs to the half it ends.
@@ -38,8 +42,8 @@ fn quarter(base: u32) -> usize {
     ((base.max(1) - 1) / 15).min(5) as usize
 }
 
-pub fn scorer(site: &'static Site, team: &str, g: &Goal) -> Option<&'static SitePlayer> {
-    if g.kind == GoalKind::Own { None } else { site.players.iter().find(|p| p.team == team && p.name == g.player) }
+pub fn scorer(index: &Indexes, team: &str, g: &Goal) -> Option<&'static SitePlayer> {
+    if g.kind == GoalKind::Own { None } else { index.scorer(team, &g.player) }
 }
 
 pub struct Profile {
@@ -72,9 +76,9 @@ impl Metric {
     }
 }
 
-pub fn profile(site: &'static Site, team: &str) -> Profile {
-    let own: Vec<_> = site.matches.iter().filter(|m| m.score.is_some() && (m.home == team || m.away == team)).collect();
-    let goals = timeline(site, team);
+pub fn profile(index: &Indexes, team: &str) -> Profile {
+    let own: Vec<_> = index.games(team).iter().copied().filter(|m| m.score.is_some()).collect();
+    let goals = timeline(index, team);
     let points = |m: &SiteMatch| {
         let (x, y) = m.score.expect("played");
         f64::from(if m.home == team { model::sim::win_points(x, y) } else { model::sim::win_points(y, x) })
@@ -94,7 +98,7 @@ pub fn profile(site: &'static Site, team: &str) -> Profile {
             continue;
         }
         scored_by[quarter(g.base)] += 1;
-        let role = scorer(site, team, g.goal).and_then(|p| p.position.as_deref());
+        let role = scorer(index, team, g.goal).and_then(|p| p.position.as_deref());
         roles[match role { Some("FW") => 0, Some("MF") => 1, Some("DF") => 2, _ => 3 }] += 1;
         if g.goal.kind != GoalKind::Own {
             match scorers.iter_mut().find(|s| s.0 == g.goal.player) {
@@ -174,7 +178,7 @@ pub struct Eleven {
 /// The most used eleven that forms a normal shape. Knows nothing about injuries, suspensions or tactics.
 pub fn best_eleven(team: &str) -> Option<Eleven> {
     let role = |r: &str| {
-        let mut v: Vec<_> = site().players.iter().filter(|p| p.team == team && !p.left && p.apps.unwrap_or(0) > 0 && p.position.as_deref() == Some(r)).collect();
+        let mut v: Vec<_> = db().index.squad(team).iter().copied().filter(|p| !p.left && p.apps.unwrap_or(0) > 0 && p.position.as_deref() == Some(r)).collect();
         v.sort_by_key(|p| (std::cmp::Reverse((p.apps, p.goals)), &p.name));
         v
     };
