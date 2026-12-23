@@ -53,6 +53,22 @@ fn priors(data: &Players, rules: &Rules) -> Map<PositionPrior> {
     }).collect()
 }
 
+pub fn preseason(prior: &PositionPrior, last: Option<&LastSeason>, rules: &Rules) -> (f64, f64) {
+    let mut shape = prior.mean * prior.strength;
+    let mut beta = prior.strength;
+    if let Some(last) = last {
+        beta += f64::from(last.apps);
+        shape += f64::from(last.goals) * if last.competition != rules.name { SECOND_TIER } else { 1. };
+    }
+    (shape, beta)
+}
+
+/// Inclusive predictive tails at the given exposure.
+pub fn tails(goals: u32, shape: f64, beta: f64, apps: f64) -> (f64, f64) {
+    let p = beta / (beta + apps);
+    (nbinom_at_least(goals, shape, p), 1. - nbinom_at_least(goals.saturating_add(1), shape, p))
+}
+
 fn confidence(apps: u32, cv: f64) -> Confidence {
     if apps >= 12 && cv <= 0.35 {
         Confidence::High
@@ -89,15 +105,11 @@ pub fn project(data: &Players, season: &Season, pairs: &Map<Map<Pair>>, defence_
         }
         let basis = p.position.as_deref().filter(|b| groups.contains_key(*b)).unwrap_or("outfield");
         let prior = &groups[basis];
-        let (mut shape, mut beta) = (prior.mean * prior.strength, prior.strength);
-        if let Some(last) = &p.last_season {
-            beta += f64::from(last.apps);
-            shape += f64::from(last.goals) * if last.competition != rules.name { SECOND_TIER } else { 1. };
-        }
+        let (mut shape, mut beta) = preseason(prior, p.last_season.as_ref(), rules);
         let before = shape / beta;
         let (a, g) = (f64::from(apps), f64::from(goals));
         let expected = before * a;
-        let tail = if apps > 0 { nbinom_at_least(goals, shape, beta / (beta + a)) } else { f64::from(goals == 0) };
+        let (tail, lower) = tails(goals, shape, beta, a);
         shape += g;
         beta += a;
         players.insert(p.id.clone(), Projection {
@@ -112,6 +124,8 @@ pub fn project(data: &Players, season: &Season, pairs: &Map<Map<Pair>>, defence_
                 expected_goals: round(expected, 4),
                 diff: round(g - expected, 4),
                 tail_probability: round(tail, 7),
+                lower_tail_probability: Some(round(lower, 7)),
+                earlier_record: None,
                 team_mean_lambda: round(means[team], 7),
             }),
             ..blank.clone()
@@ -140,6 +154,12 @@ pub fn project(data: &Players, season: &Season, pairs: &Map<Map<Pair>>, defence_
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn inclusive_tails() {
+        assert_eq!(tails(2, 1., 1., 1.), (0.25, 0.875));
+        assert_eq!(tails(0, 2., 1., 0.), (1., 1.));
+    }
 
     #[test]
     fn names() {

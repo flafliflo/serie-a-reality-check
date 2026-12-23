@@ -236,6 +236,11 @@ pub struct Rates {
     pub expected_goals: f64,
     pub diff: f64,
     pub tail_probability: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lower_tail_probability: Option<f64>,
+    /// Goals and appearances at up to two previous clubs of a signing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub earlier_record: Option<(u32, u32)>,
     pub team_mean_lambda: f64,
 }
 

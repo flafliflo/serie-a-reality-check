@@ -13,6 +13,7 @@ mod hero;
 mod i18n;
 mod live;
 mod matchup;
+mod notable;
 mod pages;
 mod parts;
 mod replay;

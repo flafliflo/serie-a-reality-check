@@ -23,6 +23,7 @@ pub struct Db {
     slugs: Slugs,
     rules: &'static Rules,
     pub profiles: BTreeMap<&'static str, crate::analysis::Profile>,
+    pub notable: Vec<crate::notable::Finding<'static>>,
 }
 
 static DB: OnceLock<Db> = OnceLock::new();
@@ -67,6 +68,7 @@ pub fn load(json: &str) -> Result<(), String> {
         slugs: Slugs::new(site),
         rules,
         profiles,
+        notable: crate::notable::league(site),
     });
     fresh.map_err(|_| "loaded twice".into())
 }

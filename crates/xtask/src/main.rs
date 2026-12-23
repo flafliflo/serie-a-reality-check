@@ -15,20 +15,24 @@ fn read<T: DeserializeOwned>(rules: &Rules, name: &str) -> Result<T> {
     Ok(serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?)
 }
 
-fn read_videos(path: &Path) -> Result<Map<String>> {
-    #[derive(serde::Deserialize)]
-    struct Videos { videos: Map<String> }
-    let videos = match fs::read(path) {
-        Ok(bytes) => serde_json::from_slice::<Videos>(&bytes)?.videos,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Map::new(),
+fn read_videos(path: &Path) -> Result<[Map<String>; 2]> {
+    #[derive(serde::Deserialize, Default)]
+    struct Videos {
+        videos: Map<String>,
+        #[serde(default, rename = "onlyOnYouTube")]
+        elsewhere: Map<String>,
+    }
+    let Videos { videos, elsewhere } = match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Videos::default(),
         Err(e) => return Err(e.into()),
     };
-    for (game, id) in &videos {
+    for (game, id) in videos.iter().chain(&elsewhere) {
         if id.len() != 11 || !id.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-')) {
             return Err(format!("invalid YouTube id for {game}").into());
         }
     }
-    Ok(videos)
+    Ok([videos, elsewhere])
 }
 
 /// Where the goals are in the videos: game, then minute with h (home) or a (away), then first and last second.
@@ -55,7 +59,7 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
     // Written by `update -- stats`. The site works without it.
     let mut extra: model::live::Statistics = if folder.join("statistics.json").exists() { read(rules, "statistics")? } else { Default::default() };
     let clips = read_clips(&folder.join("clips.json"))?;
-    let mut videos = read_videos(&folder.join("videos.json"))?;
+    let [mut videos, mut elsewhere] = read_videos(&folder.join("videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
         let score = m.score();
         let scorers = m.scorers.unwrap_or_default();
@@ -68,7 +72,7 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },
         })).collect();
         let kickoff = extra.kickoffs.remove(&m.id).filter(|k| k.get(..10) == Some(m.date.as_str()));
-        SiteMatch { video: videos.remove(&m.id), figures: extra.games.remove(&m.id).unwrap_or_default(), kickoff, id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
+        SiteMatch { video: videos.remove(&m.id), watch: elsewhere.remove(&m.id), figures: extra.games.remove(&m.id).unwrap_or_default(), kickoff, id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
     }).collect();
     let players = players.into_iter().map(|p| {
         let projection = projections.remove(&p.id).ok_or_else(|| format!("no projection for {}", p.id))?;

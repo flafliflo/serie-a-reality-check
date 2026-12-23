@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn averages_know_home_and_away() {
         let game = |home: &str, away: &str, x: f64, y: f64| SiteMatch {
-            id: format!("{home}-{away}"), matchday: 1, date: String::new(), kickoff: None, home: home.into(), away: away.into(), score: None, video: None, goals: vec![],
+            id: format!("{home}-{away}"), matchday: 1, date: String::new(), kickoff: None, home: home.into(), away: away.into(), score: None, video: None, watch: None, goals: vec![],
             figures: [("xg".to_string(), (x, y)), ("shots".to_string(), (x, y))].into(),
         };
         let list: Vec<SiteMatch> = (0..5).flat_map(|_| [game("A", "B", 2., 1.), game("B", "A", 0., 3.)]).collect();

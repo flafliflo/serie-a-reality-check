@@ -129,6 +129,7 @@ pub fn Person(id: String) -> impl IntoView {
                 {typical(p).map(|c| view! { <div><dd>{percent(c)}</dd><dt>{pick("scores per game", "trifft pro Spiel", "segna a partita")}</dt></div> })}
             </dl>
             <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=tab on_pick=move |v| tab.set(v)/>
+            {super::notable::person(&p.id).map(|line| view! { <p>{line}</p> })}
         </header>
         <section class="wrap narrow tab">{move || match tab.get() {
             "career" => view! { <CareerTable p=p state=state/> }.into_any(),

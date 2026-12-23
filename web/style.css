@@ -435,6 +435,13 @@ input[type=range]{width:100%;margin:16px 0 0;accent-color:var(--above);height:24
 .moves small{text-align:right}
 .moves a:hover{color:var(--link)}
 .signings .name{font-weight:600}
+.notable{width:100%;min-width:0;max-width:800px;margin:2rem auto;text-align:left}
+.notable .name{min-width:0;overflow-wrap:anywhere}
+.notable .name small{display:block;white-space:normal}
+.notable .choice{max-width:100%}
+.notable .choice button{min-width:0;padding-inline:11px}
+.notable .fine{margin:14px 0 8px}
+@media (max-width:359px){.notable .choice button{white-space:normal}}
 .signings .crest{width:36px;height:36px}
 .signings .num small{display:block}
 .signings .diff{width:56px;text-align:right}

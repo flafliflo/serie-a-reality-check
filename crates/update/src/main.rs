@@ -15,6 +15,7 @@ mod fetch;
 mod leagues;
 mod live;
 mod moves;
+mod notable;
 mod parse;
 mod season;
 mod squads;
@@ -131,11 +132,7 @@ fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>) ->
         Ok(Files(files))
     };
     let mut files = collect(&docs)?;
-    let changed = files.changed(rules);
-    if changed {
-        docs.season.generated_at = Some(iso(now()));
-        files = collect(&docs)?;
-    }
+    // Compare after adding the midpoint check so identical updates keep their timestamp.
     let [(_, season), (_, squads), (_, history), ..] = &files.0[..] else { unreachable!("five files") };
     let (season, squads, history): (Season, Players, History) = (parse_json(season, "season")?, parse_json(squads, "players")?, parse_json(history, "history")?);
     let settings = match saved::<Tuned>(rules, "backtest")? {
@@ -149,7 +146,17 @@ fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>) ->
         }
     };
     let (f, cv) = forecast::forecast(&history, &season, rules, &settings, forecast::DRAWS)?;
-    let p = players::project(&squads, &season, &f.matchups, &cv, rules);
+    let mut p = players::project(&squads, &season, &f.matchups, &cv, rules);
+    let extras: Option<Extras> = match extra { Some(ref raw) => Some(parse_json(raw, "extras")?), None => saved(rules, "extras")? };
+    let check = notable::refresh(rules, &season, &squads, &mut p, extras.as_ref());
+    let mut validation = serde_json::to_value(&docs.validation)?;
+    validation["notable"] = serde_json::to_value(check)?;
+    files.0.iter_mut().find(|f| f.0 == "validation").unwrap().1 = bytes(&validation)?;
+    let changed = files.changed(rules);
+    if changed {
+        docs.season.generated_at = Some(iso(now()));
+        files.0.iter_mut().find(|f| f.0 == "season").unwrap().1 = bytes(&docs.season)?;
+    }
     files.0.extend([("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]);
     files.save(rules)?;
     println!("{}: {} matches played, {} warnings. {}", rules.name, f.based_on_matches, docs.validation.warnings.len(), if changed { "The data has changed." } else { "Nothing new." });
@@ -272,8 +279,23 @@ fn watch(dir: &Path) -> Result<()> {
 fn recalculate(rules: &Rules) -> Result<()> {
     let (season, tuned): (Season, Tuned) = (load(rules, "season")?, load(rules, "backtest")?);
     let (f, cv) = forecast::forecast(&load(rules, "history")?, &season, rules, &tuned.settings, forecast::DRAWS)?;
-    let p = players::project(&load(rules, "players")?, &season, &f.matchups, &cv, rules);
-    Files(vec![("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]).save(rules)
+    let squads = load(rules, "players")?;
+    let projections = players::project(&squads, &season, &f.matchups, &cv, rules);
+    let mut files = notable_files(rules, &season, &squads, projections)?;
+    files.0.push(("forecast", numbers(&f, "forecast")?));
+    files.save(rules)
+}
+
+fn notable_files(rules: &Rules, season: &Season, squads: &Players, mut projections: model::types::Projections) -> Result<Files> {
+    let check = notable::refresh(rules, season, squads, &mut projections, saved::<Extras>(rules, "extras")?.as_ref());
+    let mut validation: Value = load(rules, "validation")?;
+    validation["notable"] = serde_json::to_value(check)?;
+    Ok(Files(vec![("validation", bytes(&validation)?), ("projections", numbers(&projections, "projections")?)]))
+}
+
+/// Replay the current player check without refitting the club forecast or contacting a source.
+fn replay_notable(rules: &Rules) -> Result<()> {
+    notable_files(rules, &load(rules, "season")?, &load(rules, "players")?, load(rules, "projections")?)?.save(rules)
 }
 
 fn tune(rules: &Rules) -> Result<()> {
@@ -294,6 +316,7 @@ fn main() -> Result<()> {
         Some("--offline") => update(Some(SERIE_A.id), true),
         Some("backtest") => each(second, tune),
         Some("forecast") => each(second, recalculate),
+        Some("notable") => each(second, replay_notable),
         Some("stats") => statistics(),
         Some("live") => watch(Path::new(second.ok_or("which directory?")?)),
         Some(id) if model::rules::by_id(id).is_some() => update(Some(id), false),

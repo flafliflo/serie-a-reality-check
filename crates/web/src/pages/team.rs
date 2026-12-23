@@ -124,6 +124,7 @@ pub fn TeamPage(id: String) -> impl IntoView {
             <p class="lead">{t!("Predicted in place {then}, now {today}. {points} points, {extra} against the prediction.", "Erwartet auf Platz {then}, jetzt {today}. {points} Punkte, {extra} zur Prognose.", "Previsto al {then}º posto, ora {today}. {points} punti, {extra} rispetto alla previsione.")}</p>
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("overview", pick("Overview", "Überblick", "Panoramica")), ("style", pick("Goals and style", "Tore und Stil", "Gol e stile")), ("squad", pick("Line-up", "Aufstellung", "Formazione"))] value=tab on_pick=move |v| tab.set(v)/>
         </header>
+        {super::notable::club(id)}
         <section class="wrap narrow tab">{move || match tab.get() {
             "style" => view! { <Style id=id/> }.into_any(),
             "squad" => view! { <Squad id=id/> }.into_any(),

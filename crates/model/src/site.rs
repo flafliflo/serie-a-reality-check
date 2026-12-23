@@ -30,6 +30,9 @@ pub struct SiteMatch {
     pub score: Option<(u8, u8)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
+    /// Highlights whose owner only lets them play on YouTube itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<String>,
     /// Exact start in UTC, once it is fixed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kickoff: Option<String>,

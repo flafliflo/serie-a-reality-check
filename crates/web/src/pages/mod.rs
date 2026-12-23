@@ -10,6 +10,7 @@ mod moments;
 mod overview;
 mod person;
 mod players;
+mod notable;
 mod season;
 mod team;
 mod transfers;

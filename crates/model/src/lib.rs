@@ -6,6 +6,7 @@ pub mod forecast;
 pub mod glance;
 pub mod math;
 pub mod players;
+pub mod notable;
 pub mod rules;
 pub mod sim;
 pub mod site;
