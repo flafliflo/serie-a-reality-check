@@ -129,6 +129,57 @@ fn Theme() -> impl IntoView {
     }
 }
 
+/// The drawing on a tab, in the lines of a 24 by 24 grid.
+fn icon(id: &str) -> &'static str {
+    match id {
+        "season" => "M4 6h16M4 12h11M4 18h7",
+        "matches" => "M4 6.500h16v13H4zM4 10.500h16M8.500 4v4M15.500 4v4",
+        "forecast" => "M4 17l5-5 4 3 7-8M15.500 7H20v4.500",
+        "players" => "M12 11.500a3.750 3.750 0 1 0 0-7.500 3.750 3.750 0 0 0 0 7.500zM4.500 20c.6-3.700 3.600-5.500 7.500-5.500s6.900 1.800 7.500 5.500",
+        _ => "M5.500 12h.01M12 12h.01M18.500 12h.01",
+    }
+}
+
+/// The tab a page belongs to.
+fn tab_of(page: &str) -> &str {
+    match page {
+        "team" => "season",
+        "match" => "matches",
+        "player" => "players",
+        page => page,
+    }
+}
+
+/// On a phone the main pages lie at the thumb, everything else under "More".
+#[component]
+fn TabBar(page: Memo<String>, menu: RwSignal<bool>) -> impl IntoView {
+    let mut tabs = nav();
+    if tabs.is_empty() {
+        return ().into_any();
+    }
+    let rest = tabs.split_off(tabs.len().min(4));
+    let more = data::ready().then(|| {
+        let mut all = rest;
+        all.push(("duel", pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")));
+        all.push(("method", pick("Method and sources", "Methode und Quellen", "Metodo e fonti")));
+        all
+    });
+    let ids: Vec<_> = more.iter().flatten().map(|x| x.0).collect();
+    let drawing = |id: &str| view! { <svg viewBox="0 0 24 24" aria-hidden="true"><path d=icon(id)/></svg> };
+    view! {
+        <nav class="tabbar" class:over=move || over(&page.get()) aria-label=pick("Main", "Hauptmenü", "Menu principale")>
+            {tabs.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (!menu.get() && tab_of(&page.get()) == id).then_some("page")>{drawing(id)}{text}</a> }).collect_view()}
+            {more.is_some().then(|| view! { <button type="button" aria-controls="more-pages" aria-expanded=move || menu.get().to_string() class:here=move || menu.get() || ids.contains(&page.get().as_str()) on:click=move |_| menu.update(|m| *m = !*m)>{drawing("more")}{pick("More", "Mehr", "Altro")}</button> })}
+        </nav>
+        {more.map(|list| view! {
+            <div class="more-pages" id="more-pages" class:shown=menu>
+                <button type="button" class="scrim" tabindex="-1" aria-label=pick("Close", "Schliessen", "Chiudi") on:click=move |_| menu.set(false)></button>
+                <nav aria-label=pick("More", "Mehr", "Altro")>{list.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav>
+            </div>
+        })}
+    }.into_any()
+}
+
 #[component]
 fn App() -> impl IntoView {
     let route = router::watch();
@@ -137,7 +188,7 @@ fn App() -> impl IntoView {
     window_event_listener(leptos::ev::keydown, move |e| {
         if e.key() == "Escape" && menu.get_untracked() {
             menu.set(false);
-            focus(".burger");
+            focus(".tabbar button");
         }
     });
     Effect::new(move |_| {
@@ -186,12 +237,11 @@ fn App() -> impl IntoView {
                     view! { <a href=move || if here { router::to("home", "") } else { router::sibling(&page.get(), id) } aria-current=here.then_some("true")>{name}</a> }
                 }).collect_view()}
             </div></nav>
-            <header class="site" class:open=menu class:over=move || over(&page.get())>
+            <header class="site" class:over=move || over(&page.get())>
                 <div class="wrap">
                     <a class="brand" href=router::at("", "home", "")><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
-                    // Before the menu for the keyboard, still last on screen.
-                    {menu_there.then(|| view! { <button type="button" class="burger" style="order:1" aria-controls="menu" aria-expanded=move || menu.get().to_string() aria-label=pick("Menu", "Menü", "Menu") on:click=move |_| menu.update(|m| *m = !*m)><i></i><i></i></button>
-                    <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{links.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav> })}
+                    {menu_there.then(|| view! {
+<nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{links.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav> })}
                     <select class="lang" aria-label=pick("Language", "Sprache", "Lingua") on:change=move |e| { set_lang(&event_target_value(&e)); set_timeout(|| focus(".lang"), std::time::Duration::ZERO); }>
                         {LANGUAGES.map(|(x, c, n)| view! { <option value=c lang=c selected=x == l>{n}</option> }).collect_view()}
                     </select>
@@ -224,6 +274,7 @@ fn App() -> impl IntoView {
                 <p>{data::cup().map(|_| view! { <a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}{data::ready().then(|| view! { <a href=router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}<a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
                 <p>{origin()}</p>
             </div></footer>
+            <TabBar page=page menu=menu/>
             <parts::TipLayer/>
         }
     }

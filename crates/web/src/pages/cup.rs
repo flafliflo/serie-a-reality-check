@@ -247,7 +247,7 @@ fn OneGame(g: &'static Game) -> impl IntoView {
         <header class="wrap opening">
             <p class="soft">{round(g.matchday)}", "{day(&g.date)}</p>
             <h1 class="sr" tabindex="-1">{title}</h1>
-            <div class="versus">{side(&g.home)}<b aria-hidden="true">{g.score.map_or("\u{2013}".into(), |(x, y)| format!("{x} \u{2013} {y}"))}</b>{side(&g.away)}</div>
+            <div class="tie">{side(&g.home)}<b aria-hidden="true">{g.score.map_or("\u{2013}".into(), |(x, y)| format!("{x} \u{2013} {y}"))}</b>{side(&g.away)}</div>
             {g.chance.map(|p| view! { <div class="narrow-box outlook">{split(p)}</div><p class="fine">{pick("Home win, draw, away win.", "Heimsieg, Remis, Auswärtssieg.", "Vittoria in casa, pari, vittoria in trasferta.")}</p> })}
         </header>
         {g.score.map(|s| view! { <section class="wrap narrow">

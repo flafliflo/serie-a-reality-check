@@ -97,6 +97,8 @@ pub fn deal(m: &Transfer) -> String {
     match m.fee {
         None => k.into(),
         Some(f) if later && f > 0. => format!("{k}, {} {}", pick("later", "später", "poi"), millions(f, m.currency)),
+        // A sum says by itself that the player was bought.
+        Some(f) if f > 0. && matches!(m.kind, TransferKind::Permanent) => millions(f, m.currency),
         Some(f) => format!("{k}, {}", millions(f, m.currency)),
     }
 }

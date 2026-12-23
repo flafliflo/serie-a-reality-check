@@ -134,8 +134,8 @@ pub fn Person(id: String) -> impl IntoView {
             <dl class="facts">
                 <div><dd>{p.apps.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{t!("of {games} games", "von {games} Spielen", "su {games} partite")}</dt></div>
                 {if keeper { p.conceded.map(|n| view! { <div><dd>{n}</dd><dt>{pick("conceded", "Gegentore", "subiti")}</dt></div> }).into_any() } else { view! { <div><dd>{p.goals.map_or("\u{2013}".into(), |a| a.to_string())}</dd><dt>{pick("goals", "Tore", "gol")}</dt></div> }.into_any() }}
-                {p.projection.rates.as_ref().map(|r| view! { <div><dd>{num(r.expected_goals, 1)}</dd><dt>{pick("predicted", "erwartet", "previsti")}</dt></div> })}
-                {diff(p).map(|d| view! { <div><dd><Diff value=d/></dd><dt>{pick("difference", "Differenz", "differenza")}</dt></div> })}
+                {p.projection.rates.as_ref().map(|r| view! { <div class="wide"><dd>{num(r.expected_goals, 1)}</dd><dt>{pick("predicted", "erwartet", "previsti")}</dt></div> })}
+                {diff(p).map(|d| view! { <div><dd><Diff value=d/></dd><dt>{pick("vs predicted", "zur Prognose", "vs previsti")}</dt></div> })}
                 {typical(p).map(|c| view! { <div><dd>{percent(c)}</dd><dt>{pick("scores per game", "trifft pro Spiel", "segna a partita")}</dt></div> })}
             </dl>
             <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=tab on_pick=move |v| tab.set(v)/>
