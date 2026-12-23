@@ -227,7 +227,7 @@ pub fn win_points(f: u8, a: u8) -> u8 {
 }
 
 /// Two Poisson counts, then the exact low-score shift between 0–0, 0–1, 1–0 and 1–1.
-fn draw_score(u: f64, v: f64, rho: f64, rng: &mut Rng) -> (u8, u8) {
+pub(crate) fn draw_score(u: f64, v: f64, rho: f64, rng: &mut Rng) -> (u8, u8) {
     let (x, y) = (rng.poisson(u), rng.poisson(v));
     let rho = feasible(rho, u, v);
     let y = if x < 2 && y < 2 {

@@ -45,6 +45,12 @@ jobs:
         if: github.event_name != 'push'
         run: cargo run --release -p update
 
+      # The leagues do not wait for the Champions League. Its files stay as they were if something fails.
+      - name: Fetch and recalculate the Champions League
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: cargo run --release -p update -- europe
+
       # Nice to have: a fault here must not hold up new results.
       - name: Fetch match statistics
         if: github.event_name != 'push'

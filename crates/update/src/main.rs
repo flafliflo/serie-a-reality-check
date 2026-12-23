@@ -10,6 +10,7 @@ mod abroad;
 mod backtest;
 mod clubs;
 mod english;
+mod europe;
 mod extras;
 mod fetch;
 mod leagues;
@@ -75,11 +76,12 @@ impl Files {
         self.0.iter().any(|(name, new)| fs::read(format!("{}/{name}.json", dir(rules))).ok().as_ref() != Some(new))
     }
 
-    fn save(mut self, rules: &Rules) -> Result<()> {
+    fn save(self, rules: &Rules) -> Result<()> { self.save_to(&dir(rules)) }
+
+    fn save_to(mut self, dir: &str) -> Result<()> {
         // The season goes last. Until then the next update starts from the old one.
         self.0.sort_by_key(|f| f.0 == "season");
-        let dir = dir(rules);
-        fs::create_dir_all(&dir)?;
+        fs::create_dir_all(dir)?;
         let paths = |name: &str| (format!("{dir}/{name}.json.new"), format!("{dir}/{name}.json"));
         for (name, content) in &self.0 {
             fs::write(paths(name).0, content)?;
@@ -313,6 +315,11 @@ fn main() -> Result<()> {
     let second = args.get(1).map(String::as_str);
     match args.first().map(String::as_str) {
         None => update(None, false),
+        Some("europe") => match &args[1..] {
+            [] => europe::run(None),
+            [flag, path] if flag == "--cache" => europe::run(Some(Path::new(path))),
+            _ => Err("usage: update europe [--cache FOLDER]".into()),
+        },
         Some("--offline") => update(Some(SERIE_A.id), true),
         Some("backtest") => each(second, tune),
         Some("forecast") => each(second, recalculate),

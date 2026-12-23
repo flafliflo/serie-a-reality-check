@@ -79,7 +79,7 @@ fn told<'a>(boxes: &'a BTreeMap<String, Vec<MatchBox>>, club: &str, day: i64) ->
 }
 
 /// Goals of a finished match as OpenLigaDB lists them, if they add up.
-fn listed(m: &Value, score: Score) -> Option<Scorers> {
+pub(crate) fn listed(m: &Value, score: Score) -> Option<Scorers> {
     let mut goals: Vec<&Value> = m["goals"].as_array()?.iter().collect();
     let total = |g: &Value| Some((g["scoreTeam1"].as_u64()?, g["scoreTeam2"].as_u64()?));
     goals.sort_by_key(|g| total(g).map(|(a, b)| a + b));

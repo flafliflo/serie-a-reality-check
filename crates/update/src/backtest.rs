@@ -27,14 +27,14 @@ fn mean(v: &[f64]) -> f64 {
 }
 
 /// Linear interpolation between the two nearest values.
-fn quantile(v: &mut [f64], q: f64) -> f64 {
+pub(crate) fn quantile(v: &mut [f64], q: f64) -> f64 {
     v.sort_by(f64::total_cmp);
     let at = q * (v.len() - 1) as f64;
     let low = v[at as usize];
     low + (v[at.ceil() as usize] - low) * at.fract()
 }
 
-fn losses(p: &Chances, y: usize) -> [f64; 3] {
+pub(crate) fn losses(p: &Chances, y: usize) -> [f64; 3] {
     let e: Vec<f64> = (0..3).map(|i| p[i] - f64::from(i == y)).collect();
     [-p[y].max(1e-15).ln(), (e[0].powi(2) + (e[0] + e[1]).powi(2)) / 2., e.iter().map(|e| e * e).sum()]
 }
