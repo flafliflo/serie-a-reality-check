@@ -29,7 +29,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
     let (_, stadium, city) = venue(&m.home);
     // Without a model of the stadium there is nothing to fly to.
     let ground = !stadium.is_empty();
-    let phase = RwSignal::new(if ground { Phase::Idle } else { Phase::Result });
+    let phase = RwSignal::new(if ground || m.video.is_some() { Phase::Idle } else { Phase::Result });
     let progress = RwSignal::new(0.);
     let player = NodeRef::<Iframe>::new();
     let skip = NodeRef::<Button>::new();
@@ -68,7 +68,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
         }
     });
     let score = m.score.map(|(x, y)| format!("{x} – {y}"));
-    let still = calm();
+    let still = calm() || !ground;
     let button = if still && video.is_some() {
         pick("Play highlights", "Highlights abspielen", "Guarda gli highlights")
     } else if still {
@@ -77,7 +77,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
         pick("Fly to the stadium", "Ins Stadion fliegen", "Vola allo stadio")
     };
     view! {
-        <header class="flight-stage dark" class:grounded=!ground>
+        <header class="flight-stage dark" class:grounded=!ground && video.is_none()>
             <h1 class="sr" tabindex="-1">{title.clone()}</h1>
             <Show when=move ||phase.get()==Phase::Idle || (phase.get()==Phase::Flying && progress.get()==0.)>
                 <div class="flight-orbit" class:flight-still=still aria-hidden="true"></div>
@@ -123,7 +123,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
         </header>
         <aside class="wrap flight-notes">
             {video.map(|v|view!{<div>
-                <Show when=move ||phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
+                <Show when=move ||ground && phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
                 <a class="link" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
             </div><p>{notice()}</p>})}
             {ground.then(||view!{<p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "

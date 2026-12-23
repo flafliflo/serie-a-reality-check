@@ -200,8 +200,8 @@ pub fn WatchGoal(open: Signal<bool>, #[prop(into)] label: String, on_press: impl
 
 pub fn notice() -> &'static str {
     pick(
-        "Official Serie A videos. They load from YouTube when you press play, and YouTube then receives your IP address. Some may be blocked in your country.",
-        "Offizielle Videos der Serie A. Sie laden erst beim Abspielen von YouTube, das dabei deine IP-Adresse erhält. Einzelne können in deinem Land gesperrt sein.",
-        "Video ufficiali della Serie A. Si caricano da YouTube solo quando li avvii, e YouTube riceve allora il tuo indirizzo IP. Alcuni potrebbero essere bloccati nel tuo Paese.",
+        "Official videos of the league and the clubs. They load from YouTube when you press play, and YouTube then receives your IP address. Some may be blocked in your country.",
+        "Offizielle Videos der Liga und der Klubs. Sie laden erst beim Abspielen von YouTube, das dabei deine IP-Adresse erhält. Einzelne können in deinem Land gesperrt sein.",
+        "Video ufficiali della lega e dei club. Si caricano da YouTube solo quando li avvii, e YouTube riceve allora il tuo indirizzo IP. Alcuni potrebbero essere bloccati nel tuo Paese.",
     )
 }

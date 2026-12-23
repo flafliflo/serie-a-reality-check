@@ -141,3 +141,42 @@ still use the old `#/` addresses, and all of them the path of Edge on Windows. `
 - **Slump:** a regular who scores far less than predicted, or whose place in the line-up is shrinking.
 - **Does not fit the style:** a signing or forward whose record at earlier clubs is much better than here, at a club whose figures (possession, shots, crosses won from corners) differ from what he had. Free data only allows a rough reading, and the page says so.
 - Checked on past seasons before it goes live: do flagged surprises and slumps move back towards the prediction more often than the rest?
+
+## Milestone: the flight as a film (target 10/10)
+
+**Where it stands.** The live flight is drawn by the browser: recognisable, but it looks like a model kit. The satellite picture is a blurred square, the roofs are plain, the crowd is dots, one moment shows only grey.
+
+**Decision.** Each ground gets one short film, made once in Blender and played as a normal video. A film may take seconds per picture, a browser has a few milliseconds. It also runs on every phone. The live drawing stays as the fallback until a ground has its film.
+
+| Way | Look | Verdict |
+|---|---|---|
+| Improve the live drawing | 6 to 7 | limited by phones |
+| Google's photorealistic 3D map | very real by day | recording is only allowed as a promotional clip of up to 30 seconds, not as part of the site; live it needs a billing account, 1000 free starts a month, then 6 dollars per 1000 |
+| **Own film from open survey data and modelling** | aim 9 to 10 | **chosen**: free, ours, may stay online |
+| AI video | unreliable | invents stadiums |
+
+**Tested on 23 December 2026 with Dortmund.** Open laser data (18 points per square metre) and an open aerial photograph (25 cm per pixel as loaded) rendered in Blender 5.3 with evening light: 5 to 7 seconds per picture at 1600 x 900. Roofs, solar panels and light look like film. Walls do not: laser data only sees from above, so facades, stands, trusses and trees have to be modelled.
+
+**The film, about 10 seconds**
+1. Earth from space, clouds, the sun on the edge of the planet.
+2. One unbroken dive through a thin cloud layer to the city at dusk, street lamps coming on.
+3. Half a circle around the ground: real roof, real facade, light spilling out.
+4. Over the edge of the roof into the bowl: stands full of people, scarves and flags in club colours, floodlight haze.
+5. The camera settles behind the halfway line; the official video starts in the same frame.
+
+**Sound:** off at first, a small button for stadium noise from a free recording.
+
+**What each ground is made of**
+- Roof and surroundings: laser data and aerial photograph where open (checked: North Rhine-Westphalia, Bavaria photograph). England has open laser data; the service refused our test for now. Italy differs by region; for San Siro nothing free was found yet.
+- Everywhere else: footprint and height from Overture Maps, roof and facade modelled from freely licensed photographs.
+- Facade, stands, crowd, trees and cars come from shared building blocks, so ground 40 is far quicker than ground 1.
+
+**Steps, each with a gate**
+1. Pilot Dortmund, complete film. Gate: the user says it is right.
+2. San Siro without laser data. Gate: recognisable at first sight next to a photograph.
+3. Building blocks, then the ten biggest grounds, then the rest, rendered at night.
+4. The site plays the film: 1080p for computers, 720p for phones, loaded only after the tap, skippable, a still picture for reduced motion. Target at most 6 MB and 2.5 MB. The whole site must stay below GitHub's limit of 1 GB.
+
+**Measures:** no picture without a subject, no visible seams, no melted walls, 30 pictures per second, starts within 1.5 seconds on a normal connection.
+
+**Risks:** modelling time per ground; rendering needs this computer on for several nights; the size of the repository.
