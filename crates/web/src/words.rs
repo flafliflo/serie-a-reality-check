@@ -3,7 +3,7 @@ use crate::analysis::{Impact, Metric};
 use crate::fmt::{num, percent, plural};
 use crate::i18n::{Lang, lang, pick};
 use crate::t;
-use model::site::{SitePlayer, Transfer, TransferKind};
+use model::site::{Currency, SitePlayer, Transfer, TransferKind};
 
 /// Italian Wikipedia uses Italian city names: Italian, English, German.
 const CITIES: [(&str, &str, &str); 34] = [
@@ -24,8 +24,30 @@ fn swap(name: &str, from: &str, to: &str) -> Option<String> {
     (edge(before.chars().next_back()) && edge(after.chars().next())).then(|| format!("{before}{to}{after}"))
 }
 
+/// English article labels are matched as complete club names, including reserve sides.
+fn english_club_name(name: &str, language: Lang) -> String {
+    const CLUBS: &[(&str, &str, &str)] = &[
+        ("Bayern Munich", "Bayern München", "Bayern Monaco"), ("Inter Milan", "Inter", "Inter"), ("AC Milan", "Milan", "Milan"),
+        ("Red Star Belgrade", "Roter Stern Belgrad", "Stella Rossa"), ("Slavia Prague", "Slavia Prag", "Slavia Praga"),
+        ("Sparta Prague", "Sparta Prag", "Sparta Praga"), ("Copenhagen", "Kopenhagen", "Copenaghen"), ("Club Brugge", "Brügge", "Bruges"),
+        ("Strasbourg", "Strassburg", "Strasburgo"), ("Red Bull Salzburg", "Salzburg", "Salisburgo"), ("Lille", "Lille", "Lilla"),
+        ("Marseille", "Marseille", "Marsiglia"), ("Lyon", "Lyon", "Lione"), ("Nice", "Nizza", "Nizza"), ("Sevilla", "Sevilla", "Siviglia"),
+        ("Basel", "Basel", "Basilea"), ("Zürich", "Zürich", "Zurigo"), ("Sporting CP", "Sporting Lissabon", "Sporting Lisbona"),
+        ("Dynamo Kyiv", "Dynamo Kiew", "Dinamo Kiev"),
+    ];
+    let base = name.strip_suffix(" II").unwrap_or(name);
+    match CLUBS.iter().find(|c| c.0 == base) {
+        Some(&(en, de, it)) => format!("{}{}", match language { Lang::En => en, Lang::De => de, Lang::It => it }, &name[base.len()..]),
+        None => name.into(),
+    }
+}
+
 pub fn club_name(name: Option<&str>) -> String {
-    let Some(name) = name else { return t!("No club", "Vereinslos", "Svincolato") };
+    let Some(name) = name else {
+        // The Italian articles leave the club out for players without a contract.
+        return if crate::data::rules().id == "serie-a" { t!("No club", "Vereinslos", "Svincolato") } else { t!("Club unspecified", "Klub nicht angegeben", "Club non indicato") };
+    };
+    if crate::data::rules().id != "serie-a" { return english_club_name(name, lang()); }
     if lang() == Lang::It {
         return name.into();
     }
@@ -45,33 +67,37 @@ pub fn position(p: Option<&str>) -> &'static str {
 fn kind(k: TransferKind) -> &'static str {
     use TransferKind::*;
     match k {
+        Promoted => pick("Promoted to the first team", "In die erste Mannschaft aufgerückt", "Promosso in prima squadra"),
+        Demoted => pick("Moved to the reserves", "In die zweite Mannschaft versetzt", "Passato alla seconda squadra"),
         Permanent => pick("Permanent", "Fester Transfer", "A titolo definitivo"),
         Bought => pick("Bought after a loan", "Nach Leihe gekauft", "Riscattato"),
-        Loan | LoanEnd => pick("Loan", "Leihe", "Prestito"),
+        LoanEnd => pick("End of loan", "Leihende", "Fine prestito"),
+        Loan => pick("Loan", "Leihe", "Prestito"),
         LoanOption => pick("Loan with option", "Leihe mit Kaufoption", "Prestito con diritto"),
         LoanObligation => pick("Loan, then a purchase", "Leihe mit Kaufpflicht", "Prestito con obbligo"),
-        Free => pick("Free agent", "Ablösefrei", "Svincolato"),
+        Free => pick("Free transfer", "Ablösefrei", "A parametro zero"),
         Released => pick("Released", "Vertrag aufgelöst", "Risoluzione"),
         Other => pick("Other", "Anderes", "Altro"),
     }
 }
 
-pub fn millions(n: f64) -> String {
+pub fn millions(n: f64, currency: Currency) -> String {
     if n == 0. {
         return t!("Free", "Gratis", "Gratis");
     }
     let s = num(n, usize::from(n.fract() != 0.));
-    t!("€{s}m", "{s}\u{a0}Mio.\u{a0}€", "{s}\u{a0}mln\u{a0}€")
+    let sign = currency.sign();
+    t!("{sign}{s}m", "{s} Mio. {sign}", "{s} mln {sign}")
 }
 
 /// The type of deal. For a loan, the sum is what a later purchase would cost.
 pub fn deal(m: &Transfer) -> String {
     let k = kind(m.kind);
-    let later = matches!(m.kind, TransferKind::Loan | TransferKind::LoanOption | TransferKind::LoanObligation);
+    let later = crate::data::rules().id == "serie-a" && matches!(m.kind, TransferKind::Loan | TransferKind::LoanOption | TransferKind::LoanObligation);
     match m.fee {
         None => k.into(),
-        Some(f) if later && f > 0. => format!("{k}, {} {}", pick("later", "später", "poi"), millions(f)),
-        Some(f) => format!("{k}, {}", millions(f)),
+        Some(f) if later && f > 0. => format!("{k}, {} {}", pick("later", "später", "poi"), millions(f, m.currency)),
+        Some(f) => format!("{k}, {}", millions(f, m.currency)),
     }
 }
 
@@ -158,6 +184,16 @@ pub fn conceded(p: &SitePlayer) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn english_clubs_match_whole_names_and_reserve_sides() {
+        assert_eq!(english_club_name("Bayern Munich II", Lang::De), "Bayern München II");
+        assert_eq!(english_club_name("Bayern Munich II", Lang::It), "Bayern Monaco II");
+        assert_eq!(english_club_name("Red Star Belgrade", Lang::En), "Red Star Belgrade");
+        assert_eq!(english_club_name("Red Star Belgrade", Lang::It), "Stella Rossa");
+        assert_eq!(english_club_name("Sporting CP", Lang::De), "Sporting Lissabon");
+        assert_eq!(english_club_name("FC Copenhagen", Lang::It), "FC Copenhagen");
+    }
 
     #[test]
     fn cities_change_only_as_whole_words() {

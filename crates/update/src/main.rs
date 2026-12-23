@@ -14,6 +14,7 @@ mod extras;
 mod fetch;
 mod leagues;
 mod live;
+mod moves;
 mod parse;
 mod season;
 mod squads;
@@ -122,10 +123,12 @@ fn previous(rules: &Rules) -> Result<season::Previous> {
 }
 
 /// Writes the new data with the forecast that follows from it.
-fn finish(rules: &Rules, mut docs: season::Documents, extra: Vec<u8>) -> Result<()> {
+fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>) -> Result<()> {
     docs.season.generated_at = saved::<Stamp>(rules, "season")?.and_then(|s| s.generated_at);
     let collect = |docs: &season::Documents| -> Result<Files> {
-        Ok(Files(vec![("season", bytes(&docs.season)?), ("players", bytes(&docs.players)?), ("history", bytes(&docs.history)?), ("validation", bytes(&docs.validation)?), ("extras", extra.clone())]))
+        let mut files = vec![("season", bytes(&docs.season)?), ("players", bytes(&docs.players)?), ("history", bytes(&docs.history)?), ("validation", bytes(&docs.validation)?)];
+        if let Some(extra) = &extra { files.push(("extras", extra.clone())); }
+        Ok(Files(files))
     };
     let mut files = collect(&docs)?;
     let changed = files.changed(rules);
@@ -166,16 +169,30 @@ fn italy(offline: bool) -> Result<()> {
             kept.ok_or(e)?
         }
     };
-    finish(&SERIE_A, docs, extra)
+    finish(&SERIE_A, docs, Some(extra))
 }
 
 fn foreign(league: &leagues::League, cache: Option<&Path>) -> Result<()> {
     let previous = previous(league.rules)?;
     let known = previous.players.prior_pages.keys().cloned().collect();
-    let inputs = fetch::abroad(&fetch::Web::new(), league, &known, cache)?;
+    let web = fetch::Web::new();
+    let inputs = fetch::abroad(&web, league, &known, cache)?;
     let lineups = saved::<model::live::Statistics>(league.rules, "statistics")?.map(|s| s.lineups).unwrap_or_default();
     let docs = abroad::documents(league, &inputs, &previous, &lineups)?;
-    finish(league.rules, docs, bytes(&Extras { transfers: vec![], careers: Default::default() })?)
+    let extra = saved::<Extras>(league.rules, "extras").and_then(|old| {
+        let before = old.map_or(0, |e| e.careers.len());
+        bytes(&moves::build(&web, league, cache, &inputs.pages, &docs.players.players, before)?)
+    });
+    let extra = match extra {
+        Ok(new) => Some(new),
+        Err(e) => {
+            println!("::warning::{}: transfers and careers could not be updated: {e}", league.rules.name);
+            if matches!(Path::new(&dir(league.rules)).join("extras.json").try_exists(), Ok(false)) {
+                Some(bytes(&Extras { transfers: vec![], careers: Default::default() })?)
+            } else { None }
+        }
+    };
+    finish(league.rules, docs, extra)
 }
 
 /// Updates every competition, or the one that is named. A failing one does not stop the others.

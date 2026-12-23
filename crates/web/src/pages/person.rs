@@ -84,6 +84,9 @@ fn CareerTable(p: &'static SitePlayer, state: RwSignal<Load>) -> impl IntoView {
         (Load::Failed, _) => view! { <p class="soft center">{pick("The career could not be loaded. Reload the page.", "Die Karriere konnte nicht geladen werden. Lade die Seite neu.", "Impossibile caricare la carriera. Ricarica la pagina.")}</p> }.into_any(),
         (Load::Ready, None) => view! { <p class="soft center">{pick("Wikipedia has no readable career table for this player.", "Wikipedia hat für diesen Spieler keine auswertbare Karrieretabelle.", "Wikipedia non ha una tabella della carriera leggibile per questo giocatore.")}</p> }.into_any(),
         (Load::Ready, Some(c)) => {
+            let wiki = if rules().id == "serie-a" { "it" } else { "en" };
+            let title = p.id.split_once(':').map_or(p.name.as_str(), |(_, title)| title);
+            let source = format!("https://{wiki}.wikipedia.org/wiki/{}", js_sys::encode_uri_component(title));
             let games: u32 = c.clubs.iter().filter_map(|s| s.apps).sum();
             let goals: u32 = c.clubs.iter().filter_map(|s| s.goals).sum();
             let most = c.clubs.iter().filter_map(|s| s.apps).max().unwrap_or(1).max(1);
@@ -94,9 +97,10 @@ fn CareerTable(p: &'static SitePlayer, state: RwSignal<Load>) -> impl IntoView {
                     let apps = count(s.apps, pick("game", "Spiel", "partita"), pick("games", "Spiele", "partite"));
                     let n = if keeper { count(s.conceded, pick("conceded", "Gegentor", "subito"), pick("conceded", "Gegentore", "subiti")) } else { count(s.goals, pick("goal", "Tor", "gol"), pick("goals", "Tore", "gol")) };
                     let years = s.years.replace('-', "\u{2013}");
-                    let years = if s.now { t!("{years} to now", "{years} bis heute", "{years} a oggi") } else { years };
+                    let years = if let Some(end) = s.years.strip_prefix('-') { t!("until {end}", "bis {end}", "fino al {end}") } else if s.now { t!("{years} to now", "{years} bis heute", "{years} a oggi") } else { years };
                     view! { <li class:now=s.now style=format!("--w:{:.1}%;animation-delay:{}ms", f64::from(s.apps.unwrap_or(0)) / f64::from(most) * 100., i * 60)><small>{years}</small><strong>{club_name(Some(&s.club))}{s.loan.then(|| view! { <small>{pick("on loan", "Leihe", "prestito")}</small> })}</strong><span>{apps}", "{n}</span><i aria-hidden="true"></i></li> }
                 }).collect_view()}</ol>
+                <p class="fine"><a href=source>{pick("Career source", "Quelle der Karrieredaten", "Fonte della carriera")}" · Wikipedia"</a></p>
             }.into_any()
         }
     }

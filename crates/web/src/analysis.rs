@@ -209,7 +209,7 @@ pub struct Newcomer {
 }
 
 pub fn newcomers() -> Vec<Newcomer> {
-    site().transfers.iter().filter(|t| t.direction == "in").filter_map(|deal| Some(Newcomer { deal, player: player(deal.player.as_deref()?)? })).collect()
+    site().transfers.iter().filter(|t| t.direction == "in" && t.kind != TransferKind::LoanEnd).filter_map(|deal| Some(Newcomer { deal, player: player(deal.player.as_deref()?)? })).collect()
 }
 
 #[derive(Clone, Copy)]

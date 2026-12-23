@@ -5,7 +5,7 @@ use std::{collections::{BTreeMap, BTreeSet}, path::Path, time::Duration};
 
 const AGENT: &str = "football-forecast-updater/2.0 (open-source static site)";
 pub const IT: &str = "https://it.wikipedia.org/w/api.php";
-const EN: &str = "https://en.wikipedia.org/w/api.php";
+pub const EN: &str = "https://en.wikipedia.org/w/api.php";
 /// The longest pause in seconds that a server may ask for.
 const PATIENCE: u64 = 120;
 
@@ -255,13 +255,13 @@ fn english(web: &Web, titles: &[String]) -> Result<Vec<Value>> {
 }
 
 /// Lead texts of player articles by requested title. Missing ones are normal for young players.
-pub fn biographies(web: &Web, titles: &[String]) -> Result<BTreeMap<String, String>> {
+pub fn biographies(web: &Web, wiki: &str, titles: &[String]) -> Result<BTreeMap<String, String>> {
     let mut found = BTreeMap::new();
     for part in titles.chunks(50) {
         let mut form = params(&[("action", "query"), ("prop", "revisions"), ("rvprop", "content"), ("rvslots", "main"), ("rvsection", "0"), ("redirects", "1"), ("titles", &part.join("|"))]);
         let (mut pages, mut moved) = (BTreeMap::new(), BTreeMap::new());
-        for _ in 0..12 {
-            let payload = web.json(IT, &form)?;
+        for step in 0..12 {
+            let payload = web.json(wiki, &form)?;
             for m in ["normalized", "redirects"].iter().filter_map(|s| payload["query"][s].as_array()).flatten() {
                 moved.insert(m["from"].as_str().unwrap_or_default().to_string(), m["to"].as_str().unwrap_or_default().to_string());
             }
@@ -269,6 +269,7 @@ pub fn biographies(web: &Web, titles: &[String]) -> Result<BTreeMap<String, Stri
             if !follow(&mut form, &payload) {
                 break;
             }
+            if step == 11 { return Err("Incomplete biography batch".into()); }
         }
         for title in part {
             let end = (0..3).fold(title, |t, _| moved.get(t).unwrap_or(t));
@@ -326,6 +327,18 @@ mod tests {
         let (web, sent, _) = scripted(vec![(200, None, json!({"error": {"code": "badvalue"}}))]);
         assert!(web.json(IT, &[]).unwrap_err().to_string().contains("badvalue"));
         assert_eq!(sent.borrow().len(), 1);
+    }
+
+    #[test]
+    fn biography_batches_keep_requested_titles() {
+        let page = json!({"title":"Final title","revisions":[{"slots":{"main":{"content":"lead"}}}]});
+        let response = json!({"query":{"normalized":[{"from":"old_title","to":"Old title"}],"redirects":[{"from":"Old title","to":"Final title"}],"pages":[page]}});
+        let (web, sent, _) = scripted(vec![(200, None, response), (200, None, json!({"query":{"pages":[]}}))]);
+        let titles: Vec<_> = std::iter::once("old_title".to_string()).chain((0..50).map(|n| format!("Player {n}"))).collect();
+        let texts = biographies(&web, EN, &titles).unwrap();
+        assert_eq!(texts.get("old_title").map(String::as_str), Some("lead"));
+        let sizes: Vec<_> = sent.borrow().iter().map(|p| p.iter().find(|(k, _)| k == "titles").unwrap().1.split('|').count()).collect();
+        assert_eq!(sizes, [50, 1]);
     }
 
     #[test]

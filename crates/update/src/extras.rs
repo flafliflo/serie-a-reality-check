@@ -84,6 +84,7 @@ fn transfers(text: &str, team: &str) -> Vec<(String, Transfer)> {
                     name: plain(&target).into(),
                     club: (!club.is_empty()).then_some(club),
                     kind: kind_of(&mode),
+                    currency: Default::default(),
                     fee,
                     player: None,
                 };
@@ -131,8 +132,26 @@ fn career(text: &str) -> Option<Career> {
     (!clubs.is_empty()).then_some(Career { born, clubs })
 }
 
-fn title_of(p: &Row) -> String {
+pub(crate) fn title_of(p: &Row) -> String {
     p.squad_target.clone().unwrap_or_else(|| p.id.split_once(':').map_or("", |i| i.1).replace('_', " "))
+}
+
+pub(crate) fn match_players(moves: Vec<(String, Transfer)>, players: &[Row]) -> Vec<Transfer> {
+    let (mut own, mut anywhere) = (HashMap::new(), HashMap::new());
+    for p in players {
+        for name in [&title_of(p), &p.name] {
+            own.entry((&p.team_id[..], key(name))).or_insert(&p.id);
+        }
+        if p.apps.is_some_and(|a| a > 0) && !p.left_club {
+            anywhere.entry(key(&title_of(p))).or_insert(&p.id);
+        }
+    }
+    moves.into_iter().map(|(target, mut m)| {
+        let here = |name: &str| own.get(&(&m.team[..], key(name)));
+        let found = if m.direction == "in" { here(&target).or_else(|| here(&m.name)) } else { anywhere.get(&key(&target)) };
+        m.player = found.map(|id| id.to_string());
+        m
+    }).collect()
 }
 
 /// Without `web` the careers of the old file stay.
@@ -144,26 +163,12 @@ pub fn build(web: Option<&Web>, pages: &[Page], players: &[Row], old: Map<Career
     if CLUBS.iter().filter(|c| moves.iter().filter(|m| m.1.team == c.id).count() < 5).count() > 3 {
         return Err("Too few transfers in more than three articles".into());
     }
-    let (mut own, mut anywhere) = (HashMap::new(), HashMap::new());
-    for p in players {
-        for name in [&title_of(p), &p.name] {
-            own.entry((&p.team_id[..], key(name))).or_insert(&p.id);
-        }
-        if p.apps.is_some_and(|a| a > 0) && !p.left_club {
-            anywhere.entry(key(&title_of(p))).or_insert(&p.id);
-        }
-    }
-    let transfers = moves.into_iter().map(|(target, mut m)| {
-        let here = |name: &str| own.get(&(&m.team[..], key(name)));
-        let found = if m.direction == "in" { here(&target).or_else(|| here(&m.name)) } else { anywhere.get(&key(&target)) };
-        m.player = found.map(|id| id.to_string());
-        m
-    }).collect();
+    let transfers = match_players(moves, players);
     let careers = match web {
         None => old,
         Some(web) => {
             let titles: BTreeSet<String> = players.iter().map(title_of).collect();
-            let texts = biographies(web, &titles.into_iter().collect::<Vec<_>>())?;
+            let texts = biographies(web, crate::fetch::IT, &titles.into_iter().collect::<Vec<_>>())?;
             let read: Map<Career> = players.iter().filter_map(|p| Some((p.id.clone(), career(texts.get(&title_of(p))?)?))).collect();
             if read.len() * 10 < old.len() * 8 {
                 return Err(format!("Only {} careers read, {} before", read.len(), old.len()).into());

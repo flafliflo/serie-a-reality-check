@@ -132,3 +132,12 @@ until their match statistics are fetched, no crests, videos and stadiums before 
 
 `tools/checks/sweep.mjs` opens pages of every competition in three languages in a headless browser and reports errors and dead links. The other scripts there
 still use the old `#/` addresses, and all of them the path of Edge on Windows. `leaguecheck.py` checks tables, players and accuracy of each competition.
+
+## Milestone: players who stand out
+
+**Goal.** After every update the site finds by itself the players worth a look, with the reason in numbers.
+
+- **Surprise:** many more goals than predicted, and unlikely to be chance (tail probability).
+- **Slump:** a regular who scores far less than predicted, or whose place in the line-up is shrinking.
+- **Does not fit the style:** a signing or forward whose record at earlier clubs is much better than here, at a club whose figures (possession, shots, crosses won from corners) differ from what he had. Free data only allows a rough reading, and the page says so.
+- Checked on past seasons before it goes live: do flagged surprises and slumps move back towards the prediction more often than the rest?

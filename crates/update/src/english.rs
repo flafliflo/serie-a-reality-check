@@ -15,7 +15,7 @@ pattern!(DATE, r"(\d{1,2})\s+([A-Z][a-z]+)\s+(\d{4})");
 pattern!(TEMPLATE_DATE, r"\{\{\s*[Ss]tart date\s*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})");
 pattern!(BREAK, r"(?i)<br\s*/?>|\n");
 
-const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+pub(crate) const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Person {
@@ -28,7 +28,7 @@ pub struct Person {
 }
 
 /// What a reader sees of a table cell.
-fn visible(cell: &str) -> String {
+pub(crate) fn visible(cell: &str) -> String {
     let parts = split(cell, "|");
     let text = parts[parts.len() - 1];
     let mut out = String::new();
@@ -53,9 +53,9 @@ fn visible(cell: &str) -> String {
         }
         let block = &rest[i..end.max(i + 2)];
         if let Some((_, shown)) = links(block).last().filter(|_| block.starts_with("[[")) {
-            out.push_str(shown);
+            out.push_str(&visible(shown));
         } else if block.starts_with("{{") {
-            let inner = split(block.trim_start_matches('{').trim_end_matches('}'), "|");
+            let inner = split(block.strip_prefix("{{").and_then(|b| b.strip_suffix("}}")).unwrap_or(""), "|");
             match inner[0].to_lowercase().as_str() {
                 "sort" | "nowrap" | "small" | "center" => out.push_str(&visible(inner[inner.len() - 1])),
                 "abbr" | "tooltip" => out.push_str(inner.get(1).unwrap_or(&"")),
@@ -68,7 +68,7 @@ fn visible(cell: &str) -> String {
     out.replace("'''", "").replace("''", "").trim().to_string()
 }
 
-fn position(cell: &str) -> Option<&'static str> {
+pub(crate) fn position(cell: &str) -> Option<&'static str> {
     Some(match visible(cell).to_uppercase().split(|c: char| !c.is_ascii_alphabetic()).find(|w| !w.is_empty())? {
         "GK" | "GOALKEEPER" => "GK",
         "DF" | "CB" | "RB" | "LB" | "WB" | "RWB" | "LWB" | "FB" | "DEFENDER" => "DF",
@@ -79,7 +79,7 @@ fn position(cell: &str) -> Option<&'static str> {
 }
 
 /// Article title of the player in a cell.
-fn person(cell: &str) -> Option<String> {
+pub(crate) fn person(cell: &str) -> Option<String> {
     if let Some(t) = templates(cell, "sortname").first() {
         let link = t.args.get(2).filter(|a| !a.is_empty()).copied().unwrap_or(t.get("link"));
         if !link.is_empty() {
@@ -129,36 +129,44 @@ fn gone_before(text: &str, at: usize) -> bool {
     GONE.is_match(&text[start..at])
 }
 
-struct Cell<'a> {
-    raw: &'a str,
-    head: bool,
+#[derive(Clone, Copy)]
+pub(crate) struct Cell<'a> {
+    pub(crate) raw: &'a str,
+    pub(crate) head: bool,
 }
 
 impl Cell<'_> {
-    fn span(&self, kind: &str) -> usize {
+    pub(crate) fn span(&self, kind: &str) -> usize {
         let parts = split(self.raw, "|");
-        if parts.len() < 2 {
+        if parts.len() < 2 && !self.raw.starts_with("rowspan") {
             return 1;
         }
         SPAN.captures_iter(parts[0]).find(|c| c[1].eq_ignore_ascii_case(kind)).and_then(|c| c[2].parse().ok()).unwrap_or(1)
     }
 }
 
+pub(crate) struct Table<'a> {
+    pub(crate) caption: &'a str,
+    pub(crate) rows: Vec<Vec<Cell<'a>>>,
+}
+
 /// Rows of every table, in the order of the text.
-fn tables(text: &str) -> Vec<Vec<Vec<Cell<'_>>>> {
-    let (mut done, mut open) = (vec![], Vec::<Vec<Vec<Cell>>>::new());
+pub(crate) fn tables(text: &str) -> Vec<Table<'_>> {
+    let (mut done, mut open) = (vec![], Vec::<Table>::new());
     for line in split(text, "\n") {
         if line.starts_with("{|") {
-            open.push(vec![vec![]]);
+            open.push(Table { caption: "", rows: vec![vec![]] });
         } else if line.starts_with("|}") {
             done.extend(open.pop());
         } else if let Some(table) = open.last_mut() {
             if line.starts_with("|-") {
-                table.push(vec![]);
-            } else if line.starts_with("|+") {
+                table.rows.push(vec![]);
+            } else if let Some(caption) = line.strip_prefix("|+") {
+                table.caption = caption;
             } else if let Some((head, rest)) = line.strip_prefix('!').map(|r| (true, r)).or_else(|| line.strip_prefix('|').map(|r| (false, r))) {
-                let row = table.last_mut().expect("a table starts with a row");
+                let row = table.rows.last_mut().expect("a table starts with a row");
                 // "!!" also separates heading cells inside an ordinary row.
+                let rest = if head { rest.trim_start_matches('!') } else { rest };
                 for part in split(rest, "||").into_iter().flat_map(|p| split(p, "!!")) {
                     row.push(Cell { raw: part, head });
                 }
@@ -168,36 +176,41 @@ fn tables(text: &str) -> Vec<Vec<Vec<Cell<'_>>>> {
     done
 }
 
-/// Headings above every column, from the top row down.
-fn columns(rows: &[Vec<Cell>]) -> Vec<Vec<String>> {
-    let mut grid: Vec<Vec<Option<String>>> = vec![];
+/// Expand merged cells so each row can use the same column indices.
+pub(crate) fn grid<'a>(rows: &[Vec<Cell<'a>>]) -> Vec<Vec<Option<Cell<'a>>>> {
+    let mut grid = vec![Vec::new(); rows.len()];
     for (r, row) in rows.iter().enumerate() {
-        let mut c = 0;
+        let mut x = 0;
         for cell in row {
-            while grid.get(c).is_some_and(|col| col.get(r).is_some_and(Option::is_some)) {
-                c += 1;
+            while grid[r].get(x).is_some_and(Option::is_some) { x += 1; }
+            let width = cell.span("col").clamp(1, 100);
+            for line in grid.iter_mut().skip(r).take(cell.span("row").max(1)) {
+                line.resize(line.len().max(x + width), None);
+                line[x..x + width].fill(Some(*cell));
             }
-            for x in c..c + cell.span("col") {
-                if grid.len() <= x {
-                    grid.resize(x + 1, vec![]);
-                }
-                for y in r..r + cell.span("row") {
-                    if grid[x].len() <= y {
-                        grid[x].resize(y + 1, None);
-                    }
-                    let (seen, raw) = (visible(cell.raw), cell.raw.to_lowercase());
-                    grid[x][y] = Some(if raw.contains("goal") && !raw.contains("goalkeep") { format!("{seen}#goals") } else { seen });
-                }
-            }
-            c += cell.span("col");
+            x += width;
         }
     }
-    grid.into_iter().map(|c| c.into_iter().flatten().collect()).collect()
+    grid
+}
+
+fn columns(rows: &[Vec<Cell>]) -> Vec<Vec<String>> {
+    let mut cols: Vec<Vec<String>> = vec![];
+    for row in grid(rows) {
+        cols.resize_with(cols.len().max(row.len()), Vec::new);
+        for (col, cell) in cols.iter_mut().zip(row) {
+            if let Some(cell) = cell {
+                let (seen, raw) = (visible(cell.raw), cell.raw.to_lowercase());
+                col.push(if raw.contains("goal") && !raw.contains("goalkeep") { format!("{seen}#goals") } else { seen });
+            }
+        }
+    }
+    cols
 }
 
 fn from_table(text: &str, leagues: &[&str]) -> Vec<Person> {
     for table in tables(text) {
-        let rows: Vec<&Vec<Cell>> = table.iter().filter(|r| !r.is_empty()).collect();
+        let rows: Vec<&Vec<Cell>> = table.rows.iter().filter(|r| !r.is_empty()).collect();
         let first = rows.iter().position(|r| !r.iter().all(|c| c.head)).unwrap_or(rows.len());
         let heads: Vec<Vec<Cell>> = rows[..first].iter().map(|r| r.iter().map(|c| Cell { raw: c.raw, head: true }).collect()).collect();
         let columns = columns(&heads);

@@ -89,6 +89,27 @@ pub enum TransferKind {
     Released,
     Other,
     LoanEnd,
+    Promoted,
+    Demoted,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+pub enum Currency {
+    #[default]
+    EUR,
+    GBP,
+}
+
+impl Currency {
+    pub fn for_league(id: &str) -> Self {
+        if id == "premier-league" { Self::GBP } else { Self::EUR }
+    }
+
+    fn euro(&self) -> bool { *self == Self::EUR }
+
+    pub fn sign(self) -> &'static str {
+        match self { Self::EUR => "€", Self::GBP => "£" }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -100,6 +121,8 @@ pub struct Transfer {
     pub name: String,
     pub club: Option<String>,
     pub kind: TransferKind,
+    #[serde(default, skip_serializing_if = "Currency::euro")]
+    pub currency: Currency,
     pub fee: Option<f64>,
     pub player: Option<String>,
 }

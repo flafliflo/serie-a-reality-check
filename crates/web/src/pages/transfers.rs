@@ -7,7 +7,7 @@ use crate::router::href;
 use crate::t;
 use crate::words::{club_name, deal, impact as verdict, millions, paid};
 use leptos::prelude::*;
-use model::site::TransferKind;
+use model::site::{Currency, TransferKind};
 
 #[component]
 pub fn Transfers() -> impl IntoView {
@@ -29,13 +29,19 @@ pub fn Transfers() -> impl IntoView {
         }
         None => view! { <h1 tabindex="-1">{pick("Transfers.", "Transfers.", "Mercato.")}</h1> }.into_any(),
     };
+    let currency = Currency::for_league(crate::data::rules().id);
     let sort = RwSignal::new("hits");
     let limit = RwSignal::new(10usize);
+    let ranked = fresh.with_value(|v| v.iter().filter(|n| n.deal.currency == currency && paid(n.deal).is_some()).count());
+    let shown_count = move || if sort.get() == "fee" { ranked } else { fresh.with_value(Vec::len) };
     let rows = move || {
         let mut v = fresh.with_value(Clone::clone);
         match sort.get() {
             "flops" => v.sort_by(|a, b| diff(a.player).unwrap_or(99.).total_cmp(&diff(b.player).unwrap_or(99.))),
-            "fee" => v.sort_by(|a, b| paid(b.deal).unwrap_or(-1.).total_cmp(&paid(a.deal).unwrap_or(-1.))),
+            "fee" => {
+                v.retain(|n| n.deal.currency == currency && paid(n.deal).is_some());
+                v.sort_by(|a, b| paid(b.deal).unwrap_or(-1.).total_cmp(&paid(a.deal).unwrap_or(-1.)));
+            }
             _ => {}
         }
         v.into_iter().take(limit.get()).map(|Newcomer { deal: m, player: p }| view! {
@@ -48,13 +54,13 @@ pub fn Transfers() -> impl IntoView {
         let mut v: Vec<_> = ids().map(|id| {
             let goals: u32 = fresh.with_value(|f| f.iter().filter(|n| n.player.team == id).filter_map(|n| n.player.goals).sum());
             let all: u32 = db().profiles[id].scored_by.iter().sum();
-            let sum = |way: &str| site().transfers.iter().filter(|m| m.team == id && m.direction == way).filter_map(paid).sum::<f64>();
+            let sum = |way: &str| site().transfers.iter().filter(|m| m.currency == currency && m.team == id && m.direction == way).filter_map(paid).sum::<f64>();
             (id, goals, f64::from(goals) / f64::from(all.max(1)), sum("in"), sum("out"))
         }).collect();
         v.sort_by(|a, b| b.2.total_cmp(&a.2));
         v
     };
-    let money = |n: f64| if n > 0. { millions(n) } else { "\u{2013}".into() };
+    let money = move |n: f64| if n > 0. { millions(n, currency) } else { "\u{2013}".into() };
     view! {
         <header class="wrap opening">
             {heading}
@@ -62,12 +68,12 @@ pub fn Transfers() -> impl IntoView {
         </header>
         <section class="wrap narrow">
             <ol class="signings">{rows}</ol>
-            <p class="center"><button type="button" class="pill quiet" hidden=move || fresh.with_value(Vec::len) <= limit.get() on:click=move |_| limit.update(|l| *l += 30)>{pick("Show more", "Mehr anzeigen", "Mostra altri")}</button></p>
+            <p class="center"><button type="button" class="pill quiet" hidden=move || shown_count() <= limit.get() on:click=move |_| limit.update(|l| *l += 30)>{pick("Show more", "Mehr anzeigen", "Mostra altri")}</button></p>
             <details class="more-block"><summary>{pick("Which clubs profit most", "Welche Klubs am meisten profitieren", "Quali club ci guadagnano di più")}</summary>
                 <table><thead><tr><th scope="col">{pick("Club", "Klub", "Club")}</th><th scope="col" class="num">{pick("Goals by new players", "Tore der Neuen", "Gol dei nuovi")}</th><th scope="col" class="num wide">{pick("Known spending", "Bekannte Ausgaben", "Spese note")}</th><th scope="col" class="num wide">{pick("Known income", "Bekannte Einnahmen", "Entrate note")}</th></tr></thead>
                 <tbody>{balance.into_iter().map(|(id, goals, share, spent, earned)| view! { <tr><th scope="row"><ClubLink id=id/></th><td class="num">{goals}" "<small>{percent(share)}</small></td><td class="num wide">{money(spent)}</td><td class="num wide">{money(earned)}</td></tr> }).collect_view()}</tbody></table>
             </details>
-            <p class="fine">{pick("Only fees that Wikipedia states. Market values and rumours come from providers that do not allow reuse.", "Nur Ablösen, die Wikipedia nennt. Marktwerte und Gerüchte stammen von Anbietern, die eine Weiterverwendung nicht erlauben.", "Solo le cifre indicate da Wikipedia. Valori di mercato e voci vengono da fornitori che non ne permettono il riutilizzo.")}</p>
+            <p class="fine">{let sign = currency.sign(); t!("Totals and fee rankings include only known permanent transfer fees in {sign}.", "Summen und Rangliste berücksichtigen nur bekannte Ablösen für feste Transfers in {sign}.", "Totali e classifica includono solo importi noti in {sign} per trasferimenti definitivi.")}</p>
         </section>
     }
 }
