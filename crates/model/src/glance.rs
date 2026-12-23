@@ -113,6 +113,8 @@ pub fn glance(site: &Site, slugs: &Slugs) -> Option<Glance> {
         leader: place(now.first()?.id, now.first()?.points.into())?,
         favourite: place(favourite, site.forecast.current.teams[favourite].title)?,
         surprise: place(surprise, site.forecast.performance[surprise].diff)?,
+        titles: by_title(site).into_iter().map(|id| (id.to_string(), site.forecast.current.teams[id].title)).filter(|t| t.1 >= 0.005).collect(),
+        draws: site.forecast.draws,
         next,
     })
 }

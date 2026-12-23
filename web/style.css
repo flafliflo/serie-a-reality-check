@@ -210,6 +210,89 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
 .narrow-box{width:min(480px,100%)}
 
+/* Opening of the front page. Without the journey its parts stand below each other. */
+.journey{position:relative;margin-top:calc(var(--nav)*-1);overflow:clip}
+.journey+.hero{margin-top:0}
+.journey-stage{width:min(1120px,87.5%);margin-inline:auto;padding-block:calc(var(--nav) + 88px) 88px;display:grid;justify-items:center;text-align:center}
+.journey canvas,.ahead,.expected,.arrival{display:none}
+.tell{display:grid;gap:18px;justify-items:center}
+.tell:not(.first){margin-top:var(--gap)}
+.tell h1{font-size:clamp(44px,7vw,104px)}
+.tell p{max-width:34em;color:#a1a1a6;font-size:clamp(17px,1.5vw,21px);line-height:1.4;text-wrap:pretty}
+.count{font-variant-numeric:tabular-nums}
+.champions{display:flex;flex-wrap:wrap;justify-content:center;gap:24px;margin-top:40px}
+.champions li{display:grid;justify-items:center;width:92px;gap:3px;font-size:13px;color:#a1a1a6}
+.champions .crest{width:38px;height:38px}
+.champions b{color:#f5f5f7;font-size:20px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.actual{margin-top:40px;columns:2;column-gap:56px;text-align:left}
+.actual li{display:flex;align-items:center;gap:10px;padding:5px 0;break-inside:avoid;white-space:nowrap}
+.actual i{font-style:normal;font-size:.9em;font-variant-numeric:tabular-nums}
+.actual .up{color:#2997ff}.actual .down{color:#f0733a}
+.worlds{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:40px}
+.worlds a{display:grid;gap:1px;min-width:200px;padding:10px 16px;border-radius:16px;background:#1d1d1f}
+.worlds strong{font-size:22px;line-height:1.25;letter-spacing:-.02em;font-weight:600}
+.worlds span{font-size:14px;color:#a1a1a6}
+
+.playing{height:620svh;overflow:visible;display:flex;flex-direction:column}
+.playing .journey-stage{position:sticky;top:0;width:auto;margin:0;height:100svh;padding:0;display:block;overflow:hidden;text-align:left}
+.playing canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+.playing .ahead{display:block;position:sticky;z-index:4;bottom:max(20px,env(safe-area-inset-bottom));align-self:flex-end;margin:auto 6.25% 20px;min-height:44px;padding:0 18px;border-radius:980px;background:#ffffff24;font-size:15px;transition:background .2s,opacity .3s,visibility .3s}
+.playing .ahead:hover{background:#ffffff3d}
+.playing .ahead.done{opacity:0;visibility:hidden}
+.playing .tell{position:absolute;z-index:2;top:calc(var(--nav) + 7svh);left:6.25%;right:6.25%;margin:0;justify-items:start;pointer-events:none}
+.playing .tell:not(.first),.playing :is(.champions,.expected,.actual,.worlds){visibility:hidden}
+.playing .first{inset-block:var(--nav) 0;align-content:center;right:auto;width:min(50vw,820px)}
+.playing .first h1{font-size:clamp(40px,min(7vw,15svh),104px)}
+.playing :is(.champions,.expected,.actual,.worlds){display:block;position:absolute;inset:0;margin:0;pointer-events:none}
+.playing .champions li,.playing .worlds li{position:absolute;top:0;left:0;margin-left:-46px;text-align:center}
+.playing :is(.expected,.actual){inset:0 auto auto 0;width:0;height:0;columns:auto}
+.playing :is(.expected,.actual) li{position:absolute;top:calc(var(--n)*var(--step));translate:0 -50%;display:flex;gap:8px;padding:0;white-space:nowrap;font-size:clamp(11px,calc(var(--step)*.42),15px)}
+.playing .expected li{right:10px}.playing .actual li{left:10px}
+.playing :is(.expected,.actual) .crest{width:calc(var(--step)*.8);height:calc(var(--step)*.8)}
+.playing .worlds li{width:220px;margin-left:-110px}
+.playing .worlds a{min-width:0;min-height:56px;padding:6px 14px;background:none;pointer-events:auto;transition:background .2s}
+.playing .worlds a:hover{background:#ffffff1f}
+.playing .arrival{display:block;visibility:hidden;position:absolute;z-index:5;right:6.25%;inset-block:calc(var(--nav) + 12px) 12px;margin-block:auto;height:fit-content;width:min(420px,87.5%);max-height:calc(100svh - var(--nav) - 24px);overflow:auto;padding:26px;border-radius:28px;background:#161618d9;-webkit-backdrop-filter:saturate(150%) blur(24px);backdrop-filter:saturate(150%) blur(24px)}
+.arrival h2{font-size:34px}.arrival h2:focus{outline:0}
+.arrival dl{display:grid;gap:10px;margin:18px 0}
+.arrival dl div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.arrival dt{color:#a1a1a6;font-size:15px}
+.arrival dd{display:flex;align-items:center;gap:8px}
+.arrival b{font-weight:600;font-variant-numeric:tabular-nums}
+.arrival .outlook.tile{padding:18px;background:#000}
+.arrival>p{display:flex;gap:10px;margin-top:18px}
+.arrival .pill{flex:1;text-align:center}
+.arrival button{min-height:44px;padding:0 20px;border-radius:980px;background:#ffffff24}
+@media (min-aspect-ratio:9/10){.playing .beside{inset-block:var(--nav) 0;align-content:center;right:auto;width:min(29vw,440px)}.playing .beside h2{font-size:clamp(28px,3.6vw,52px)}}
+@media (max-aspect-ratio:9/10){
+  .playing .tell{gap:10px;top:calc(var(--nav) + 4svh)}
+  .playing .first{inset-block:calc(var(--nav) + 40px) auto;width:auto;right:6.25%}
+  .playing .tell p{font-size:16px}
+  .playing .champions li{width:60px;margin-left:-30px;font-size:11px}
+  .playing .champions .crest{width:28px;height:28px}.playing .champions b{font-size:14px}
+  .playing .worlds a{min-height:48px;padding:2px 12px}.playing .worlds strong{font-size:19px}
+  .playing .arrival{right:16px;left:16px;width:auto;inset-block:auto max(16px,env(safe-area-inset-bottom));padding:20px}
+  .arrival h2{font-size:28px}.arrival dl{gap:7px;margin:12px 0}
+}
+@media (max-width:734px){.actual{columns:1}.playing .ahead{align-self:center}}
+/* Low screens: phones with the browser's bars, and phones held sideways. */
+@media (max-aspect-ratio:9/10) and (max-height:700px){
+  .playing .tell{top:calc(var(--nav) + 14px)}
+  .playing .tell h2{font-size:24px}
+  .playing .beside p,.playing .worlds span{display:none}
+  .playing .first{inset-block:calc(var(--nav) + 26px) auto}
+  .playing .champions li{font-size:0}
+  .playing .arrival{padding:16px 18px}.arrival h2{font-size:24px}.arrival .outlook.tile{padding:14px}.arrival>p{margin-top:12px}
+  .arrival .pill,.arrival button{padding-inline:12px;font-size:15px;white-space:nowrap}
+}
+@media (min-aspect-ratio:9/10) and (max-height:500px){
+  .playing .ahead,.playing .arrival .outlook{display:none}
+  .playing .tell{top:calc(var(--nav) + 8px)}.playing .tell h2{font-size:24px}
+  .playing .beside,.playing .first{top:var(--nav)}
+  .playing .champions li{font-size:0}.playing .champions .crest{width:24px;height:24px}.playing .champions b{font-size:13px}
+  .playing .arrival{padding:18px 22px}.arrival h2{font-size:26px}
+}
+
 /* Opening film */
 .hero{position:relative;background:#000;color:#f5f5f7;color-scheme:dark;overflow:clip;margin-top:calc(var(--nav)*-1);min-height:100svh;display:grid;grid-template-rows:1fr auto auto}
 .screen{position:absolute;inset:0}

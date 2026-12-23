@@ -7,6 +7,7 @@ mod matches;
 mod match_stage;
 mod method;
 mod moments;
+mod opening;
 mod overview;
 mod person;
 mod players;

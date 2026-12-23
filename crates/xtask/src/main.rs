@@ -138,6 +138,13 @@ fn build(quick: bool) -> Result<()> {
     let js = store("app", "js", output.js().as_bytes())?;
     let css = store("style", "css", &fs::read("web/style.css")?)?;
     fs::remove_file(dist.join("style.css"))?;
+    let script = fs::read_to_string("web/opening/opening.js")?;
+    if !script.contains("'./libraries.js'") {
+        return Err("opening.js does not import its libraries".into());
+    }
+    let libraries = store("libraries", "js", &fs::read("web/opening/libraries.js")?)?;
+    let opening = store("opening", "js", script.replace("./libraries.js", &format!("./{libraries}")).as_bytes())?;
+    fs::remove_dir_all(dist.join("opening"))?;
 
     // Every page knows the files of every competition; the front page is the one without a name.
     let mut files: Map<Map<String>> = Map::new();
@@ -154,7 +161,7 @@ fn build(quick: bool) -> Result<()> {
         leagues.push(pages::League { rules, site, slugs, glance });
     }
     let glances: Vec<&Glance> = leagues.iter().map(|l| &l.glance).collect();
-    files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?))]));
+    files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?)), ("opening".into(), format!("./{opening}"))]));
 
     let mut template = fs::read_to_string("web/index.html")?;
     for (mark, value) in [("{{base}}", BASE), ("{{origin}}", ORIGIN), ("{{css}}", &css), ("{{js}}", &js), ("{{wasm}}", &wasm), ("{{files}}", &serde_json::to_string(&files)?)] {
@@ -239,5 +246,31 @@ fn main() -> Result<()> {
         Some("build") => build(std::env::args().any(|a| a == "quick")),
         Some("serve") => serve(),
         _ => Err("use `build`, `build quick` or `serve`".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The front page must say the same as the pages of each league.
+    #[test]
+    fn the_front_page_equals_the_forecasts() {
+        std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        for rules in LEAGUES {
+            let (site, _) = site_data(rules).unwrap();
+            let slugs = Slugs::new(&site);
+            let shown = glance(&site, &slugs).unwrap();
+            let teams = &site.forecast.current.teams;
+            assert_eq!(shown.draws, site.forecast.draws);
+            assert_eq!(shown.titles.len(), teams.values().filter(|t| t.title >= 0.005).count(), "{}", rules.id);
+            assert!(shown.titles.iter().all(|(id, chance)| teams[id].title == *chance));
+            assert!(shown.titles.is_sorted_by(|a, b| a.1 >= b.1));
+            let sum: f64 = shown.titles.iter().map(|t| t.1).sum();
+            assert!(sum > 0.9 && sum < 1.0001, "{}: {sum}", rules.id);
+            let mut places: Vec<_> = shown.clubs.iter().map(|c| c.value as usize).collect();
+            places.sort_unstable();
+            assert!(places.into_iter().eq(1..=rules.clubs), "{}", rules.id);
+        }
     }
 }

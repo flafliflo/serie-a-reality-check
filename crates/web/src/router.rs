@@ -171,6 +171,20 @@ fn leave() {
     LEFT.with_borrow_mut(|l| l.insert(SHOWN.with_borrow(Clone::clone), y));
 }
 
+/// Notes the place on the page in the browser's history, for coming back after the site was loaded anew.
+fn note() {
+    if let (Ok(h), Ok(y)) = (window().history(), window().scroll_y()) {
+        let _ = h.replace_state(&y.into(), "");
+    }
+}
+
+/// Goes back to the place noted in the history, once the page is drawn.
+pub fn resume() {
+    if let Some(y) = window().history().and_then(|h| h.state()).ok().and_then(|s| s.as_f64()) {
+        window().scroll_to_with_x_and_y(0., y);
+    }
+}
+
 /// A link of this site under the pointer or the focus, and its address.
 fn link(e: &web_sys::Event) -> Option<(web_sys::Element, String)> {
     let link = e.target()?.dyn_into::<web_sys::Element>().ok()?.closest("a[href]").ok().flatten()?;
@@ -248,7 +262,10 @@ pub fn watch() -> RwSignal<Route> {
                 write(&url, url != address_bar());
                 arrive(route, 0.);
             }
-            Some((link, _)) => depart(&link),
+            Some((link, _)) => {
+                note();
+                depart(&link);
+            }
             None => {}
         }
     });
@@ -256,6 +273,8 @@ pub fn watch() -> RwSignal<Route> {
         let aimed = window_event_listener_untyped(aim, |e| if let Some((_, url)) = link(&e) { prepare(&url) });
         on_cleanup(move || aimed.remove());
     }
+    let hidden = window_event_listener_untyped("pagehide", |_| note());
+    on_cleanup(move || hidden.remove());
     let shown = window_event_listener_untyped("pageshow", |_| stay());
     on_cleanup(move || shown.remove());
     on_cleanup(move || clicks.remove());

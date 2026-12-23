@@ -3,7 +3,7 @@ use crate::buzz::highlight;
 use crate::clips::{Kind, Reel};
 use crate::data::{latest, name, next_round, now, perf, predicted_order, rank_now, rules, site};
 use crate::fmt::{ordinal, percent, signed};
-use crate::hero::{Hero, Table};
+use crate::hero::Hero;
 use crate::i18n::{article, pick, the_title};
 use crate::parts::Crest;
 use crate::router::{href, to};
@@ -19,13 +19,13 @@ pub fn Home() -> impl IntoView {
     let extra = signed(perf(best).diff, 0);
     let race = model::glance::by_title(site());
     let league = rules().name;
-    let table = Table { league, clubs: predicted_order().into_iter().enumerate().map(|(then, id)| (id, then, rank_now(id) - 1)).collect() };
+    let clubs = predicted_order().into_iter().enumerate().map(|(then, id)| (id, then, rank_now(id) - 1)).collect();
     let what = t!("The {league}, forecast before the season. After every matchday you see which clubs and players are beating expectations.", "Die {league}, vor der Saison vorausgerechnet. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} prevista prima del via. Dopo ogni giornata vedi quali club e giocatori superano le attese.");
     let title = the_title();
     let top = highlight(&next_round());
     let played = latest();
     view! {
-        <Hero tables=vec![table] what=what>
+        <Hero clubs=clubs what=what>
             <a class="pill" href=to("season", "")>{pick("See the season", "Saison ansehen", "Guarda la stagione")}</a><a class="more" href=to("forecast", "")>{pick("How it will end", "Wie sie ausgeht", "Come finirà")}</a>
         </Hero>
         {top.map(|m| view! { <Showdown id=&m.id home=true/> })}

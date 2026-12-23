@@ -1,19 +1,19 @@
 //! All competitions at a glance.
 use crate::data::glances;
 use crate::fmt::{day, num, percent, signed};
-use crate::hero::{Hero, Table};
+use crate::hero::Films;
 use crate::i18n::{lang, pick};
 use crate::parts::Crest;
-use crate::router::{at, leagues};
+use crate::router::at;
 use crate::t;
 use leptos::prelude::*;
 use model::site::{Glance, NextGame, Place};
 
-fn club(p: &'static Place) -> &'static str {
+pub fn club(p: &'static Place) -> &'static str {
     model::text::club(&p.id, &p.name, lang() as usize)
 }
 
-fn league(g: &Glance) -> &'static str {
+pub fn league(g: &Glance) -> &'static str {
     model::rules::by_id(&g.league).map_or("", |r| r.name)
 }
 
@@ -53,11 +53,9 @@ fn League(g: &'static Glance) -> impl IntoView {
 
 #[component]
 pub fn Overview() -> impl IntoView {
-    let tables = glances().iter().map(|g| Table { league: league(g), clubs: g.clubs.iter().enumerate().map(|(then, p)| (p.id.as_str(), then, p.value as usize - 1)).collect() }).collect();
     view! {
-        <Hero tables=tables what=pick("This site forecasts Europe\u{2019}s big leagues and shows after every matchday which clubs and players are beating expectations.", "Diese Website rechnet grosse europäische Ligen voraus und zeigt nach jedem Spieltag, welche Klubs und Spieler die Erwartung schlagen.", "Questo sito prevede i grandi campionati europei e dopo ogni giornata mostra quali club e giocatori superano le attese.")>
-            {leagues().map(|r| view! { <a class="pill" href=at(r.id, "home", "")>{r.name}</a> }).collect_view()}
-        </Hero>
+        <super::opening::Opening/>
+        <Films/>
         {glances().iter().map(|g| view! { <League g=g/> }).collect_view()}
     }
 }

@@ -108,3 +108,8 @@ Photos from Wikimedia Commons, cropped and resized. The cropped versions keep th
 - `tour/UDI-3.webp`: [Udine from above](https://commons.wikimedia.org/wiki/File:Udine%2C_veduta_dal_Castello.jpg), Marchetto da Trieste, CC BY-SA 4.0
 
 The font is [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1, see [fonts/LICENSE.txt](fonts/LICENSE.txt).
+
+## Code of others
+
+The opening of the front page uses [three.js](https://threejs.org) 0.188.0 (MIT licence) and [GSAP](https://gsap.com) 3.15.1 with ScrollTrigger
+(standard "no charge" licence, <https://gsap.com/standard-license/>). Both are in `web/opening/libraries.js`, made smaller with esbuild; the licence texts are at its top.

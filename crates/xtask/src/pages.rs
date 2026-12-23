@@ -342,12 +342,13 @@ fn front(leagues: &[League], lang: usize) -> Page {
         let w = Writer { l, lang };
         format!("<h2>{}</h2>\n{}", link(&w.url("home", ""), l.rules.name), w.news())
     }).collect();
-    let heading = ["Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?"][lang];
+    let heading = ["Football, measured anew.", "Fussball, neu gemessen.", "Il calcio, con un altro metro."][lang];
+    let what = ["Forecasts, tables and goals from Europe\u{2019}s big leagues. See who is doing better than expected and who is not.", "Prognosen, Tabellen und Tore aus Europas grossen Ligen. Du siehst, wer besser ist als erwartet und wer nicht.", "Previsioni, classifiche e gol dei grandi campionati europei. Scopri chi fa meglio del previsto e chi no."][lang];
     let description = say!(lang, "Football against the prediction: {names}. Which clubs and players are beating it and how the season is likely to end.", "Fussball gegen die Prognose: {names}. Welche Klubs und Spieler besser sind und wie die Saison wohl endet.", "Il calcio contro la previsione: {names}. Quali club e giocatori fanno meglio e come finirà probabilmente la stagione.");
     Page {
         league: String::new(), lang, urls: [0, 1, 2].map(|l| path(l, "", "home", &[])), other: None, listed: true,
-        title: format!("Calciometro: {heading}"),
-        text: format!("<h1>{heading}</h1>\n<p>{}</p>\n{body}", escape(&description)),
+        title: say!(lang, "Calciometro: forecasts for {names}", "Calciometro: Prognosen für {names}", "Calciometro: previsioni per {names}"),
+        text: format!("<h1>{heading}</h1>\n<p>{}</p>\n{body}", escape(what)),
         description,
         data: vec![json!({"@context": "https://schema.org", "@type": "WebSite", "name": "Calciometro", "url": format!("{ORIGIN}{BASE}")})],
         updated: leagues.iter().filter_map(|l| l.site.updated.get(..10)).max().unwrap_or_default().into(),

@@ -1,4 +1,4 @@
-//! Opening scene: first what this site is, then real shots, one after the other.
+//! Real shots, one after the other. On the page of a competition an introduction says first what the site is.
 //! Each shot stops at the kick, shows the odds and plays on.
 use crate::browser::calm;
 use crate::fmt::num;
@@ -17,8 +17,6 @@ const REST: u64 = 2800;
 /// The introduction: when the crests move to their real places, and when the films begin.
 const MOVE: u64 = 2400;
 const INTRO: u64 = 8500;
-/// How long each table stays when several competitions take turns.
-const TURN: u64 = 5200;
 /// How long before its start a film is fetched.
 const AHEAD: u64 = 4000;
 const N: usize = SHOTS.len();
@@ -29,12 +27,6 @@ enum Phase {
     Odds,
     Flight,
     Net,
-}
-
-/// A competition in the introduction: its name, then each club with its predicted place and the one of today, from 0.
-pub struct Table {
-    pub league: &'static str,
-    pub clubs: Vec<(&'static str, usize, usize)>,
 }
 
 #[derive(Clone, Copy)]
@@ -48,13 +40,11 @@ struct Player {
     auto: RwSignal<bool>,
     /// Counts starts, so that whatever an older start planned is dropped.
     round: StoredValue<u32>,
-    /// The introduction covers the films.
+    /// Whether there is an introduction, and whether it covers the films now.
+    told: bool,
     intro: RwSignal<bool>,
     /// The crests stand in today's order instead of the predicted one.
     real: RwSignal<bool>,
-    /// Which table is shown, and how many there are.
-    table: RwSignal<usize>,
-    tables: usize,
 }
 
 impl Player {
@@ -81,29 +71,32 @@ impl Player {
         self.intro.set(true);
         self.real.set(calm());
         let id = self.round.get_value();
-        self.table.set(0);
         if calm() {
             return;
         }
-        for k in 0..self.tables {
-            let show = move |real: bool| {
-                move || {
-                    if self.live(id) {
-                        self.table.set(k);
-                        self.real.set(real);
-                    }
-                }
-            };
-            let begin = TURN * k as u64;
-            set_timeout(show(false), Duration::from_millis(begin));
-            set_timeout(show(true), Duration::from_millis(begin + MOVE));
-        }
+        set_timeout(move || if self.live(id) { self.real.set(true) }, Duration::from_millis(MOVE));
         if self.auto.get_untracked() {
-            let end = if self.tables > 1 { TURN * self.tables as u64 } else { INTRO };
             // The introduction covers the films, so the first one can wait until shortly before.
-            set_timeout(move || if self.live(id) { self.load(0) }, Duration::from_millis(end.saturating_sub(AHEAD)));
-            self.rest(id, end);
+            set_timeout(move || if self.live(id) { self.load(0) }, Duration::from_millis(INTRO - AHEAD));
+            self.rest(id, INTRO);
         }
+    }
+
+    /// Without an introduction the first film starts when the reader gets there.
+    fn wait(self, id: u32) {
+        let look = move || {
+            let Some(v) = self.video().filter(|_| self.live(id)) else { return };
+            let screens = v.get_bounding_client_rect().top() / window().inner_height().ok().and_then(|h| h.as_f64()).unwrap_or(800.);
+            if screens < 2. {
+                self.load(0);
+            }
+            match screens < 0.6 {
+                true if self.auto.get_untracked() => self.go(0),
+                true => self.still(),
+                false => self.wait(id),
+            }
+        };
+        set_timeout(look, Duration::from_millis(400));
     }
 
     fn go(self, i: usize) {
@@ -211,7 +204,8 @@ impl Player {
             if v.get_bounding_client_rect().bottom() > 120. && !(busy && self.intro.get_untracked()) {
                 match self.at.get_untracked() + 1 {
                     _ if self.intro.get_untracked() => self.go(0),
-                    N => self.open(),
+                    N if self.told => self.open(),
+                    N => self.go(0),
                     i => self.go(i),
                 }
             } else {
@@ -222,21 +216,60 @@ impl Player {
     }
 }
 
+impl Player {
+    fn new(told: bool) -> Self {
+        Self { videos: std::array::from_fn(|_| NodeRef::new()), at: RwSignal::new(0), phase: RwSignal::new(Phase::Runup), time: RwSignal::new(0.), auto: RwSignal::new(!calm()), round: StoredValue::new(0), told, intro: RwSignal::new(told), real: RwSignal::new(calm()) }
+    }
+}
+
+/// The introduction and then the films. `clubs` are the clubs with their predicted place and the one of today, from 0;
 /// `what` says what the page is about, the children are its links.
 #[component]
-pub fn Hero(tables: Vec<Table>, #[prop(into)] what: String, children: Children) -> impl IntoView {
-    let film = Player { videos: std::array::from_fn(|_| NodeRef::new()), at: RwSignal::new(0), phase: RwSignal::new(Phase::Runup), time: RwSignal::new(0.), auto: RwSignal::new(!calm()), round: StoredValue::new(0), intro: RwSignal::new(true), real: RwSignal::new(calm()), table: RwSignal::new(0), tables: tables.len() };
-    let Player { videos, at, phase, time, auto, intro, real, table, .. } = film;
-    let several = tables.len() > 1;
-    let tables = StoredValue::new(tables);
-    let league = move || tables.with_value(|t| t.get(table.get()).map_or("", |t| t.league));
-    let label = move |text: &'static str| if several { format!("{}. {text}", league()) } else { text.into() };
+pub fn Hero(clubs: Vec<(&'static str, usize, usize)>, #[prop(into)] what: String, children: Children) -> impl IntoView {
+    let film = Player::new(true);
+    let real = film.real;
     // Whoever asks for less motion keeps the introduction until they press play.
     Effect::new(move |_| {
-        if videos[0].get().is_some() && !calm() {
+        if film.videos[0].get().is_some() && !calm() {
             film.open();
         }
     });
+    let n = clubs.len();
+    let crests = clubs.into_iter().map(|(id, then, today)| {
+        let slot = move || {
+            let p = if real.get() { today } else { then };
+            format!("--p:{p};--col:{};--row:{};--wait:{}ms", p % 10, p / 10, today * 35)
+        };
+        view! { <li style=slot><Crest id=id/></li> }
+    }).collect_view();
+    let places = (0..n).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view();
+    screen(film, view! {
+        <div class="intro dark">
+            <h1 tabindex="-1">{pick("Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?")}</h1>
+            <p class="what">{what}</p>
+            <div class="order" aria-hidden="true">
+                <p><span class:on=move || !real.get()>{pick("The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione")}</span><span class:on=real>{pick("The table today", "Die Tabelle heute", "La classifica di oggi")}</span></p>
+                <ol style=format!("--clubs:{n}")>{crests}{places}</ol>
+            </div>
+            <p class="go">{children()}</p>
+        </div>
+    }.into_any())
+}
+
+/// The films alone. They start when they come into view.
+#[component]
+pub fn Films() -> impl IntoView {
+    let film = Player::new(false);
+    Effect::new(move |_| {
+        if film.videos[0].get().is_some() {
+            film.wait(film.round.get_value());
+        }
+    });
+    screen(film, view! { <h2 class="sr">{pick("Real shots and their chance of a goal", "Echte Schüsse und ihre Torchance", "Tiri veri e la loro probabilità di gol")}</h2> }.into_any())
+}
+
+fn screen(film: Player, before: AnyView) -> impl IntoView {
+    let Player { videos, at, phase, time, auto, told, intro, .. } = film;
     let shot = move || &SHOTS[at.get()];
     let from = move |p: Phase| phase.get() >= p;
     let odds = crate::browser::tween(Signal::derive(move || if from(Phase::Odds) { shot().chance() } else { 0. }));
@@ -266,32 +299,13 @@ pub fn Hero(tables: Vec<Table>, #[prop(into)] what: String, children: Children) 
                 <div class="xg"><dt>{pick("Chance of a goal (xG)", "Torchance (xG)", "Probabilità di gol (xG)")}</dt><dd><span aria-hidden="true">{move || num(odds.get(), 2)}</span><span class="sr">{move || num(shot().chance(), 2)}</span></dd></div>
                 <div class="verdict"><dt class="sr">{pick("Result", "Ergebnis", "Risultato")}</dt><dd>{pick("Goal.", "Tor.", "Gol.")}</dd></div>
             </dl>
-            <div class="intro dark">
-                <h1 tabindex="-1">{pick("Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?")}</h1>
-                <p class="what">{what}</p>
-                <div class="order" aria-hidden="true">
-                    <p><span class:on=move || !real.get()>{move || label(pick("The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione"))}</span><span class:on=move || real.get()>{move || label(pick("The table today", "Die Tabelle heute", "La classifica di oggi"))}</span></p>
-                    {move || tables.with_value(|t| t.get(table.get()).map(|t| {
-                        let n = t.clubs.len();
-                        let crests = t.clubs.iter().map(|&(id, then, today)| {
-                            let slot = move || {
-                                let p = if real.get() { today } else { then };
-                                format!("--p:{p};--col:{};--row:{};--wait:{}ms", p % 10, p / 10, today * 35)
-                            };
-                            view! { <li style=slot><Crest id=id/></li> }
-                        }).collect_view();
-                        let places = (0..n).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view();
-                        view! { <ol style=format!("--clubs:{n}")>{crests}{places}</ol> }
-                    }))}
-                </div>
-                <p class="go">{children()}</p>
-            </div>
+            {before}
             <div class="hero-foot">
                 <div class="scenes">
                     <button type="button" class="hold" on:click=move |_| film.toggle() aria-label=move || if auto.get() { pick("Pause", "Pause", "Pausa") } else { pick("Play", "Abspielen", "Riproduci") }>
                         <svg viewBox="0 0 14 14" aria-hidden="true"><path d=move || if auto.get() { "M3 2h3v10H3zM8 2h3v10H8z" } else { "M3 1.500v11l9.500-5.500z" }/></svg>
                     </button>
-                    <button type="button" class="dot" on:click=move |_| film.open() aria-label=pick("What this site is", "Was diese Website ist", "Che cos\u{2019}è questo sito") aria-current=move || intro.get().then_some("true")><i></i></button>
+                    {told.then(|| view! { <button type="button" class="dot" on:click=move |_| film.open() aria-label=pick("What this site is", "Was diese Website ist", "Che cos\u{2019}è questo sito") aria-current=move || intro.get().then_some("true")><i></i></button> })}
                     {SHOTS.iter().enumerate().map(|(i, s)| {
                         let jump = move |_| {
                             if !calm() {

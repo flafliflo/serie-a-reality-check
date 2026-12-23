@@ -244,6 +244,7 @@ fn main() {
             None => {}
         }
         leptos::mount::mount_to_body(App);
+        router::resume();
         // Only the Serie A is watched live.
         if league == "serie-a" {
             live::start();

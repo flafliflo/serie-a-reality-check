@@ -206,6 +206,10 @@ pub struct Glance {
     pub favourite: Place,
     /// Furthest ahead of the prediction, in points.
     pub surprise: Place,
+    /// Clubs that win at least one simulated season in two hundred, with their chance, best first.
+    pub titles: Vec<(String, f64)>,
+    /// How many seasons were simulated.
+    pub draws: u32,
     pub next: Option<NextGame>,
 }
 
