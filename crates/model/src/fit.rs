@@ -14,6 +14,9 @@ pub struct Settings {
     pub half_life: f64,
     pub shrinkage: f64,
     pub drift: f64,
+    /// How far every club moves from its fitted strength towards its Elo rating.
+    #[serde(default)]
+    pub lean: f64,
 }
 
 /// Day of the first match. What happened before it is known to the preseason forecast.
@@ -32,6 +35,7 @@ pub fn day_number(iso: &str) -> i64 {
     era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
 }
 
+#[derive(Clone)]
 pub struct Game {
     pub day: i64,
     pub year: i32,
@@ -60,12 +64,19 @@ impl Games {
             rows.extend(s.results.iter().map(|(d, _, h, a, x, y)| (d.as_str(), year, h.as_str(), a.as_str(), *x, *y)));
         }
         rows.extend(season.matches.iter().filter_map(|m| m.score().map(|(x, y)| (m.date.as_str(), THIS_YEAR, m.home.as_str(), m.away.as_str(), x, y))));
-        rows.sort_unstable();
-        let codes: BTreeSet<&str> = rows.iter().flat_map(|r| [r.2, r.3]).chain(season.teams.iter().map(|t| t.id.as_str())).collect();
+        let mut list: Vec<(i64, i32, &str, &str, u8, u8)> = rows.into_iter().map(|(d, year, h, a, x, y)| (day_number(d), year, h, a, x, y)).collect();
+        list.extend(history.archive.iter().flat_map(|s| s.games.iter().map(|(day, h, a, x, y)| (*day, s.year, h.as_str(), a.as_str(), *x, *y))));
+        list.sort_unstable();
+        let codes: BTreeSet<&str> = list.iter().flat_map(|r| [r.2, r.3]).chain(season.teams.iter().map(|t| t.id.as_str())).collect();
         let codes: Vec<String> = codes.into_iter().map(String::from).collect();
         let find = |c: &str| codes.iter().position(|x| x == c).expect("known club");
-        let list = rows.into_iter().map(|(d, year, h, a, x, y)| Game { day: day_number(d), year, h: find(h), a: find(a), x: x as f64, y: y as f64 }).collect();
+        let list = list.into_iter().map(|(day, year, h, a, x, y)| Game { day, year, h: find(h), a: find(a), x: x as f64, y: y as f64 }).collect();
         Games { codes, list }
+    }
+
+    /// The same clubs with only the matches that are known at some point in time.
+    pub fn only(&self, keep: impl Fn(usize, &Game) -> bool) -> Games {
+        Games { codes: self.codes.clone(), list: self.list.iter().enumerate().filter(|(i, g)| keep(*i, g)).map(|(_, g)| g.clone()).collect() }
     }
 
     pub fn index(&self, code: &str) -> usize {
@@ -325,6 +336,24 @@ impl Posterior {
         }
     }
 
+    /// Moves every club part of the way to another rating of the same clubs, given on any scale.
+    /// Attack and defence share the step, so that the simulation and the published chances stay one model.
+    pub fn lean(&mut self, rating: &[f64], weight: f64) {
+        let n = self.teams.len();
+        let own: Vec<f64> = (0..n).map(|i| self.mean[i] + self.mean[n + i]).collect();
+        let centre = |v: &[f64]| v.iter().sum::<f64>() / n as f64;
+        let (a, b) = (centre(&own), centre(rating));
+        let spread = |v: &[f64], c: f64| v.iter().map(|x| (x - c).powi(2)).sum::<f64>().sqrt();
+        let (wide, other) = (spread(&own, a), spread(rating, b));
+        if other > 0. {
+            for i in 0..n {
+                let step = weight * ((rating[i] - b) * wide / other - (own[i] - a)) / 2.;
+                self.mean[i] = round(self.mean[i] + step, 7);
+                self.mean[n + i] = round(self.mean[n + i] + step, 7);
+            }
+        }
+    }
+
     pub fn row(&self, i: usize) -> &[f64] {
         let start = i * (i + 1) / 2;
         &self.root[start..start + i + 1]
@@ -384,6 +413,15 @@ mod tests {
         for i in 0..4 {
             assert!((f.p[i] - att[i]).abs() < 0.13 && (f.p[4 + i] - def[i]).abs() < 0.13, "{:?}", f.p);
         }
+    }
+
+    #[test]
+    fn leaning_keeps_the_level_and_the_spread() {
+        let mut p = Posterior { teams: ["A", "B", "C"].map(String::from).to_vec(), mean: vec![0.3, 0., -0.3, 0.1, 0., -0.1, 0.1, 0.2, 0.], root: vec![], drift: 0. };
+        p.lean(&[1500., 1700., 1600.], 1.);
+        let strength: Vec<f64> = (0..3).map(|i| p.mean[i] + p.mean[3 + i]).collect();
+        assert!(strength[1] > strength[2] && strength[2] > strength[0]);
+        assert!((strength.iter().sum::<f64>()).abs() < 1e-6 && (strength[1] - 0.4).abs() < 1e-6);
     }
 
     #[test]

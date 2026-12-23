@@ -13,4 +13,5 @@ pub mod sim;
 pub mod site;
 pub mod text;
 pub mod types;
+pub mod elo;
 pub mod european;

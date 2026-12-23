@@ -42,6 +42,7 @@ pub struct PlayersFile {
 
 #[derive(Serialize)]
 pub struct HistoryFile {
+    pub archive: Vec<model::types::ArchiveSeason>,
     pub columns: [&'static str; 6],
     pub seasons: Vec<PastSeason>,
 }
@@ -207,7 +208,7 @@ pub fn documents(inputs: &Inputs, previous: &Previous) -> Result<Documents> {
     Ok(Documents {
         season: SeasonFile { season: SEASON, sources, teams, matches, generated_at: None },
         players: PlayersFile { players, prior_pages: priors },
-        history: HistoryFile { columns: ["date", "round", "home", "away", "homeGoals", "awayGoals"], seasons },
+        history: HistoryFile { archive: vec![], columns: ["date", "round", "home", "away", "homeGoals", "awayGoals"], seasons },
         validation,
     })
 }

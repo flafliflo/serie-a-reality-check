@@ -357,7 +357,7 @@ pub fn documents(league: &League, inputs: &Inputs, previous: &Previous, lineups:
     Ok(Documents {
         season: SeasonFile { season: SEASON, sources, teams, matches, generated_at: None },
         players: PlayersFile { players, prior_pages },
-        history: HistoryFile { columns: ["date", "round", "home", "away", "homeGoals", "awayGoals"], seasons },
+        history: HistoryFile { archive: vec![], columns: ["date", "round", "home", "away", "homeGoals", "awayGoals"], seasons },
         validation: Report { totals, warnings, clubs: json!(clubs) },
     })
 }

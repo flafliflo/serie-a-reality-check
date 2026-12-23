@@ -63,9 +63,18 @@ pub struct PastSeason {
     pub results: Vec<PastResult>,
 }
 
+/// An older season of the same league from openfootball (CC0). Dates are days since 1970.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ArchiveSeason {
+    pub year: i32,
+    pub games: Vec<(i64, String, String, u8, u8)>,
+}
+
 #[derive(Deserialize)]
 pub struct History {
     pub seasons: Vec<PastSeason>,
+    #[serde(default)]
+    pub archive: Vec<ArchiveSeason>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

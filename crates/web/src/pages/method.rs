@@ -23,12 +23,14 @@ pub fn Method() -> impl IntoView {
     let high = num(misses.iter().copied().fold(0., f64::max), 0);
     let beaten = b.preseason.iter().filter(|(_, s)| s.baseline.mae_bounds.1 < s.dc.mae_bounds.0).map(|(y, _)| label(y)).collect::<Vec<_>>().join(", ");
     let (cutoff, updated, n) = (day(&fc().preseason.cutoff), day(&site().updated), num(f64::from(fc().draws), 0));
+    // First season in the data: openfootball starts later for Italy.
+    let since = if rules().id == "serie-a" { 2013 } else { 2010 };
     let (italy, below) = (rules().id == "serie-a", rules().below);
     let figures = site().matches.iter().any(|m| !m.figures.is_empty());
     view! {
         <header class="wrap opening">
             <h1 tabindex="-1">{pick("How it works.", "So funktioniert es.", "Come funziona.")}</h1>
-            <p class="lead">{t!("The model learns from every result since 2021 how well each club attacks and defends. Then it plays the season {n} times.", "Das Modell lernt aus allen Ergebnissen seit 2021, wie gut jeder Klub angreift und verteidigt. Dann spielt es die Saison {n} Mal durch.", "Il modello impara da tutti i risultati dal 2021 quanto bene ogni club attacca e difende. Poi gioca la stagione {n} volte.")}</p>
+            <p class="lead">{t!("The model learns from every result since {since} how well each club attacks and defends, and leans slightly on each club\u{2019}s Elo rating. Then it plays the season {n} times.", "Das Modell lernt aus allen Ergebnissen seit {since}, wie gut jeder Klub angreift und verteidigt, und stützt sich ein wenig auf die Elo-Wertung. Dann spielt es die Saison {n} Mal durch.", "Il modello impara da tutti i risultati dal {since} quanto bene ogni club attacca e difende e tiene conto in piccola parte del punteggio Elo. Poi gioca la stagione {n} volte.")}</p>
         </header>
         <section class="wrap narrow prose">
             <Part title=pick("How accurate is it?", "Wie genau ist das?", "Quanto è preciso?") open=true>

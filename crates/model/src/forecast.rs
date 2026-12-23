@@ -1,5 +1,6 @@
 //! Builds the published forecast: one fit and 50,000 seasons per matchday.
 use crate::fit::{Games, Likelihood, Posterior, Settings, THIS_YEAR, day_number, first_day, fit};
+use crate::elo;
 use crate::math::round;
 use crate::rules::Rules;
 use crate::sim::{Scores, Simulator, State, Tie, run_parallel, win_points};
@@ -35,7 +36,9 @@ pub fn forecast(history: &History, season: &Season, rules: &Rules, cfg: &Setting
         let newest = games.list.iter().enumerate().filter(|(i, g)| keep(*i, g)).map(|(_, g)| g.day).max().unwrap_or(cutoff);
         let problem = Likelihood::new(&games, keep, newest.max(cutoff), cfg.half_life, &prior);
         let f = fit(&problem, &start)?;
-        let posterior = Posterior::new(&f, &games.codes, &teams, cfg.drift);
+        let mut posterior = Posterior::new(&f, &games.codes, &teams, cfg.drift);
+        let rating = elo::walk(&games.only(keep), elo::STEP, elo::DRAW, |_, _| {});
+        posterior.lean(&ids.iter().map(|&i| rating[i]).collect::<Vec<_>>(), cfg.lean);
         let ties: Vec<Tie> = season.matches.iter().map(|m| Tie { home: place(&m.home), away: place(&m.away), state: m.score().filter(|_| m.matchday <= k).map_or(State::Open, |(x, y)| State::Played(x, y)) }).collect();
         let (tally, track) = run_parallel(&Simulator { posterior: &posterior, ties: &ties, rules }, draws, SEED, k == 0);
         current = teams.iter().enumerate().map(|(i, c)| (c.clone(), tally.team(i))).collect::<Map<TeamForecast>>();
@@ -113,7 +116,7 @@ pub fn forecast(history: &History, season: &Season, rules: &Rules, cfg: &Setting
         based_on_matches: played.len(),
         matchday: latest,
         draws,
-        model_version: "dc-2".into(),
+        model_version: "dc-elo-3".into(),
         preseason: Preseason { reconstructed: true, cutoff: first_day(season).into(), teams: preseason },
         current: Current { teams: current },
         snapshots,
@@ -141,12 +144,12 @@ mod tests {
             }
         }
         let teams = codes.iter().map(|c| Team { id: c.to_string(), name: c.to_string(), colors: vec![] }).collect();
-        (History { seasons: vec![PastSeason { season: "2025-26".into(), competition: "Serie A".into(), results }] }, Season { season: "2026-27".into(), teams, matches })
+        (History { archive: vec![], seasons: vec![PastSeason { season: "2025-26".into(), competition: "Serie A".into(), results }] }, Season { season: "2026-27".into(), teams, matches })
     }
 
     #[test]
     fn later_results_never_reach_earlier_snapshots() {
-        let cfg = Settings { half_life: 250., shrinkage: 12., drift: 0.09 };
+        let cfg = Settings { half_life: 250., shrinkage: 12., drift: 0.09, lean: 0.15 };
         let run = |changed| { let (h, s) = league(changed); forecast(&h, &s, &crate::rules::SERIE_A, &cfg, 200).unwrap().0 };
         let (first, again, other) = (run(false), run(false), run(true));
         assert!(first == again);

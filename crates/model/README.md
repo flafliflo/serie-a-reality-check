@@ -14,8 +14,11 @@ Higher defence means fewer goals conceded. The Dixon–Coles rho adjustment redi
 and 1–1. Each observation has weight 2 raised to minus its age in days divided by the half-life. Independent Gaussian
 penalties identify and shrink the team effects. Promoted clubs are current entrants absent from the previous Serie A
 field. Their prior log attack and defence use goals for and against from earlier promoted cohorts relative to the league
-rate, with half the usual precision. Without an observed earlier cohort the prior is centred at zero. Team fits use Serie A
-results from 2021/22 onward.
+rate, with half the usual precision. Without an observed earlier cohort the prior is centred at zero. Team fits use the
+league's results from 2010/11 onward, in Italy from 2013/14.
+
+After the fit every club moves 15% of the way from its fitted strength (attack plus defence) to its Elo rating, brought to
+the same spread. Attack and defence share the step. Published chances and simulated seasons use the same moved strengths.
 
 Each of 50,000 simulated seasons, always from the same random seed, draws one parameter vector from the multivariate
 normal approximation using the observed penalised Hessian. A further independent Gaussian shock to each team's attack and
@@ -35,16 +38,39 @@ sampler draws unbounded Poisson scores.
 
 Each match date is a prediction block. Team fits, expanding base frequencies and Davidson Elo ratings only see earlier
 dates. The base starts with one pseudo-observation per outcome. Elo has a fixed 0.24 home advantage on the log-odds scale
-and retains 80% of ratings between seasons. The backtest chooses decay, penalty strength, drift, Elo step size and draw
-weight by mean tuning log loss. The same frozen settings score 2025/26 and the available 2026/27 games. Brier is the sum
+and retains 80% of ratings between seasons. The benchmark's step size and draw weight minimise the log loss of 2022/23 to
+2024/25. The model's own settings are the same for every league and fixed in `backtest.rs`. Brier is the sum
 over three outcomes. Ranked probability score averages the two squared cumulative errors in home/draw/away order.
 Intervals resample whole match dates, paired across models, 2,000 times.
 
-The historical pre-season checks select settings using tuning years strictly before each tested season. The baseline
+The historical pre-season checks use the same settings, which were chosen on seasons up to 2021/22. The baseline
 repeats the last points total or uses the earlier promoted clubs' average. Its 80% interval uses past complete team-season
 errors. Missing 2024/25 results prevent an exact final-table comparison and affect the next season's baseline. Where
 needed the backtest reports conservative bounds over possible points from the missing match. These per-team bounds need
 not be simultaneously attainable. No missing result is imputed.
+
+### How the settings were chosen
+
+`cargo run --release -p update -- research FOLDER` compares variants on three leagues. The folder holds the files of
+openfootball's football.json, named like `2019-20_it.1.json`. Variants were chosen on 2016/17 to 2021/22 (6,396 matches),
+confirmed on 2022/23 to 2024/25 (3,188) and then scored on 2025/26 (1,066) and the running season (446). Change in log
+loss against the model used until December 2026, negative is better:
+
+| Variant | Choosing | Confirming | 2025/26 | 2026/27 | Points error before the season, confirming |
+|---|---:|---:|---:|---:|---:|
+| Until December 2026 | 0 | 0 | 0 | 0 | 9.15 to 9.47 |
+| Longer history | −0.0012 | +0.0003 | −0.0022 | +0.0006 | 8.59 to 8.93 |
+| Extra discount for each summer | +0.0001 | −0.0004 | +0.0013 | +0.0004 | 8.83 to 9.16 |
+| First and second division fitted together | −0.0015 | −0.0006 | +0.0005 | +0.0007 | 8.55 to 8.88 |
+| Home advantage per season | −0.0007 | +0.0005 | −0.0014 | +0.0003 | 8.59 to 8.93 |
+| Recent form on top | +0.0001 | −0.0016 | +0.0003 | +0.0022 | 8.62 to 8.95 |
+| Chances mixed with Elo, 25% | −0.0008 | −0.0020 | −0.0040 | −0.0019 | 8.71 to 9.03 |
+| **Longer history, strengths lean 15% to Elo** | −0.0012 | −0.0011 | −0.0026 | −0.0012 | 8.62 to 8.95 |
+
+Mixing the chances scored best per match, but the season simulation cannot use mixed chances. Leaning the strengths keeps
+one model for both. It was added after the first seven variants had been scored on all periods, so its last two columns are
+not a fully untouched test. The gain per match is small: the 95% interval excludes zero for the choosing seasons and
+2025/26, not for the other two periods.
 
 ## Players and the matchup formula
 

@@ -12,7 +12,6 @@ use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 const TUNE: [i32; 3] = [2022, 2023, 2024];
-const DRIFTS: [f64; 2] = [0.06, 0.16];
 const METRICS: [&str; 3] = ["logLoss", "rps", "brier"];
 
 /// Chance of a home win, a draw and an away win.
@@ -43,23 +42,33 @@ fn in_years(g: &Games, years: &[i32]) -> Vec<usize> {
     (0..g.list.len()).filter(|&i| years.contains(&g.list[i].year)).collect()
 }
 
-/// Predicts every match day of the given seasons from earlier days only. One list per drift.
-fn walk(g: &Games, years: &[i32], half_life: f64, shrinkage: f64, drifts: &[f64]) -> Result<Vec<Vec<Chances>>> {
-    let mut out = vec![vec![]; drifts.len()];
+/// The model's settings: chosen on 2016/17 to 2021/22, confirmed on the three seasons after (`research`).
+const SETTINGS: Settings = Settings { half_life: 365., shrinkage: 5., drift: 0.06, lean: 0.15 };
+
+/// Predicts every match day of the given seasons from earlier days only.
+fn walk(g: &Games, years: &[i32], cfg: &Settings) -> Result<Vec<Chances>> {
+    let mut out = vec![];
+    let mut ratings = BTreeMap::new();
+    model::elo::walk(g, model::elo::STEP, model::elo::DRAW, |day, r| {
+        if years.contains(&day[0].year) {
+            ratings.insert(day[0].day, r.to_vec());
+        }
+    });
     for &year in years {
         let season = in_years(g, &[year]);
-        let clubs: BTreeSet<usize> = season.iter().flat_map(|&i| [g.list[i].h, g.list[i].a]).collect();
-        let prior = g.prior(year, &clubs.into_iter().collect::<Vec<_>>(), shrinkage);
+        let clubs: Vec<usize> = season.iter().flat_map(|&i| [g.list[i].h, g.list[i].a]).collect::<BTreeSet<_>>().into_iter().collect();
+        let names: Vec<String> = clubs.iter().map(|&i| g.codes[i].clone()).collect();
+        let place = |club: usize| clubs.binary_search(&club).expect("a club of the season");
+        let prior = g.prior(year, &clubs, cfg.shrinkage);
         let mut start = prior.mean.clone();
         for day in season.iter().map(|&i| g.list[i].day).collect::<BTreeSet<_>>() {
-            let f = fit(&Likelihood::new(g, |_, m| m.day < day, day, half_life, &prior), &start)?;
-            for (drift, list) in drifts.iter().zip(&mut out) {
-                let p = Posterior::new(&f, &g.codes, &g.codes, *drift);
-                for m in season.iter().map(|&i| &g.list[i]).filter(|m| m.day == day) {
-                    let s = Scores::of(&p, m.h, m.a);
-                    let share = |k: usize| s.sum(|x, y| f64::from(outcome(x as f64, y as f64) == k));
-                    list.push([share(0), share(1), share(2)]);
-                }
+            let f = fit(&Likelihood::new(g, |_, m| m.day < day, day, cfg.half_life, &prior), &start)?;
+            let mut p = Posterior::new(&f, &g.codes, &names, cfg.drift);
+            p.lean(&clubs.iter().map(|&i| ratings[&day][i]).collect::<Vec<_>>(), cfg.lean);
+            for m in season.iter().map(|&i| &g.list[i]).filter(|m| m.day == day) {
+                let s = Scores::of(&p, place(m.h), place(m.a));
+                let share = |k: usize| s.sum(|x, y| f64::from(outcome(x as f64, y as f64) == k));
+                out.push([share(0), share(1), share(2)]);
             }
             start = f.p;
         }
@@ -68,38 +77,21 @@ fn walk(g: &Games, years: &[i32], half_life: f64, shrinkage: f64, drifts: &[f64]
 }
 
 /// Outcome shares so far, and an Elo rating with Davidson's draws. Both for every match.
-fn benchmarks(g: &Games, k: f64, draw: f64) -> (Vec<Chances>, Vec<Chances>) {
-    let mut rating = vec![0.; g.codes.len()];
+pub(crate) fn benchmarks(g: &Games, k: f64, draw: f64) -> (Vec<Chances>, Vec<Chances>) {
     let mut counts = [1.; 3];
     let (mut base, mut elo) = (vec![], vec![]);
-    let mut year = 0;
-    for day in g.list.chunk_by(|a, b| a.day == b.day) {
-        if day[0].year != year {
-            rating.iter_mut().for_each(|r| *r *= 0.8);
-            year = day[0].year;
-        }
+    model::elo::walk(g, k, draw, |day, rating| {
         let total: f64 = counts.iter().sum();
-        let mut steps = vec![];
         for m in day {
-            let ratio: f64 = (0.24f64 + rating[m.h] - rating[m.a]).exp();
-            let weights = [ratio, draw * ratio.sqrt(), 1.];
-            let sum: f64 = weights.iter().sum();
-            let p = weights.map(|w| w / sum);
             base.push(counts.map(|c| c / total));
-            elo.push(p);
-            let won = [1., 0.5, 0.][outcome(m.x, m.y)];
-            steps.push((m, k * (won - p[0] - 0.5 * p[1])));
+            elo.push(model::elo::chances(rating[m.h] - rating[m.a], draw));
         }
-        for (m, step) in steps {
-            rating[m.h] += step;
-            rating[m.a] -= step;
-            counts[outcome(m.x, m.y)] += 1.;
-        }
-    }
+        day.iter().for_each(|m| counts[outcome(m.x, m.y)] += 1.);
+    });
     (base, elo)
 }
 
-fn summary(models: [(&str, &[Chances]); 3], truth: &[usize], days: &[i64]) -> Value {
+pub(crate) fn summary(models: [(&str, &[Chances]); 3], truth: &[usize], days: &[i64]) -> Value {
     let loss: Vec<Vec<[f64; 3]>> = models.iter().map(|(_, p)| p.iter().zip(truth).map(|(p, y)| losses(p, *y)).collect()).collect();
     let average = |m: usize, i: usize| mean(&loss[m].iter().map(|l| l[i]).collect::<Vec<_>>());
     let scores: Map<Value> = models.iter().enumerate().map(|(m, (name, _))| (name.to_string(), (0..3).map(|i| (METRICS[i].to_string(), json!(round(average(m, i), 6)))).collect())).collect();
@@ -154,7 +146,9 @@ fn preseason(g: &Games, year: i32, cfg: &Settings, tables: &Tables, rules: &Rule
     let start = g.list.iter().filter(|m| m.year == year).map(|m| m.day).min().ok_or("an empty season")?;
     let prior = g.prior(year, &ids, cfg.shrinkage);
     let f = fit(&Likelihood::new(g, |_, m| m.day < start, start, cfg.half_life, &prior), &prior.mean)?;
-    let posterior = Posterior::new(&f, &g.codes, &names, cfg.drift);
+    let mut posterior = Posterior::new(&f, &g.codes, &names, cfg.drift);
+    let rating = model::elo::walk(&g.only(|_, m| m.day < start), model::elo::STEP, model::elo::DRAW, |_, _| {});
+    posterior.lean(&ids.iter().map(|&i| rating[i]).collect::<Vec<_>>(), cfg.lean);
     let n = ids.len();
     let ties: Vec<Tie> = (0..n).flat_map(|home| (0..n).filter(move |a| *a != home).map(move |away| Tie { home, away, state: State::Open })).collect();
     let (tally, _) = run_parallel(&Simulator { posterior: &posterior, ties: &ties, rules }, model::forecast::DRAWS, model::forecast::SEED, false);
@@ -228,15 +222,8 @@ pub fn run(history: &History, season: &Season, players: &Players, rules: &Rules)
         let own: Vec<f64> = p.iter().zip(&known).zip(&tuning).filter(|(_, i)| keep(g.list[**i].year)).map(|((p, y), _)| losses(p, *y)[0]).collect();
         mean(&own)
     };
-    let mut grid: Vec<(Settings, Vec<Chances>)> = vec![];
-    for half_life in [180., 365.] {
-        for shrinkage in [5., 12.] {
-            let runs = walk(&g, &TUNE, half_life, shrinkage, &DRIFTS)?;
-            grid.extend(DRIFTS.into_iter().zip(runs).map(|(drift, p)| (Settings { half_life, shrinkage, drift }, p)));
-        }
-    }
-    let best = |keep: &dyn Fn(i32) -> bool| grid.iter().min_by(|a, b| log_loss(&a.1, keep).total_cmp(&log_loss(&b.1, keep))).expect("candidates").0;
-    let chosen = best(&|_| true);
+    let chosen = SETTINGS;
+    let grid = [(chosen, walk(&g, &TUNE, &chosen)?)];
     let mut elos = vec![];
     for k in [0.09, 0.18, 0.30] {
         for draw in [0.65, 0.85] {
@@ -249,7 +236,7 @@ pub fn run(history: &History, season: &Season, players: &Players, rules: &Rules)
     let mut evaluation = Map::new();
     for year in [2025, 2026] {
         let ids = in_years(&g, &[year]);
-        let own = walk(&g, &[year], chosen.half_life, chosen.shrinkage, &[chosen.drift])?.remove(0);
+        let own = walk(&g, &[year], &chosen)?;
         let pick = |all: &[Chances]| -> Vec<Chances> { ids.iter().map(|&i| all[i]).collect() };
         let days: Vec<i64> = ids.iter().map(|&i| g.list[i].day).collect();
         evaluation.insert(year.to_string(), summary([("dc", &own), ("elo", &pick(&elo)), ("base", &pick(&base))], &truth(&ids), &days));
@@ -257,11 +244,11 @@ pub fn run(history: &History, season: &Season, players: &Players, rules: &Rules)
     let tables = tables(&g);
     let mut before = Map::new();
     for year in [2023, 2024, 2025] {
-        // Settings a forecaster would have picked at the time.
-        before.insert(year.to_string(), preseason(&g, year, &best(&|y| y < year), &tables, rules)?);
+        before.insert(year.to_string(), preseason(&g, year, &chosen, &tables, rules)?);
     }
     let tuning: Vec<Value> = grid.iter().map(|(s, p)| json!({"settings": s, "logLoss": log_loss(p, &|_| true), "bySeason": TUNE.iter().map(|t| (t.to_string(), log_loss(p, &|y| y == *t))).collect::<Map<f64>>()})).collect();
     Ok(json!({
+        "modelVersion": "dc-elo-3",
         "settings": chosen,
         "elo": {"k": k, "draw": draw, "home": 0.24, "offseasonRetention": 0.8},
         "tuning": tuning,

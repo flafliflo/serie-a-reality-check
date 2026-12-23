@@ -7,6 +7,7 @@
 //!   cargo run --release -p update -- stats        statistics of finished games, needs HIGHLIGHTLY_KEY
 //!   cargo run --release -p update -- live DIR     watches the games of today, DIR is a clone with the branch `live`
 mod abroad;
+mod archive;
 mod backtest;
 mod clubs;
 mod english;
@@ -18,6 +19,7 @@ mod live;
 mod moves;
 mod notable;
 mod parse;
+mod research;
 mod season;
 mod squads;
 mod wikitext;
@@ -126,7 +128,9 @@ fn previous(rules: &Rules) -> Result<season::Previous> {
 }
 
 /// Writes the new data with the forecast that follows from it.
-fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>) -> Result<()> {
+fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>, online: bool) -> Result<()> {
+    let cached = saved::<History>(rules, "history")?.map(|h| h.archive).unwrap_or_default();
+    docs.history.archive = archive::complete(rules, cached, None, online)?;
     docs.season.generated_at = saved::<Stamp>(rules, "season")?.and_then(|s| s.generated_at);
     let collect = |docs: &season::Documents| -> Result<Files> {
         let mut files = vec![("season", bytes(&docs.season)?), ("players", bytes(&docs.players)?), ("history", bytes(&docs.history)?), ("validation", bytes(&docs.validation)?)];
@@ -178,7 +182,7 @@ fn italy(offline: bool) -> Result<()> {
             kept.ok_or(e)?
         }
     };
-    finish(&SERIE_A, docs, Some(extra))
+    finish(&SERIE_A, docs, Some(extra), !offline)
 }
 
 fn foreign(league: &leagues::League, cache: Option<&Path>) -> Result<()> {
@@ -201,7 +205,7 @@ fn foreign(league: &leagues::League, cache: Option<&Path>) -> Result<()> {
             } else { None }
         }
     };
-    finish(league.rules, docs, extra)
+    finish(league.rules, docs, extra, cache.is_none())
 }
 
 /// Updates every competition, or the one that is named. A failing one does not stop the others.
@@ -321,6 +325,8 @@ fn main() -> Result<()> {
             _ => Err("usage: update europe [--cache FOLDER]".into()),
         },
         Some("--offline") => update(Some(SERIE_A.id), true),
+        Some("archive") => archive::import(Path::new(second.ok_or("usage: update archive FOLDER")?)),
+        Some("research") => research::run(Path::new(second.ok_or("usage: update research FOLDER")?)),
         Some("backtest") => each(second, tune),
         Some("forecast") => each(second, recalculate),
         Some("notable") => each(second, replay_notable),
