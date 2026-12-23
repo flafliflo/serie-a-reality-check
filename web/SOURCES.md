@@ -44,6 +44,15 @@ Photos were cropped and scaled down. An edited file keeps the licence of its sou
 - `stadiums/*.json`: buildings, streets and pitches from [Overture Maps](https://docs.overturemaps.org/attribution/), which includes data © OpenStreetMap contributors. Licence: [ODbL](https://opendatacommons.org/licenses/odbl/). The files are simplified extracts and stay under the ODbL.
 - The stands are our own model on the real outline, not a scan. Stadium positions come from Italian Wikipedia.
 
+## Films of the famous grounds
+
+`films/*` are our own 3D work, made with Blender. The ground, the fans and the light are modelled by us; no footage is used.
+
+- Dortmund: aerial photographs, laser measurements, terrain and building models from [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw), [Data licence Germany, zero, 2.0](https://www.govdata.de/dl-de/zero-2-0).
+- The country from above: [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), colours changed.
+- Borders of the countries: [Natural Earth](https://www.naturalearthdata.com). Public domain.
+- The planet and its lights: NASA Blue Marble and Black Marble 2012, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs). Public domain.
+
 ## Short films after the landing
 
 Photos from Wikimedia Commons, cropped and resized. The cropped versions keep the licence of the original.

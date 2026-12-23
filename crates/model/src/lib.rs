@@ -1,5 +1,6 @@
 //! The forecast model. It runs once per update on the server and again in the visitor's browser.
 pub mod address;
+pub mod cup;
 pub mod live;
 pub mod fit;
 pub mod forecast;

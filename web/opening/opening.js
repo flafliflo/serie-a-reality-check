@@ -210,7 +210,7 @@ export function start(root) {
     uniforms.ball.value.set(wide ? half * .45 : 0, wide ? -.1 : -.95, 0, wide ? Math.min(1.9, half * .46) : Math.min(1.25, half * .86));
     uniforms.span.value = half * (wide ? .3 : .42);
     uniforms.middle.value = half * (wide ? .33 : -.2);
-    uniforms.radius.value = wide ? Math.min(1.12, half * .6 / n) : 1.68 / n;
+    uniforms.radius.value = wide ? Math.min(1.12, half * .6 / n) : (4.9 / n - .513) / 2; // leaves the same room for the name under each world
     centres.forEach((c, g) => {
       if (wide) c.set((g - (n - 1) / 2) * half * 1.86 / n, .1, 0); else c.set(0, 1.35 - g * 4.9 / n, 0);
       put(worlds[g].parentElement, c.x, c.y - uniforms.radius.value * (wide ? 1.62 : 1.1));

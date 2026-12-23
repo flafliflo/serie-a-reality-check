@@ -9,29 +9,41 @@ use crate::showdown::Showdown;
 use leptos::prelude::*;
 use model::site::SiteMatch;
 
+/// The chances of a game as a bar and as numbers.
+pub fn split([home, draw, away]: [f64; 3]) -> impl IntoView {
+    let part = |class: &'static str, p: f64| view! { <i class=class style=format!("flex-grow:{p}")></i> };
+    view! {
+        <span class="split" aria-hidden="true">{part("s-home", home)}{part("s-draw", draw)}{part("s-away", away)}</span>
+        <span class="split-text"><span>{percent(home)}</span><span>{percent(draw)}</span><span>{percent(away)}</span></span>
+    }
+}
+
+/// One line in a list of games.
+#[allow(clippy::too_many_arguments)]
+pub fn game_row(i: usize, url: String, date: &str, home: &str, away: &str, score: Option<(u8, u8)>, chance: Option<[f64; 3]>, hype: Option<f64>) -> impl IntoView + use<> {
+    let middle = match (score, chance) {
+        (Some((x, y)), _) => view! { <b>{format!("{x} – {y}")}</b> }.into_any(),
+        (None, Some(p)) => split(p).into_any(),
+        _ => "–".into_any(),
+    };
+    view! {
+        <li style=format!("--i:{i}")><a href=url>
+            <span class="date">{day(date)}</span>
+            <span class="home">{name(home)}<Crest id=home.to_string()/></span>
+            <span class="mid">{middle}</span>
+            <span class="away"><Crest id=away.to_string()/>{name(away)}</span>
+            <span class="hype">{hype.map(|h| view! { <b>{num(h, 1)}</b><small>{pick("Anticipation", "Vorfreude", "Attesa")}</small> })}</span>
+        </a></li>
+    }
+}
+
 #[component]
 fn Round(k: usize) -> impl IntoView {
     let mut games: Vec<&'static SiteMatch> = site().matches.iter().filter(|m| m.matchday == k).collect();
     games.sort_by_key(|m| (&m.date, &m.id));
-    let part = |class: &'static str, p: f64| view! { <i class=class style=format!("flex-grow:{p}")></i> };
     let rows = games.into_iter().enumerate().map(|(i, m)| {
-        let middle = if let Some((x, y)) = m.score {
-            view! { <b>{format!("{x} – {y}")}</b> }.into_any()
-        } else if let Some(f) = fixture(&m.id) {
-            view! {
-                <span class="split" aria-hidden="true">{part("s-home", f.p_home)}{part("s-draw", f.p_draw)}{part("s-away", f.p_away)}</span>
-                <span class="split-text"><span>{percent(f.p_home)}</span><span>{percent(f.p_draw)}</span><span>{percent(f.p_away)}</span></span>
-            }.into_any()
-        } else { "–".into_any() };
-        view! {
-            <li style=format!("--i:{i}")><a href=href("match", &m.id)>
-                <span class="date">{day(&m.date)}</span>
-                <span class="home">{name(&m.home)}<Crest id=m.home.clone()/></span>
-                <span class="mid">{middle}</span>
-                <span class="away"><Crest id=m.away.clone()/>{name(&m.away)}</span>
-                <span class="hype">{m.score.is_none().then(||view!{<b>{num(hype(m), 1)}</b><small>{pick("Anticipation", "Vorfreude", "Attesa")}</small>})}</span>
-            </a></li>
-        }
+        let chance = fixture(&m.id).map(|f| [f.p_home, f.p_draw, f.p_away]);
+        game_row(i, href("match", &m.id), &m.date, &m.home, &m.away, m.score, chance, m.score.is_none().then(|| hype(m)))
     }).collect_view();
     view! { <ol class="fixtures">{rows}</ol> }
 }

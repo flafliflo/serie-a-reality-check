@@ -133,6 +133,15 @@ until their match statistics are fetched, no crests, videos and stadiums before 
 `tools/checks/sweep.mjs` opens pages of every competition in three languages in a headless browser and reports errors and dead links. The other scripts there
 still use the old `#/` addresses, and all of them the path of Edge on Windows. `leaguecheck.py` checks tables, players and accuracy of each competition.
 
+### Step 4: Champions League
+
+- Strengths: `crates/model/src/european/ratings.rs`, one slow model over all clubs and leagues, learned from domestic and European games since 2021.
+  Its constants are found again by `cargo test --release -p update tune -- --ignored --nocapture`. Accuracy: `data/champions-league/backtest.json`.
+- `cargo run --release -p update -- europe` fetches, simulates and writes the folder in one step; a failure leaves the old files alone.
+- `crates/model/src/cup.rs` is the shape the website reads, `crates/xtask/src/cup.rs` puts it together, `crates/web/src/pages/cup.rs` draws it.
+  Clubs of our own leagues keep the name and address they have there and link to their league page.
+- There are no letter badges any more: a club without a logo file shows nothing. The pages go online when every club has its crest: `SHOWN` in `crates/model/src/cup.rs`.
+
 ## Milestone: players who stand out
 
 **Goal.** After every update the site finds by itself the players worth a look, with the reason in numbers.

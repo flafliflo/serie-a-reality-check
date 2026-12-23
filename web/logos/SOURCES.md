@@ -5,7 +5,7 @@ link to the clubs.
 
 ## Current logos
 
-Wikimedia Commons lists each of these files as public domain with regard to copyright. That does not affect trademark
+Wikimedia Commons lists each of these files, unless noted, as public domain with regard to copyright. That does not affect trademark
 rights.
 
 | File | Source on Wikimedia Commons |
@@ -21,6 +21,14 @@ rights.
 | NAP.png | [SSC Napoli 2024 (deep blue navy).svg](https://commons.wikimedia.org/wiki/File:SSC_Napoli_2024_(deep_blue_navy).svg) |
 | PAR.png | [Logo Parma Calcio 1913 (adozione 2016).svg](https://commons.wikimedia.org/wiki/File:Logo_Parma_Calcio_1913_(adozione_2016).svg) |
 | UDI.png | [Udinese Calcio 2010.svg](https://commons.wikimedia.org/wiki/File:Udinese_Calcio_2010.svg) |
+| FEY.png | [Feyenoord logo since 2024.svg](https://commons.wikimedia.org/wiki/File:Feyenoord_logo_since_2024.svg) |
+| GAL.png | [Galatasaray Sports Club Logo.svg](https://commons.wikimedia.org/wiki/File:Galatasaray_Sports_Club_Logo.svg) |
+| LASK.png | [LASK-Logo 2023.svg](https://commons.wikimedia.org/wiki/File:LASK-Logo_2023.svg) |
+| SHA.png | [ФК Шахтар Донецьк.svg](https://commons.wikimedia.org/wiki/File:%D0%A4%D0%9A_%D0%A8%D0%B0%D1%85%D1%82%D0%B0%D1%80_%D0%94%D0%BE%D0%BD%D0%B5%D1%86%D1%8C%D0%BA.svg) |
+| SLO.png | [SK Slovan Bratislava logo.svg](https://commons.wikimedia.org/wiki/File:SK_Slovan_Bratislava_logo.svg) |
+| SPO.png | [Sporting Clube de Portugal.svg](https://commons.wikimedia.org/wiki/File:Sporting_Clube_de_Portugal.svg), an earlier crest |
+| VIK.png | [Viking Logo.png](https://commons.wikimedia.org/wiki/File:Viking_Logo.png) |
+| SLP.png | [Slavia-symbol-nowordmark-RGB.png](https://commons.wikimedia.org/wiki/File:Slavia-symbol-nowordmark-RGB.png), SK Slavia Praha, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), cropped and made smaller |
 | BMG.png | [Borussia Mönchengladbach logo.svg](https://commons.wikimedia.org/wiki/File:Borussia_M%C3%B6nchengladbach_logo.svg) |
 | BVB.png | [Borussia Dortmund logo.svg](https://commons.wikimedia.org/wiki/File:Borussia_Dortmund_logo.svg) |
 | ELV.png | [SV Elversberg Logo 2021.svg](https://commons.wikimedia.org/wiki/File:SV_Elversberg_Logo_2021.svg) |

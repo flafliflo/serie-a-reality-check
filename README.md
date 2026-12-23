@@ -1,6 +1,6 @@
 # Calciometro
 
-Serie A, Premier League and Bundesliga 2026/27: the table predicted before the season against the one that happened, a
+Serie A, Premier League, Bundesliga and Champions League 2026/27: the table predicted before the season against the one that happened, a
 forecast of how it ends, and how any player matches up against any opponent.
 
 **Site:** https://flafliflo.github.io/serie-a-reality-check/
@@ -57,10 +57,10 @@ Results and player statistics of the Serie A come from [Italian](https://it.wiki
 `data/` that contain them are shared under the same licence. Page links and revisions are listed in the `season.json` of each folder.
 Fixtures and past seasons come from [openfootball](https://github.com/openfootball/football.json), public domain.
 
-Fixtures, results and part of the scorers of the Premier League and the Bundesliga: Data from
+Fixtures, results and part of the scorers of the Premier League, the Bundesliga and the Champions League: Data from
 [OpenLigaDB](https://www.openligadb.de), licensed under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
-They were checked against the match reports in the clubs' season articles. The results and dates in
-`data/premier-league` and `data/bundesliga` are shared under the same licence. Squads, appearances and scorers there come
+Those of the two leagues were checked against the match reports in the clubs' season articles. The results and dates in
+`data/premier-league`, `data/bundesliga` and `data/champions-league` are shared under the same licence. Squads, appearances and scorers there come
 from the season articles in the English Wikipedia, under CC BY-SA 4.0.
 
 Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, and counts appearances from line-ups for clubs without a table of them, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.

@@ -4,12 +4,12 @@ use crate::i18n::pick;
 use crate::t;
 use leptos::prelude::*;
 
-fn link(url: &'static str, text: &'static str) -> impl IntoView {
+pub fn link(url: &'static str, text: &'static str) -> impl IntoView {
     view! { <a href=url target="_blank" rel="noopener">{text}</a> }
 }
 
 #[component]
-fn Part(title: &'static str, #[prop(optional)] open: bool, children: Children) -> impl IntoView {
+pub fn Part(title: &'static str, #[prop(optional)] open: bool, children: Children) -> impl IntoView {
     view! { <details class="more-block" open=open><summary>{title}</summary><div>{children()}</div></details> }
 }
 

@@ -1,5 +1,6 @@
 //! One file per page and language: title, description, readable text and structured data. The app replaces the text once it runs.
 use model::address::{BASE, LANGUAGES, ORIGIN, Slugs, path};
+use model::cup::Cup;
 use model::glance::{by_title, derby, next_round, predicted, table};
 use model::rules::Rules;
 use model::site::{Glance, GoalKind, Site, SiteMatch, SitePlayer};
@@ -73,6 +74,8 @@ macro_rules! say {
         match $lang { 0 => format!($en), 1 => format!($de), _ => format!($it) }
     };
 }
+
+mod cup;
 
 fn percent(p: f64) -> String {
     match p { p if p < 0.005 => "<1%".into(), p if p > 0.995 => ">99%".into(), p => format!("{:.0}%", (p * 100.).round()) }
@@ -336,12 +339,12 @@ impl Writer<'_> {
     }
 }
 
-fn front(leagues: &[League], lang: usize) -> Page {
-    let names = leagues.iter().map(|l| l.rules.name).collect::<Vec<_>>().join(", ");
+fn front(leagues: &[League], cup: Option<&Cup>, lang: usize) -> Page {
+    let names = leagues.iter().map(|l| l.rules.name).chain(cup.map(|_| model::cup::NAME)).collect::<Vec<_>>().join(", ");
     let body: String = leagues.iter().map(|l| {
         let w = Writer { l, lang };
         format!("<h2>{}</h2>\n{}", link(&w.url("home", ""), l.rules.name), w.news())
-    }).collect();
+    }).chain(cup.map(|c| cup::news(c, lang))).collect();
     let heading = ["Football, measured anew.", "Fussball, neu gemessen.", "Il calcio, con un altro metro."][lang];
     let what = ["Forecasts, tables and goals from Europe\u{2019}s big leagues. See who is doing better than expected and who is not.", "Prognosen, Tabellen und Tore aus Europas grossen Ligen. Du siehst, wer besser ist als erwartet und wer nicht.", "Previsioni, classifiche e gol dei grandi campionati europei. Scopri chi fa meglio del previsto e chi no."][lang];
     let description = say!(lang, "Football against the prediction: {names}. Which clubs and players are beating it and how the season is likely to end.", "Fussball gegen die Prognose: {names}. Welche Klubs und Spieler besser sind und wie die Saison wohl endet.", "Il calcio contro la previsione: {names}. Quali club e giocatori fanno meglio e come finirà probabilmente la stagione.");
@@ -355,13 +358,16 @@ fn front(leagues: &[League], lang: usize) -> Page {
     }
 }
 
-pub fn all(leagues: &[League]) -> Vec<Page> {
-    let mut out: Vec<Page> = (0..3).map(|lang| front(leagues, lang)).collect();
-    out.push(Page { other: Some("index.html"), ..front(leagues, 0) });
+pub fn all(leagues: &[League], cup: Option<&Cup>) -> Vec<Page> {
+    let mut out: Vec<Page> = (0..3).map(|lang| front(leagues, cup, lang)).collect();
+    out.push(Page { other: Some("index.html"), ..front(leagues, cup, 0) });
     out.push(Page {
         other: Some("404.html"), listed: false, league: "none".into(), title: "Calciometro".into(), data: vec![],
-        text: format!("<h1>There is nothing here.</h1>\n<p>{}</p>", link(BASE, "Calciometro")), ..front(leagues, 0)
+        text: format!("<h1>There is nothing here.</h1>\n<p>{}</p>", link(BASE, "Calciometro")), ..front(leagues, cup, 0)
     });
+    if let Some(cup) = cup {
+        out.extend((0..3).flat_map(|lang| cup::all(cup, lang)));
+    }
     for l in leagues {
         out.extend((0..3).flat_map(|lang| Writer { l, lang }.all()));
     }

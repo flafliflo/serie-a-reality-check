@@ -2,6 +2,7 @@
 use crate::fmt::fold;
 use crate::i18n::lang;
 use model::address::Slugs;
+use model::cup::Cup;
 use model::glance;
 pub use model::glance::Row;
 use model::rules::Rules;
@@ -88,6 +89,8 @@ pub struct Db {
 static DB: OnceLock<Db> = OnceLock::new();
 /// What the front page shows. It has no `Db`.
 static GLANCES: OnceLock<Vec<Glance>> = OnceLock::new();
+/// The Champions League. Its pages have no `Db`.
+static CUP: OnceLock<Cup> = OnceLock::new();
 
 pub fn db() -> &'static Db {
     DB.get().expect("data is loaded before the first page")
@@ -100,6 +103,14 @@ pub fn ready() -> bool {
 
 pub fn slugs() -> Option<&'static Slugs> {
     DB.get().map(|d| &d.slugs)
+}
+
+pub fn load_cup(json: &str) -> Result<(), String> {
+    CUP.set(serde_json::from_str(json).map_err(|e| e.to_string())?).map_err(|_| "loaded twice".into())
+}
+
+pub fn cup() -> Option<&'static Cup> {
+    CUP.get()
 }
 
 pub fn load_glances(json: &str) -> Result<(), String> {
@@ -159,7 +170,7 @@ fn at_a_glance(id: &str) -> Option<&'static Place> {
 }
 /// Name of a club in the reader's language. Unknown ids come back as they are.
 pub fn name(id: &str) -> String {
-    let known = team(id).map(|t| &t.name).or_else(|| at_a_glance(id).map(|p| &p.name));
+    let known = team(id).map(|t| &t.name).or_else(|| at_a_glance(id).map(|p| &p.name)).or_else(|| cup()?.club(id).map(|c| &c.name));
     known.map_or(id, |n| model::text::club(id, n, lang() as usize)).into()
 }
 pub fn player(id: &str) -> Option<&'static SitePlayer> {

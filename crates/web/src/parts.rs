@@ -1,6 +1,6 @@
 //! Small pieces used on every page.
 use crate::browser::tween;
-use crate::data::{colors, fixture, game, name};
+use crate::data::{fixture, game, name};
 use crate::fmt::{percent, signed, tone};
 use crate::i18n::pick;
 use crate::router::href;
@@ -11,34 +11,11 @@ use std::sync::OnceLock;
 // Clubs with a logo file in `web/logos`, found when the site is built.
 include!(concat!(env!("OUT_DIR"), "/logos.rs"));
 
-/// The club's logo, or a badge of our own in its colours where no logo may be used.
+/// The club's logo. Without a file for it the place stays empty.
 #[component]
 pub fn Crest(#[prop(into)] id: String) -> impl IntoView {
-    if let Some((_, file)) = LOGOS.iter().find(|l| l.0 == id) {
-        return view! { <span class="crest" aria-hidden="true"><img src=format!("./logos/{file}") alt="" loading="lazy" decoding="async"/></span> }.into_any();
-    }
-    let colors = colors(&id);
-    let (a, b) = (colors.first().cloned().unwrap_or("#888".into()), colors.get(1).cloned().unwrap_or("#fff".into()));
-    // The field follows the club's shirt, as fans know it.
-    let (second, letter, edge): (&str, String, String) = match id.as_str() {
-        "CAG" => ("M20 0h20v22H20zM0 22h20v24H0z", "#fff".into(), b.clone()),
-        "FRO" => ("M0 30 40 8v13L0 43z", "#fff".into(), b.clone()),
-        "LEC" | "SAS" => ("M8.500 0H16v46H8.500zM24 0h7.500v46H24z", "#fff".into(), "#1d1d1f".into()),
-        "ROM" => ("M0 0h40v11H0z", "#fff".into(), a.clone()),
-        "TOR" => ("", "#fff".into(), a.clone()),
-        _ => ("M20 0h20v46H20z", "#fff".into(), "#1d1d1f".into()),
-    };
-    let initial = name(&id).chars().next().unwrap_or(' ').to_string();
-    view! {
-        <span class="crest" aria-hidden="true">
-            <svg viewBox="0 0 40 46">
-                <g class="field"><path fill=a d="M0 0h40v46H0z"/><path fill=b d=second/></g>
-                <path d="M20 1.500 37 6v17c0 11-7.400 17.800-17 21.500C10.400 40.800 3 34 3 23V6z" fill="none" stroke="#1d1d1f" stroke-width="1.500"/>
-                <text x="20" y="31" text-anchor="middle" fill=letter stroke=edge>{initial}</text>
-            </svg>
-        </span>
-    }
-    .into_any()
+    let logo = LOGOS.iter().find(|l| l.0 == id).map(|(_, file)| view! { <img src=format!("./logos/{file}") alt="" loading="lazy" decoding="async"/> });
+    view! { <span class="crest" aria-hidden="true">{logo}</span> }
 }
 
 #[component]

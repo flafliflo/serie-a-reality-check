@@ -14,7 +14,7 @@ pub fn club(p: &'static Place) -> &'static str {
 }
 
 pub fn league(g: &Glance) -> &'static str {
-    model::rules::by_id(&g.league).map_or("", |r| r.name)
+    crate::router::leagues().find(|l| l.0 == g.league).map_or("", |l| l.1)
 }
 
 #[component]

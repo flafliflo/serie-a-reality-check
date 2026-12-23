@@ -27,7 +27,7 @@ pub fn place() -> Place {
 
 /// The competition whose data is loaded, empty on the front page.
 fn league() -> &'static str {
-    if ready() { crate::data::rules().id } else { "" }
+    if ready() { crate::data::rules().id } else if crate::data::cup().is_some() { model::cup::ID } else { "" }
 }
 
 /// Address of a page of any competition. `rest` is written as in addresses.
@@ -303,10 +303,16 @@ pub fn sibling(page: &str, league: &str) -> String {
         "transfers" | "moments" | "overview" | "missing" => "home",
         other => other,
     };
+    let page = if league == model::cup::ID && matches!(page, "players" | "duel") { "home" } else { page };
     at(league, page, "")
 }
 
-/// Names of the competitions in the order of the row.
-pub fn leagues() -> impl Iterator<Item = &'static rules::Rules> {
-    rules::LEAGUES.into_iter()
+/// Ids and names of the competitions in the order of the row.
+pub fn leagues() -> impl Iterator<Item = (&'static str, &'static str)> {
+    rules::LEAGUES.into_iter().map(|r| (r.id, r.name)).chain(model::cup::SHOWN.then_some((model::cup::ID, model::cup::NAME)))
+}
+
+/// The competition whose pages are open, empty on the front page.
+pub fn here() -> &'static str {
+    league()
 }

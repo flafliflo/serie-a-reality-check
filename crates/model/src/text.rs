@@ -1,7 +1,7 @@
 //! Words that the website and the builder of its pages both need. Languages in the order of `address::LANGUAGES`.
 
 /// Clubs with a name of their own in English or Italian. German uses the name from the data.
-const CLUBS: [(&str, &str, &str); 11] = [
+const CLUBS: [(&str, &str, &str); 23] = [
     ("FCB", "Bayern Munich", "Bayern Monaco"),
     ("RBL", "Leipzig", "Lipsia"),
     ("SGE", "Frankfurt", "Francoforte"),
@@ -13,6 +13,18 @@ const CLUBS: [(&str, &str, &str); 11] = [
     ("FCU", "Union Berlin", "Union Berlino"),
     ("KOE", "Cologne", "Colonia"),
     ("HSV", "Hamburg", "Amburgo"),
+    ("AEK", "AEK Athens", "AEK Atene"),
+    ("ATM", "Atlético Madrid", "Atletico Madrid"),
+    ("BAR", "Barcelona", "Barcellona"),
+    ("BET", "Real Betis", "Betis"),
+    ("BRU", "Club Brugge", "Bruges"),
+    ("LIL", "Lille", "Lilla"),
+    ("PSG", "Paris Saint-Germain", "Paris Saint-Germain"),
+    ("SHA", "Shakhtar Donetsk", "Shakhtar Donetsk"),
+    ("SLP", "Slavia Prague", "Slavia Praga"),
+    ("SPO", "Sporting", "Sporting"),
+    ("PSV", "PSV Eindhoven", "PSV"),
+    ("BOD", "Bodø/Glimt", "Bodø/Glimt"),
 ];
 
 /// The name of a club as fans of this language know it.

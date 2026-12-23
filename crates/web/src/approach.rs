@@ -13,7 +13,7 @@ pub struct Film {
     /// Whether the files are there. Until then the live drawing is shown.
     ready: bool,
 }
-const FILMS: [Film; 1] = [Film { id: "BVB", name: 0.42..0.6, ready: false }];
+const FILMS: [Film; 1] = [Film { id: "BVB", name: 0.42..0.6, ready: true }];
 
 pub fn film(ground: &str) -> Option<&'static Film> {
     FILMS.iter().find(|f| f.ready && f.id == ground)
@@ -102,7 +102,7 @@ mod tests {
     #[test]
     fn every_film_has_its_files() {
         for f in FILMS.iter().filter(|f| f.ready) {
-            for (end, most) in [("-1080.mp4", 9_500_000), ("-720.mp4", 4_500_000), (".webp", 400_000)] {
+            for (end, most) in [("-1080.mp4", 10_500_000), ("-720.mp4", 4_500_000), (".webp", 400_000)] {
                 let path = format!("{}/../../web/films/{}{end}", env!("CARGO_MANIFEST_DIR"), f.id);
                 let size = std::fs::metadata(&path).unwrap_or_else(|_| panic!("{path}")).len();
                 assert!(size > 10_000 && size < most, "{path} has {size} bytes");

@@ -1,6 +1,7 @@
 //! Builds the website into `dist/` and serves it for a local look.
 //!   cargo run -p xtask -- build     data, WebAssembly and static files
 //!   cargo run -p xtask -- serve     http://localhost:5190
+mod cup;
 mod pages;
 
 use model::{address::{BASE, LANGUAGES, ORIGIN, Slugs}, glance::glance, rules::{LEAGUES, Rules}, site::*, types::*};
@@ -160,7 +161,12 @@ fn build(quick: bool) -> Result<()> {
         let glance = glance(&site, &slugs).ok_or_else(|| format!("nothing to show of the {}", rules.name))?;
         leagues.push(pages::League { rules, site, slugs, glance });
     }
-    let glances: Vec<&Glance> = leagues.iter().map(|l| &l.glance).collect();
+    let cup = if model::cup::SHOWN { Some(cup::data(&leagues)?) } else { None };
+    if let Some(cup) = &cup {
+        files.insert(model::cup::ID.into(), Map::from([("season".to_string(), format!("./{}", store(model::cup::ID, "json", &serde_json::to_vec(cup)?)?))]));
+    }
+    let cup_glance = cup.as_ref().map(|c| c.glance().ok_or("nothing to show of the Champions League")).transpose()?;
+    let glances: Vec<&Glance> = leagues.iter().map(|l| &l.glance).chain(&cup_glance).collect();
     files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?)), ("opening".into(), format!("./{opening}"))]));
 
     let mut template = fs::read_to_string("web/index.html")?;
@@ -170,7 +176,7 @@ fn build(quick: bool) -> Result<()> {
         }
         template = template.replace(mark, value);
     }
-    let all = pages::all(&leagues);
+    let all = pages::all(&leagues, cup.as_ref());
     let write = |page: &pages::Page| -> std::io::Result<()> {
         let preload = files.get(&page.league).and_then(|f| f.get("season")).map(|f| format!("<link rel=\"preload\" href=\"{f}\" as=\"fetch\" crossorigin>\n")).unwrap_or_default();
         let html = template.replace("{{lang}}", LANGUAGES[page.lang]).replace("{{head}}", &format!("{}{preload}", page.head())).replace("{{text}}", &page.text);
@@ -272,5 +278,43 @@ mod tests {
             places.sort_unstable();
             assert!(places.into_iter().eq(1..=rules.clubs), "{}", rules.id);
         }
+    }
+
+    #[test]
+    fn the_champions_league_fits_together() {
+        std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        let leagues: Vec<pages::League> = LEAGUES.into_iter().map(|rules| {
+            let (site, _) = site_data(rules).unwrap();
+            let slugs = Slugs::new(&site);
+            let glance = glance(&site, &slugs).unwrap();
+            pages::League { rules, site, slugs, glance }
+        }).collect();
+        let cup = cup::data(&leagues).unwrap();
+        assert_eq!(cup.clubs.len(), 36);
+        let addresses = |all: Vec<&str>| (all.len(), all.into_iter().collect::<std::collections::BTreeSet<_>>().len());
+        for (all, different) in [addresses(cup.clubs.iter().map(|c| c.slug.as_str()).collect()), addresses(cup.games.iter().map(|g| g.slug.as_str()).collect())] {
+            assert_eq!(all, different);
+        }
+        // Points in the table are the points of the games, and as many clubs get through as there are places.
+        for c in &cup.clubs {
+            let points: u32 = cup.games.iter().filter(|g| g.matchday <= model::cup::PHASE).filter_map(|g| {
+                let (x, y) = g.score?;
+                if g.home == c.id { Some(u32::from(model::sim::win_points(x, y))) } else if g.away == c.id { Some(u32::from(model::sim::win_points(y, x))) } else { None }
+            }).sum();
+            assert_eq!(points, c.points, "{}", c.name);
+            for odds in [&c.before, &c.now] {
+                assert!(odds.stages.is_sorted_by(|a, b| a >= b) && odds.direct <= odds.stages[1] + 1e-9, "{}", c.name);
+            }
+        }
+        for (i, places) in model::cup::STAGES.into_iter().enumerate() {
+            let sum: f64 = cup.clubs.iter().map(|c| c.now.stages[i]).sum();
+            assert!((sum - places as f64).abs() < 0.01, "{places}: {sum}");
+        }
+        let glance = cup.glance().unwrap();
+        assert_eq!(glance.leader.id, cup.clubs[0].id);
+        assert!(glance.favourite.value >= cup.clubs.iter().map(|c| c.now.title()).fold(0., f64::max));
+        // Real Madrid has its own page here, Arsenal keeps the address of its league.
+        assert_eq!(cup.club("RMA").unwrap().slug, "real-madrid");
+        assert_eq!(cup.club("ARS").unwrap().home.as_ref().unwrap(), &("premier-league".to_string(), cup.club("ARS").unwrap().slug.clone()));
     }
 }

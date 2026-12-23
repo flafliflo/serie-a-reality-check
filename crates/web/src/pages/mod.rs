@@ -1,4 +1,5 @@
 //! One file per page.
+mod cup;
 mod duel;
 mod forecast;
 mod game;
@@ -16,6 +17,7 @@ mod season;
 mod team;
 mod transfers;
 
+pub use cup::cup_page;
 pub use duel::Duel;
 pub use forecast::ForecastPage;
 pub use game::GamePage;
