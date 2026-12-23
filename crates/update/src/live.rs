@@ -83,6 +83,10 @@ impl Api {
                     match a.status {
                         200 => return Ok(Some(serde_json::from_slice(&a.body).map_err(|e| format!("{path}: {e}"))?)),
                         404 => return Ok(None),
+                        429 => {
+                            self.left = 0;
+                            return Err("no requests left today".into());
+                        }
                         401 | 403 => return Err(format!("{path}: the key was refused ({})", a.status).into()),
                         s if s < 500 => return Err(format!("{path}: status {s}").into()),
                         s => reason = format!("status {s}"),
@@ -295,6 +299,11 @@ pub fn watch(api: &mut Api, feed: &Feed, old: Option<Live>, clock: &dyn Fn() -> 
                 known.sort_by(|a, b| (&a.kickoff, &a.id).cmp(&(&b.kickoff, &b.id)));
                 publish(&Live { at: iso(clock()), games: known.clone() })?;
             }
+            // Nothing is broken when the daily requests are used up. The next day brings new ones.
+            Err(e) if api.left == 0 => {
+                println!("::warning::{e}");
+                return Ok(());
+            }
             Err(e) if known.is_empty() || failures == 3 => return Err(e),
             Err(e) => {
                 failures += 1;
@@ -453,6 +462,16 @@ mod tests {
         assert_eq!(pause(k + 60, &[game(T, Phase::First, 0)], RESERVE), None);
         assert_eq!(pause(k + 60, &[game(T, Phase::Over, 4), game(T, Phase::Off, 0)], 90), None);
         assert_eq!(pause(k + 5 * 3600, &[game(T, Phase::Second, 2)], 90), None);
+    }
+
+    #[test]
+    fn used_up_requests_are_no_failure() {
+        let watch = |status: u16| {
+            let mut api = Api { send: Box::new(move |_, _| Ok(Answer { status, left: None, body: vec![] })), left: 100 };
+            super::watch(&mut api, &italy(), None, &|| seconds(T).unwrap(), &|_| (), &|_| Ok(()))
+        };
+        assert!(watch(429).is_ok());
+        assert!(watch(403).is_err());
     }
 
     /// Plays a whole Sunday with five games through and counts the requests.

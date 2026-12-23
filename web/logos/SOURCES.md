@@ -21,6 +21,20 @@ rights.
 | NAP.png | [SSC Napoli 2024 (deep blue navy).svg](https://commons.wikimedia.org/wiki/File:SSC_Napoli_2024_(deep_blue_navy).svg) |
 | PAR.png | [Logo Parma Calcio 1913 (adozione 2016).svg](https://commons.wikimedia.org/wiki/File:Logo_Parma_Calcio_1913_(adozione_2016).svg) |
 | UDI.png | [Udinese Calcio 2010.svg](https://commons.wikimedia.org/wiki/File:Udinese_Calcio_2010.svg) |
+| BMG.png | [Borussia Mönchengladbach logo.svg](https://commons.wikimedia.org/wiki/File:Borussia_M%C3%B6nchengladbach_logo.svg) |
+| BVB.png | [Borussia Dortmund logo.svg](https://commons.wikimedia.org/wiki/File:Borussia_Dortmund_logo.svg) |
+| ELV.png | [SV Elversberg Logo 2021.svg](https://commons.wikimedia.org/wiki/File:SV_Elversberg_Logo_2021.svg) |
+| FCB.png | [FC Bayern München logo (2024).svg](https://commons.wikimedia.org/wiki/File:FC_Bayern_M%C3%BCnchen_logo_(2024).svg) |
+| HSV.png | [Hamburger SV logo.svg](https://commons.wikimedia.org/wiki/File:Hamburger_SV_logo.svg) |
+| M05.png | [Logo Mainz 05.svg](https://commons.wikimedia.org/wiki/File:Logo_Mainz_05.svg) |
+| S04.png | [FC Schalke 04 Logo.svg](https://commons.wikimedia.org/wiki/File:FC_Schalke_04_Logo.svg) |
+| SCP.png | [SC Paderborn 07 Logo new.svg](https://commons.wikimedia.org/wiki/File:SC_Paderborn_07_Logo_new.svg) |
+| SVW.png | [SV-Werder-Bremen-Logo.svg](https://commons.wikimedia.org/wiki/File:SV-Werder-Bremen-Logo.svg) |
+| TSG.png | [TSG Logo-Standard 4c.png](https://commons.wikimedia.org/wiki/File:TSG_Logo-Standard_4c.png) |
+| VFB.png | [VfB Stuttgart 1893 Logo.svg](https://commons.wikimedia.org/wiki/File:VfB_Stuttgart_1893_Logo.svg) |
+
+KOE.png is [1. FC Koeln Logo 2014–.svg](https://commons.wikimedia.org/wiki/File:1._FC_Koeln_Logo_2014%E2%80%93.svg), listed there under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/);
+it was cropped and made smaller. SCP.png got a white edge, so that it can be read on a dark page.
 
 ## Current logos without a free licence
 
@@ -38,3 +52,29 @@ under a free licence. All rights stay with the clubs, and the licences of this r
 | SAS.png | U.S. Sassuolo Calcio |
 | TOR.png | Torino F.C. |
 | VEN.png | Venezia F.C. |
+| ARS.png | Arsenal |
+| AVL.png | Aston Villa |
+| BHA.png | Brighton |
+| BOU.png | Bournemouth |
+| BRF.png | Brentford |
+| CHE.png | Chelsea |
+| COV.png | Coventry |
+| CRY.png | Crystal Palace |
+| EVE.png | Everton |
+| FUL.png | Fulham |
+| HUL.png | Hull City |
+| IPS.png | Ipswich |
+| LEE.png | Leeds |
+| LIV.png | Liverpool |
+| MCI.png | Manchester City |
+| MUN.png | Manchester United |
+| NEW.png | Newcastle |
+| NFO.png | Nottingham Forest |
+| SUN.png | Sunderland |
+| TOT.png | Tottenham |
+| B04.png | Bayer 04 Leverkusen |
+| FCA.png | FC Augsburg |
+| FCU.png | 1. FC Union Berlin |
+| RBL.png | RB Leipzig |
+| SCF.png | SC Freiburg |
+| SGE.png | Eintracht Frankfurt |

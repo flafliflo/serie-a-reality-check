@@ -232,7 +232,17 @@ fn statistics() -> Result<()> {
     Ok(())
 }
 
+/// Whether an open game lies within a day of today. Sources sometimes disagree by a day about a game that was moved.
+fn game_near(season: &Season, now: u64) -> bool {
+    let days = [now.saturating_sub(86_400), now, now + 86_400].map(|t| iso(t)[..10].to_string());
+    season.matches.iter().any(|m| m.score().is_none() && days.contains(&m.date))
+}
+
 fn watch(dir: &Path) -> Result<()> {
+    if !game_near(&load(&SERIE_A, "season")?, now()) {
+        println!("No games around today, nothing to ask for.");
+        return Ok(());
+    }
     let Some(mut api) = live::Api::new() else {
         println!("No key, no live scores.");
         return Ok(());
@@ -280,6 +290,16 @@ mod tests {
     fn time_stamps() {
         assert_eq!(super::iso(0), "1970-01-01T00:00:00+00:00");
         assert_eq!(super::iso(1_798_000_000), "2026-12-23T04:26:40+00:00");
+    }
+
+    #[test]
+    fn asks_only_around_games() {
+        let mut season: super::Season = serde_json::from_slice(include_bytes!("../../../data/serie-a/season.json")).unwrap();
+        season.matches.truncate(1);
+        season.matches[0].date = "2026-12-23".into();
+        season.matches[0].home_goals = None;
+        let day = |d: u64| 1_798_000_000 + d * 86_400;
+        assert!(super::game_near(&season, day(0)) && super::game_near(&season, day(1)) && !super::game_near(&season, day(3)));
     }
 
     #[test]
