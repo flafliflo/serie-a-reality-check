@@ -35,8 +35,9 @@ fn country() -> &'static str {
 
 #[component]
 pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
-    let (id, stadium, city) = venue(&m.home);
-    let film = film(id);
+    let (_, stadium, city) = venue(&m.home);
+    // By club, not by ground: the stands wear its colours, and some grounds have two clubs.
+    let film = film(&m.home);
     // Without a model of the stadium there is nothing to fly to.
     let ground = !stadium.is_empty();
     let phase = RwSignal::new(if ground || m.video.is_some() { Phase::Idle } else { Phase::Result });

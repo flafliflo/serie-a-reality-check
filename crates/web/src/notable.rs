@@ -18,7 +18,7 @@ pub struct Finding<'a> {
 type Totals<'a> = BTreeMap<&'a str, (f64, u32)>;
 
 fn totals(site: &Site) -> Vec<(&'static str, Totals<'_>)> {
-    ["shots", "possession", "goals"].into_iter().filter_map(|metric| {
+    ["shots", "possession", "corners", "goals"].into_iter().filter_map(|metric| {
         let mut totals = Totals::new();
         for m in &site.matches {
             let Some((h, a)) = m.score else { continue };
@@ -143,6 +143,8 @@ mod tests {
         assert!(matches!(list[0].reason,Reason::Forecast{drought:Some(2),last:Some(_),..}));
         assert_eq!(list[1].player.name,"Fit");
         assert!(matches!(list[1].reason,Reason::Earlier{rank:Some(("goals",2)),..}));
+        site.matches[0].figures.insert("corners".into(), (1., 8.));
+        assert!(matches!(league(&site)[1].reason,Reason::Earlier{rank:Some(("corners",2)),..}));
         site.matches.clear();
         assert!(matches!(league(&site)[1].reason,Reason::Earlier{rank:None,..}));
         site.forecast.matchday=4;

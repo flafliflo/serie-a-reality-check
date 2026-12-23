@@ -6,7 +6,7 @@ use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 pub struct Film {
-    /// The files in `web/films`: `<id>-1080.mp4`, `<id>-720.mp4` and `<id>.webp`, the last picture.
+    /// The home club, and the files in `web/films`: `<id>-1080.mp4`, `<id>-720.mp4` and `<id>.webp`, the last picture.
     pub id: &'static str,
     /// Share of the film during which the name of the ground is shown.
     pub name: Range<f64>,
@@ -28,8 +28,8 @@ const FILMS: [Film; 2] = [
     },
 ];
 
-pub fn film(ground: &str) -> Option<&'static Film> {
-    FILMS.iter().find(|f| f.ready && f.id == ground)
+pub fn film(home: &str) -> Option<&'static Film> {
+    FILMS.iter().find(|f| f.ready && f.id == home)
 }
 
 /// A slow connection gets the live page back instead of a waiting visitor.

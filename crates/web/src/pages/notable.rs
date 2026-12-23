@@ -34,6 +34,7 @@ fn reason(f: &Finding, alone: bool) -> String {
             if let Some((metric,r)) = rank {
                 let little = match *metric {
                     "shots" => pick("the team shoots little","das Team schiesst selten","la squadra tira poco"),
+                    "corners" => pick("the team wins few corners","das Team holt wenige Ecken","la squadra ottiene pochi angoli"),
                     "possession" => pick("the team has little of the ball","das Team hat wenig Ballbesitz","la squadra ha poco possesso"),
                     _ => pick("the team scores little","das Team trifft selten","la squadra segna poco"),
                 };

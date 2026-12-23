@@ -504,6 +504,7 @@ input[type=range]{width:100%;margin:16px 0 0;accent-color:var(--above);height:24
 .filters{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%;margin-top:12px}
 .filters input,.filters select,.picker input{height:48px;border-radius:12px;border:0;background:var(--surface);padding:0 16px}
 .filters input{flex:1 1 260px;max-width:360px}
+@media(max-width:600px){.filters input{flex-basis:100%;max-width:none}.filters select{flex:1 1 0;min-width:0;text-overflow:ellipsis}}
 .filters select option{background:var(--raised);color:var(--text)}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-bottom:36px}
 .people .tile{display:grid;grid-template-columns:36px 1fr;gap:4px 14px;padding:22px;height:100%}
@@ -647,8 +648,8 @@ table+.more-block{margin-top:48px}
   .career li{grid-template-columns:1fr auto}
   .career li>small{grid-column:1/-1}
   .career i{grid-column:1/-1}
-  .people{grid-template-columns:repeat(2,1fr);gap:10px}
-  .people .tile{padding:16px;gap:4px 10px;grid-template-columns:28px 1fr}
+  .people{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.people>*{min-width:0;overflow-wrap:anywhere}.people .name{font-size:15px;letter-spacing:-.02em}
+  .people .tile{padding:16px 12px;gap:4px 9px;grid-template-columns:28px 1fr}
   .people .crest{width:28px;height:28px}
   .people .goals{font-size:44px}
   .jump{gap:18px}
