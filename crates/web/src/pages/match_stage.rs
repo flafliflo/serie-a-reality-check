@@ -153,7 +153,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                 <Show when=move ||ground && phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
                 <a class="link" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
             </div><p>{notice()}</p>})}
-            {film.map(|_| view! { <FilmCredits/> })}
+            {film.map(|film| view! { <FilmCredits film/> })}
             {(ground && film.is_none()).then(||view!{<p>"NASA Blue Marble. Contains modified Copernicus Sentinel data 2026. © "<a href="https://www.openstreetmap.org/copyright">"OpenStreetMap contributors"</a>", Overture Maps. "
                 {pick("The stadium is our model.","Das Stadion ist unser Modell.","Lo stadio è un nostro modello.")}</p>})}
             <TourCredits home=m.home.clone()/>

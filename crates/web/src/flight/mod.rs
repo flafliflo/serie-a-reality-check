@@ -38,6 +38,7 @@ pub fn venue(home: &str) -> (&str, &'static str, &'static str) {
         "UDI" => ("Stadio Friuli", "Udine"),
         "VEN" => ("Stadio Pier Luigi Penzo", pick("Venice", "Venedig", "Venezia")),
         "BVB" => ("Signal Iduna Park", "Dortmund"),
+        "FCB" => ("Allianz Arena", "München"),
         _ => ("", ""),
     };
     (id, ground, city)

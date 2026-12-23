@@ -10,10 +10,23 @@ pub struct Film {
     pub id: &'static str,
     /// Share of the film during which the name of the ground is shown.
     pub name: Range<f64>,
+    /// Who measured the ground and its surroundings, with the address and the licence if it has to be named.
+    source: (&'static str, &'static str),
+    licence: Option<(&'static str, &'static str)>,
     /// Whether the files are there. Until then the live drawing is shown.
     ready: bool,
 }
-const FILMS: [Film; 1] = [Film { id: "BVB", name: 0.42..0.6, ready: true }];
+const CC_BY: (&str, &str) = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/");
+const FILMS: [Film; 2] = [
+    Film { id: "BVB", name: 0.42..0.6, source: ("Geobasis NRW", "https://www.wms.nrw.de/geobasis/wms_nw_dop"), licence: None, ready: true },
+    Film {
+        id: "FCB",
+        name: 0.42..0.6,
+        source: ("Bayerische Vermessungsverwaltung – www.geodaten.bayern.de", "https://www.geodaten.bayern.de"),
+        licence: Some(CC_BY),
+        ready: true,
+    },
+];
 
 pub fn film(ground: &str) -> Option<&'static Film> {
     FILMS.iter().find(|f| f.ready && f.id == ground)
@@ -85,13 +98,15 @@ pub fn stop() {
 
 /// Whose pictures and measurements the films are made of.
 #[component]
-pub fn FilmCredits() -> impl IntoView {
+pub fn FilmCredits(film: &'static Film) -> impl IntoView {
+    let (who, page) = film.source;
     view! {
         <p>
             {pick("The film is our own 3D work on open data: ", "Der Film ist unsere eigene 3D-Arbeit aus offenen Daten: ", "Il filmato è un nostro lavoro 3D su dati aperti: ")}
-            <a href="https://www.wms.nrw.de/geobasis/wms_nw_dop">"Geobasis NRW"</a>", "
+            <a href=page>{who}</a>
+            {film.licence.map(|(name, page)| view! { " ("<a href=page>{name}</a>")" })}", "
             <a href="https://cloudless.eox.at">"EOxCloudless"</a>" by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016, "
-            <a href="https://creativecommons.org/licenses/by/4.0/">"CC BY 4.0"</a>"), NASA Blue Marble, NASA Black Marble."
+            <a href=CC_BY.1>{CC_BY.0}</a>"), NASA Blue Marble, NASA Black Marble."
         </p>
     }
 }
@@ -99,6 +114,13 @@ pub fn FilmCredits() -> impl IntoView {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Without a name the match page does not offer the flight.
+    #[test]
+    fn every_film_belongs_to_a_named_ground() {
+        for f in &FILMS {
+            assert!(!crate::flight::venue(f.id).1.is_empty(), "{} has no name", f.id);
+        }
+    }
     #[test]
     fn every_film_has_its_files() {
         for f in FILMS.iter().filter(|f| f.ready) {
