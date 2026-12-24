@@ -44,7 +44,7 @@ pub fn cup_page(page: &str, arg: &str) -> AnyView {
         "forecast" => view! { <Odds/> }.into_any(),
         "team" => data().clubs.iter().find(|c| c.slug == arg).map_or_else(|| view! { <Missing/> }.into_any(), |c| view! { <OneClub c/> }.into_any()),
         "match" => data().games.iter().find(|g| g.slug == arg).map_or_else(|| view! { <Missing/> }.into_any(), |g| view! { <OneGame g/> }.into_any()),
-        "method" => view! { <Method/> }.into_any(),
+        "method" => view! { <Method/><section class="wrap narrow prose"><super::method::Privacy/></section> }.into_any(),
         _ => view! { <Missing/> }.into_any(),
     }
 }
@@ -102,7 +102,7 @@ fn Home() -> impl IntoView {
 }
 
 fn row(i: usize, g: &'static Game) -> impl IntoView {
-    game_row(i, to("match", &g.slug), &g.date, &g.home, &g.away, g.score, g.chance, None)
+    game_row(i, to("match", &g.slug), &g.date, &g.home, &g.away, g.score, g.chance, None, None)
 }
 
 #[component]

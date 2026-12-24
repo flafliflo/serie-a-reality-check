@@ -2,6 +2,7 @@
 //!   cargo run --release -p update                 live sources, every competition
 //!   cargo run --release -p update -- bundesliga   only one, by its id
 //!   cargo run --release -p update -- --offline    saved sample in .cache/raw
+//!   cargo run --release -p update -- calls        what the model said before every played game
 //!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
 //!   cargo run --release -p update -- forecast     the forecast again from the saved data
 //!   cargo run --release -p update -- stats        statistics of finished games, needs HIGHLIGHTLY_KEY
@@ -164,6 +165,9 @@ fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>, on
         files.0.iter_mut().find(|f| f.0 == "season").unwrap().1 = bytes(&docs.season)?;
     }
     files.0.extend([("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]);
+    if changed || saved::<Value>(rules, "calls")?.is_none() {
+        files.0.push(("calls", numbers(&backtest::calls(&history, &season, rules, &settings)?, "calls")?));
+    }
     files.save(rules)?;
     println!("{}: {} matches played, {} warnings. {}", rules.name, f.based_on_matches, docs.validation.warnings.len(), if changed { "The data has changed." } else { "Nothing new." });
     Ok(())
@@ -309,6 +313,12 @@ fn tune(rules: &Rules) -> Result<()> {
     Files(vec![("backtest", bytes(&result)?)]).save(rules)
 }
 
+fn review(rules: &Rules) -> Result<()> {
+    let settings = load::<Tuned>(rules, "backtest")?.settings;
+    let calls = backtest::calls(&load(rules, "history")?, &load(rules, "season")?, rules, &settings)?;
+    Files(vec![("calls", numbers(&calls, "calls")?)]).save(rules)
+}
+
 /// Runs a step for the competition that is named, or for all.
 fn each(only: Option<&str>, step: fn(&Rules) -> Result<()>) -> Result<()> {
     LEAGUES.into_iter().filter(|r| only.is_none_or(|o| o == r.id)).try_for_each(step)
@@ -328,6 +338,7 @@ fn main() -> Result<()> {
         Some("archive") => archive::import(Path::new(second.ok_or("usage: update archive FOLDER")?)),
         Some("research") => research::run(Path::new(second.ok_or("usage: update research FOLDER")?)),
         Some("backtest") => each(second, tune),
+        Some("calls") => each(second, review),
         Some("forecast") => each(second, recalculate),
         Some("notable") => each(second, replay_notable),
         Some("stats") => statistics(),

@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn averages_know_home_and_away() {
-        let game = |home: &str, away: &str, x: f64, y: f64| SiteMatch {
+        let game = |home: &str, away: &str, x: f64, y: f64| SiteMatch { before: None,
             id: format!("{home}-{away}"), matchday: 1, date: String::new(), kickoff: None, home: home.into(), away: away.into(), score: None, video: None, watch: None, goals: vec![],
             figures: [("xg".to_string(), (x, y)), ("shots".to_string(), (x, y))].into(),
         };

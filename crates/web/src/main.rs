@@ -21,6 +21,7 @@ mod parts;
 mod replay;
 mod router;
 mod scene;
+mod search;
 mod shots;
 mod showdown;
 mod sim;
@@ -239,6 +240,7 @@ fn App() -> impl IntoView {
                     <a class="brand" href=router::at("", "home", "")><img src="./favicon.svg" alt="" width="26" height="26"/>"Calciometro"</a>
                     {menu_there.then(|| view! {
 <nav id="menu" aria-label=pick("Main", "Hauptmenü", "Menu principale")>{links.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (page.get() == id).then_some("page")>{text}</a> }).collect_view()}</nav> })}
+                    <search::Search/>
                     <select class="lang" aria-label=pick("Language", "Sprache", "Lingua") on:change=move |e| { set_lang(&event_target_value(&e)); set_timeout(|| focus(".lang"), std::time::Duration::ZERO); }>
                         {LANGUAGES.map(|(x, c, n)| view! { <option value=c lang=c selected=x == l>{n}</option> }).collect_view()}
                     </select>

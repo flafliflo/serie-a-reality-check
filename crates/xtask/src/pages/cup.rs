@@ -54,7 +54,7 @@ pub fn all(cup: &Cup, lang: usize) -> Vec<Page> {
             data: vec![crumbs(&steps)],
             title: format!("{title} | {}Calciometro", if title.contains(NAME) { String::new() } else { format!("{NAME} | ") }),
             text: first::page(ID, lang, page, &["season", "matches", "forecast"], &if page == "home" { first::cup_top(cup, lang) } else { first::opening(page, &title, &description) }, &(body + &first::way(&steps[..2]))),
-            league: ID.into(), lang, other: None, listed: true, updated: cup.updated.clone(), urls, description,
+            league: ID.into(), lang, other: None, listed: true, club: None, updated: cup.updated.clone(), urls, description,
         }
     };
     let (season, k, day) = (cup.season.replace('-', "/"), cup.matchday(), cup.coming());
@@ -97,6 +97,7 @@ pub fn all(cup: &Cup, lang: usize) -> Vec<Page> {
             say!(lang, "{who} in the {NAME}", "{who} in der {NAME}", "{who} in {NAME}"),
             say!(lang, "{who}: place {n} with {points} points. Chance of the round of 16 {last16}, of the title {title}. {expected} points were expected before the start.", "{who}: Platz {n} mit {points} Punkten. Chance auf das Achtelfinal {last16}, auf den Titel {title}. Vor dem Start erwartet: {expected} Punkte.", "{who}: {n}º posto con {points} punti. Probabilità degli ottavi {last16}, del titolo {title}. Punti previsti prima del via: {expected}."),
             list(cup.games.iter().filter(|g| g.home == c.id || g.away == c.id).map(|g| game(cup, g, lang))));
+        p.club = Some(c.id.clone());
         p.data.push(json!({"@context": "https://schema.org", "@type": "SportsTeam", "name": who, "sport": "Soccer", "url": format!("{ORIGIN}{}", p.urls[lang])}));
         out.push(p);
     }

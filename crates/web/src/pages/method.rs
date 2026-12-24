@@ -13,10 +13,24 @@ pub fn Part(title: &'static str, #[prop(optional)] open: bool, children: Childre
     view! { <details class="more-block" open=open><summary>{title}</summary><div>{children()}</div></details> }
 }
 
+/// What the site stores and whom the browser talks to, and where to write.
+#[component]
+pub fn Privacy() -> impl IntoView {
+    view! {
+        <Part title=pick("Privacy and contact", "Datenschutz und Kontakt", "Privacy e contatti")>
+            <p>{pick("No cookies, no accounts, no tracking and no advertising. Your browser only remembers the language and the light or dark mode, and keeps files for the next visit.", "Keine Cookies, keine Konten, kein Tracking, keine Werbung. Dein Browser merkt sich nur Sprache und helles oder dunkles Design und behält Dateien für den nächsten Besuch.", "Niente cookie, account, tracciamento o pubblicità. Il browser ricorda solo la lingua e il tema chiaro o scuro e conserva alcuni file per la visita successiva.")}</p>
+            <p>{pick("The site is hosted by GitHub, which processes your IP address to deliver it. Live scores of the Serie A come from GitHub too. ", "Die Seite liegt bei GitHub. GitHub verarbeitet deine IP-Adresse, um sie auszuliefern. Auch die Live-Resultate der Serie A kommen von dort. ", "Il sito è ospitato da GitHub, che elabora il tuo indirizzo IP per fornirlo. Anche i risultati in diretta della Serie A arrivano da lì. ")}{link("https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", pick("GitHub privacy statement", "Datenschutz von GitHub", "Privacy di GitHub"))}</p>
+            <p>{pick("Highlights are loaded from YouTube only when you start one. Google then receives your IP address and may store data in your browser. ", "Highlights lädt die Seite erst von YouTube, wenn du eines startest. Google erhält dann deine IP-Adresse und kann Daten im Browser speichern. ", "I video vengono caricati da YouTube solo quando li avvii. Google riceve allora il tuo indirizzo IP e può salvare dati nel browser. ")}{link("https://policies.google.com/privacy", pick("Google privacy policy", "Datenschutz von Google", "Privacy di Google"))}</p>
+            <p>{pick("Found a mistake or have a question? ", "Fehler gefunden oder eine Frage? ", "Hai trovato un errore o hai una domanda? ")}{link("https://github.com/flafliflo/serie-a-reality-check/issues", pick("Write to us on GitHub", "Schreib uns auf GitHub", "Scrivici su GitHub"))}</p>
+        </Part>
+    }
+}
+
 #[component]
 pub fn Method() -> impl IntoView {
     let b = &site().backtest;
     let label = |y: &str| y.parse::<u32>().map_or_else(|_| y.into(), |n| format!("{n}/{:02}", (n + 1) % 100));
+    let (hits, played) = super::matches::calls(site().matches.iter());
     let years: Vec<&String> = b.evaluation.keys().collect();
     let misses: Vec<f64> = b.preseason.values().flat_map(|s| [s.dc.mae_bounds.0, s.dc.mae_bounds.1]).collect();
     let low = num(misses.iter().copied().fold(f64::MAX, f64::min), 0);
@@ -35,6 +49,7 @@ pub fn Method() -> impl IntoView {
         <section class="wrap narrow prose">
             <Part title=pick("How accurate is it?", "Wie genau ist das?", "Quanto è preciso?") open=true>
                 <p>{pick("We predicted each past match using only earlier results. Lower is better.", "Jedes alte Spiel nur mit früheren Ergebnissen vorhergesagt. Tiefer ist besser.", "Abbiamo previsto ogni partita passata usando solo i risultati precedenti. Più basso è meglio.")}</p>
+                {(played > 0).then(|| view! { <p>{t!("This season the result it held most likely came true in {hits} of {played} games. Even a perfect model would miss many, because football is random.", "In dieser Saison traf der wahrscheinlichste Ausgang in {hits} von {played} Spielen ein. Auch ein perfektes Modell läge oft daneben, denn Fussball ist zufällig.", "In questa stagione l\u{2019}esito più probabile si è avverato in {hits} partite su {played}. Anche un modello perfetto sbaglierebbe spesso, perché il calcio è casuale.")}</p> })}
                 <table><thead><tr><th scope="col">{pick("Error (log loss)", "Fehler (Log Loss)", "Errore (log loss)")}</th>{years.iter().map(|y| view! { <th scope="col" class="num">{label(y)}</th> }).collect_view()}</tr></thead>
                 <tbody>{[("dc", pick("This model", "Dieses Modell", "Questo modello")), ("elo", pick("Elo ratings", "Elo-Wertung", "Punteggio Elo")), ("base", pick("League averages", "Ligadurchschnitt", "Medie del campionato"))].map(|(k, text)| view! { <tr><th scope="row">{text}</th>{b.evaluation.values().map(|e| view! { <td class="num">{e.scores.get(k).map(|s| num(s.log_loss, 3))}</td> }).collect_view()}</tr> }).collect_view()}</tbody></table>
                 <p>{pick("Clearly better than league averages. The lead over Elo, a simpler system, is small enough to be chance.", "Klar besser als der Ligaschnitt. Der Vorsprung auf das einfachere Elo kann Zufall sein.", "Nettamente meglio delle medie del campionato. Il vantaggio su Elo, un sistema più semplice, è così piccolo che potrebbe essere un caso.")}</p>
@@ -65,6 +80,7 @@ pub fn Method() -> impl IntoView {
                 <p>{t!("New results are checked several times a day. Last change: {updated}.", "Neue Ergebnisse mehrmals täglich. Stand: {updated}.", "I nuovi risultati vengono cercati più volte al giorno. Ultima modifica: {updated}.")}</p>
                 <p>{pick("Logos are trademarks of the clubs and only identify them. ", "Logos sind Marken der Klubs und dienen nur der Kennzeichnung. ", "I loghi sono marchi dei club e servono solo a identificarli. ")}{link("https://github.com/flafliflo/serie-a-reality-check/blob/main/web/SOURCES.md", pick("All picture and logo sources", "Alle Bild- und Logoquellen", "Tutte le fonti di immagini e loghi"))}</p>
             </Part>
+            <Privacy/>
         </section>
     }
 }

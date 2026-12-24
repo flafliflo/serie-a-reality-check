@@ -28,6 +28,9 @@ pub struct SiteMatch {
     pub home: String,
     pub away: String,
     pub score: Option<(u8, u8)>,
+    /// Chance of a home win, a draw and an away win from earlier results only. Played games have it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<[f64; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub video: Option<String>,
     /// Highlights whose owner only lets them play on YouTube itself.
@@ -217,6 +220,19 @@ pub struct Glance {
     /// Latest completed home game per club (date and match slug).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub home_games: BTreeMap<String, (String, String)>,
+}
+
+/// What the search knows about a competition. Players and games name a club by its position in `clubs`.
+#[derive(Serialize, Deserialize)]
+pub struct Index {
+    pub league: String,
+    pub name: String,
+    /// Id, name and address.
+    pub clubs: Vec<(String, String, String)>,
+    /// Name, club and address.
+    pub players: Vec<(String, usize, String)>,
+    /// Home, away, date and address.
+    pub games: Vec<(usize, usize, String, String)>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

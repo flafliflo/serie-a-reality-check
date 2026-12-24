@@ -118,3 +118,15 @@ pub fn data(leagues: &[League]) -> Result<Cup> {
     let updated = games.iter().filter(|g| g.score.is_some()).map(|g| g.date.clone()).max().unwrap_or_else(|| "2026-09-08".into());
     Ok(Cup { season: season.season, updated, draws: forecast.draws, clubs, games, trials })
 }
+
+/// Clubs and games for the search.
+pub fn index(cup: &Cup) -> model::site::Index {
+    let place = |id: &str| cup.clubs.iter().position(|c| c.id == id).unwrap_or(0);
+    model::site::Index {
+        league: model::cup::ID.into(),
+        name: model::cup::NAME.into(),
+        clubs: cup.clubs.iter().map(|c| (c.id.clone(), c.name.clone(), c.slug.clone())).collect(),
+        players: vec![],
+        games: cup.games.iter().map(|g| (place(&g.home), place(&g.away), g.date.clone(), g.slug.clone())).collect(),
+    }
+}

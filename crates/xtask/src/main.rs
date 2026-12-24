@@ -59,6 +59,8 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
     let folder = Path::new("data").join(rules.id);
     // Written by `update -- stats`. The site works without it.
     let mut extra: model::live::Statistics = if folder.join("statistics.json").exists() { read(rules, "statistics")? } else { Default::default() };
+    // What the model said before each played game. The site works without it.
+    let mut calls: Map<[f64; 3]> = if folder.join("calls.json").exists() { read(rules, "calls")? } else { Map::new() };
     let clips = read_clips(&folder.join("clips.json"))?;
     let [mut videos, mut elsewhere] = read_videos(&folder.join("videos.json"))?;
     let matches = season.matches.into_iter().map(|m| {
@@ -73,7 +75,7 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },
         })).collect();
         let kickoff = extra.kickoffs.remove(&m.id).filter(|k| k.get(..10) == Some(m.date.as_str()));
-        SiteMatch { video: videos.remove(&m.id), watch: elsewhere.remove(&m.id), figures: extra.games.remove(&m.id).unwrap_or_default(), kickoff, id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
+        SiteMatch { before: calls.remove(&m.id).filter(|_| score.is_some()), video: videos.remove(&m.id), watch: elsewhere.remove(&m.id), figures: extra.games.remove(&m.id).unwrap_or_default(), kickoff, id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
     }).collect();
     let players = players.into_iter().map(|p| {
         let projection = projections.remove(&p.id).ok_or_else(|| format!("no projection for {}", p.id))?;
@@ -168,8 +170,10 @@ fn build(quick: bool) -> Result<()> {
         files.insert(model::cup::ID.into(), Map::from([("season".to_string(), format!("./{}", store(model::cup::ID, "json", &serde_json::to_vec(cup)?)?))]));
     }
     let cup_glance = cup.as_ref().map(|c| c.glance().ok_or("nothing to show of the Champions League")).transpose()?;
+    let mut index: Vec<Index> = leagues.iter().map(pages::League::index).collect();
+    index.extend(cup.as_ref().map(cup::index));
     let glances: Vec<&Glance> = leagues.iter().map(|l| &l.glance).chain(&cup_glance).collect();
-    files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?)), ("opening".into(), format!("./{opening}"))]));
+    files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?)), ("opening".into(), format!("./{opening}")), ("search".into(), format!("./{}", store("search", "json", &serde_json::to_vec(&index)?)?))]));
 
     let mut template = fs::read_to_string("web/index.html")?;
     for (mark, value) in [("{{base}}", BASE), ("{{origin}}", ORIGIN), ("{{css}}", &css), ("{{js}}", &js), ("{{wasm}}", &wasm), ("{{files}}", &serde_json::to_string(&files)?)] {
@@ -262,6 +266,17 @@ mod tests {
     use super::*;
 
     /// The front page must say the same as the pages of each league.
+    #[test]
+    fn every_crest_has_a_picture_for_messengers() {
+        let names = |folder: &str, ending: &str| -> Vec<String> {
+            let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web").join(folder);
+            std::fs::read_dir(dir).unwrap().filter_map(|e| e.unwrap().file_name().to_str()?.strip_suffix(ending).map(String::from)).collect()
+        };
+        let there = names("share", ".jpg");
+        let missing: Vec<String> = names("crests", "-s.webp").into_iter().filter(|id| !there.contains(id)).collect();
+        assert!(missing.is_empty(), "run `node tools/share.mjs` for {missing:?}");
+    }
+
     #[test]
     fn the_front_page_equals_the_forecasts() {
         std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();

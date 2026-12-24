@@ -6,6 +6,7 @@ use crate::i18n::{code, lang, pick};
 use crate::parts::{Choice, Crest};
 use crate::router::href;
 use crate::showdown::Showdown;
+use crate::t;
 use leptos::prelude::*;
 use model::site::SiteMatch;
 
@@ -20,7 +21,7 @@ pub fn split([home, draw, away]: [f64; 3]) -> impl IntoView {
 
 /// One line in a list of games.
 #[allow(clippy::too_many_arguments)]
-pub fn game_row(i: usize, url: String, date: &str, home: &str, away: &str, score: Option<(u8, u8)>, chance: Option<[f64; 3]>, hype: Option<f64>) -> impl IntoView + use<> {
+pub fn game_row(i: usize, url: String, date: &str, home: &str, away: &str, score: Option<(u8, u8)>, chance: Option<[f64; 3]>, hype: Option<f64>, call: Option<bool>) -> impl IntoView + use<> {
     let middle = match (score, chance) {
         (Some((x, y)), _) => view! { <b>{format!("{x} – {y}")}</b> }.into_any(),
         (None, Some(p)) => split(p).into_any(),
@@ -32,20 +33,36 @@ pub fn game_row(i: usize, url: String, date: &str, home: &str, away: &str, score
             <span class="home">{name(home)}<Crest id=home.to_string()/></span>
             <span class="mid">{middle}</span>
             <span class="away"><Crest id=away.to_string()/>{name(away)}</span>
-            <span class="hype">{hype.map(|h| view! { <b>{num(h, 1)}</b><small>{pick("Anticipation", "Vorfreude", "Attesa")}</small> })}</span>
+            <span class="hype">{hype.map(|h| view! { <b>{num(h, 1)}</b><small>{pick("Anticipation", "Vorfreude", "Attesa")}</small> })}{call.map(|right| view! { <b class="call" class:right=right>{if right { "\u{2713}" } else { "\u{2715}" }}</b><small>{if right { pick("Right", "Richtig", "Giusta") } else { pick("Wrong", "Falsch", "Sbagliata") }}</small> })}</span>
         </a></li>
     }
+}
+
+/// Whether the result the model held most likely before the game came true.
+fn right(m: &SiteMatch) -> Option<bool> {
+    let ((x, y), p) = (m.score?, m.before?);
+    let came = match x.cmp(&y) { std::cmp::Ordering::Greater => 0, std::cmp::Ordering::Equal => 1, std::cmp::Ordering::Less => 2 };
+    Some(p.iter().all(|q| *q <= p[came]))
+}
+
+/// Right calls and games with a call.
+pub fn calls(games: impl Iterator<Item = &'static SiteMatch>) -> (usize, usize) {
+    games.filter_map(right).fold((0, 0), |(hits, n), r| (hits + usize::from(r), n + 1))
 }
 
 #[component]
 fn Round(k: usize) -> impl IntoView {
     let mut games: Vec<&'static SiteMatch> = site().matches.iter().filter(|m| m.matchday == k).collect();
     games.sort_by_key(|m| (&m.date, &m.id));
+    let ((hits, n), (all, of)) = (calls(games.iter().copied()), calls(site().matches.iter()));
     let rows = games.into_iter().enumerate().map(|(i, m)| {
         let chance = fixture(&m.id).map(|f| [f.p_home, f.p_draw, f.p_away]);
-        game_row(i, href("match", &m.id), &m.date, &m.home, &m.away, m.score, chance, m.score.is_none().then(|| hype(m)))
+        game_row(i, href("match", &m.id), &m.date, &m.home, &m.away, m.score, chance, m.score.is_none().then(|| hype(m)), right(m))
     }).collect_view();
-    view! { <ol class="fixtures">{rows}</ol> }
+    view! {
+        {(n > 0).then(|| view! { <p class="calls"><strong>{t!("{hits} of {n} right.", "{hits} von {n} richtig.", "{hits} su {n} giuste.")}</strong>" "{t!("The result we held most likely, season so far: {all} of {of}.", "Gezählt wird der wahrscheinlichste Ausgang, bisher in der Saison: {all} von {of}.", "Conta l\u{2019}esito più probabile, finora in stagione: {all} su {of}.")}</p> })}
+        <ol class="fixtures">{rows}</ol>
+    }
 }
 
 fn papers() -> &'static [(&'static str, &'static str)] {

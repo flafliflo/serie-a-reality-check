@@ -3,7 +3,7 @@ use model::address::{BASE, LANGUAGES, ORIGIN, Slugs, path};
 use model::cup::Cup;
 use model::glance::{by_title, derby, next_round, predicted, table};
 use model::rules::Rules;
-use model::site::{Glance, GoalKind, Site, SiteMatch, SitePlayer};
+use model::site::{Glance, GoalKind, Index, Site, SiteMatch, SitePlayer};
 use model::text;
 use serde_json::{Value, json};
 
@@ -12,6 +12,21 @@ pub struct League {
     pub site: Site,
     pub slugs: Slugs,
     pub glance: Glance,
+}
+
+impl League {
+    /// Clubs, players and games for the search. Players who left are only found on the page of their club.
+    pub fn index(&self) -> Index {
+        let (site, of) = (&self.site, |id: &str| self.slugs.of(id).to_string());
+        let place = |id: &str| site.teams.iter().position(|t| t.id == id).unwrap_or(0);
+        Index {
+            league: self.rules.id.into(),
+            name: self.rules.name.into(),
+            clubs: site.teams.iter().map(|t| (t.id.clone(), t.name.clone(), of(&t.id))).collect(),
+            players: site.players.iter().filter(|p| !p.left).map(|p| (p.name.clone(), place(&p.team), of(&p.id))).collect(),
+            games: site.matches.iter().map(|m| (place(&m.home), place(&m.away), m.date.clone(), of(&m.id))).collect(),
+        }
+    }
 }
 
 pub struct Page {
@@ -29,6 +44,8 @@ pub struct Page {
     /// Whether search engines should know it.
     listed: bool,
     updated: String,
+    /// Id of the club the page is about.
+    club: Option<String>,
 }
 
 fn escape(s: &str) -> String {
@@ -40,13 +57,19 @@ impl Page {
         self.other.map_or_else(|| format!("{}index.html", self.urls[self.lang].strip_prefix(BASE).unwrap_or_default()), String::from)
     }
 
+    /// The picture next to a link, drawn by `tools/share.mjs`. A club without one shows its competition.
+    fn picture(&self) -> &str {
+        let there = |id: &&str| std::path::Path::new("web/share").join(format!("{id}.jpg")).exists();
+        self.club.as_deref().filter(there).unwrap_or(if self.league.is_empty() { "calciometro" } else { &self.league })
+    }
+
     pub fn head(&self) -> String {
         let (title, description, url) = (escape(&self.title), escape(&self.description), format!("{ORIGIN}{}", self.urls[self.lang]));
         let mut out = format!("<title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n<meta property=\"og:title\" content=\"{title}\">\n<meta property=\"og:description\" content=\"{description}\">\n");
         if self.other == Some("404.html") {
             return out + "<meta name=\"robots\" content=\"noindex\">\n";
         }
-        out += &format!("<meta property=\"og:url\" content=\"{url}\">\n<link rel=\"canonical\" href=\"{url}\">\n");
+        out += &format!("<meta property=\"og:image\" content=\"{ORIGIN}{BASE}share/{}.jpg\">\n<meta property=\"og:url\" content=\"{url}\">\n<link rel=\"canonical\" href=\"{url}\">\n", self.picture());
         if !self.listed {
             out += "<meta name=\"robots\" content=\"noindex\">\n";
         }
@@ -156,7 +179,7 @@ impl Writer<'_> {
             data: vec![crumbs(&steps)],
             title: format!("{title} | {}Calciometro", if title.contains(league) { String::new() } else { format!("{league} | ") }),
             text: first::page(self.l.rules.id, self.lang, page, &self.menu(), &match page { "home" => first::hero(self.l, self.lang), "season" => first::season(self.l, self.lang), _ => first::opening(page, &title, &description) }, &(body + &first::way(&steps[..2]))),
-            league: self.l.rules.id.into(), lang: self.lang, other: None, listed: true, updated: self.l.site.updated.get(..10).unwrap_or_default().into(), urls, description,
+            league: self.l.rules.id.into(), lang: self.lang, other: None, listed: true, club: None, updated: self.l.site.updated.get(..10).unwrap_or_default().into(), urls, description,
         }
     }
 
@@ -290,6 +313,7 @@ impl Writer<'_> {
             say!(lang, "{club}: table, forecast and squad", "{club}: Tabelle, Prognose und Kader", "{club}: classifica, previsione e rosa"),
             say!(lang, "{club} in the {league}: place {place} with {points} points, predicted in place {then}. {extra} points against the prediction.", "{club} in der {league}: Platz {place} mit {points} Punkten, erwartet auf Platz {then}. {extra} Punkte zur Prognose.", "{club} in {league}: {place}º posto con {points} punti, previsto al {then}º. {extra} punti sulla previsione."),
             body);
+        page.club = Some(id.into());
         page.data.push(json!({"@context": "https://schema.org", "@type": "SportsTeam", "name": club, "sport": "Soccer", "url": format!("{ORIGIN}{}", page.urls[lang]), "memberOf": {"@type": "SportsOrganization", "name": league}}));
         page
     }
@@ -307,6 +331,7 @@ impl Writer<'_> {
             say!(lang, "{who}, {club}: goals and forecast", "{who}, {club}: Tore und Prognose", "{who}, {club}: gol e previsione"),
             description, format!("<p>{}</p>\n{}", self.club(&p.team), list(games)));
         page.listed = !p.left;
+        page.club = Some(p.team.clone());
         page.data.push(json!({"@context": "https://schema.org", "@type": "Person", "name": who, "url": format!("{ORIGIN}{}", page.urls[lang])}));
         if !p.left && let Some(person) = page.data.last_mut() {
             person["memberOf"] = json!({"@type": "SportsTeam", "name": club});
@@ -349,7 +374,7 @@ fn front(leagues: &[League], cup: Option<&Cup>, lang: usize) -> Page {
     }).chain(cup.map(|c| cup::news(c, lang))).collect();
     let description = say!(lang, "Football against the prediction: {names}. Which clubs and players are beating it and how the season is likely to end.", "Fussball gegen die Prognose: {names}. Welche Klubs und Spieler besser sind und wie die Saison wohl endet.", "Il calcio contro la previsione: {names}. Quali club e giocatori fanno meglio e come finirà probabilmente la stagione.");
     Page {
-        league: String::new(), lang, urls: [0, 1, 2].map(|l| path(l, "", "home", &[])), other: None, listed: true,
+        league: String::new(), lang, urls: [0, 1, 2].map(|l| path(l, "", "home", &[])), other: None, listed: true, club: None,
         title: say!(lang, "Calciometro: forecasts for {names}", "Calciometro: Prognosen für {names}", "Calciometro: previsioni per {names}"),
         text: first::page("", lang, "home", &[], &first::worlds(lang), &body),
         description,

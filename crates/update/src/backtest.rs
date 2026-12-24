@@ -213,6 +213,21 @@ fn player_check(players: &Players, season: &Season, rules: &Rules) -> Value {
     json!({"players": own.len(), "preseasonPoissonDeviance": round(mean(&own), 5), "positionAveragePoissonDeviance": round(mean(&plain), 5), "preseasonBetter": mean(&own) < mean(&plain)})
 }
 
+/// What the model says about every played game of this season when it knows earlier results only.
+pub fn calls(history: &History, season: &Season, rules: &Rules, cfg: &Settings) -> Result<Map<Chances>> {
+    let g = Games::read(history, season, rules);
+    let Some(year) = season.season.get(..4).and_then(|y| y.parse().ok()) else { return Err("a season without a year".into()) };
+    let ids: BTreeMap<(&str, &str), &str> = season.matches.iter().map(|m| ((m.home.as_str(), m.away.as_str()), m.id.as_str())).collect();
+    let mut games: Vec<usize> = in_years(&g, &[year]);
+    // In the order in which `walk` answers.
+    games.sort_by_key(|&i| g.list[i].day);
+    games.into_iter().zip(walk(&g, &[year], cfg)?).map(|(i, p)| {
+        let (home, away) = (&g.codes[g.list[i].h], &g.codes[g.list[i].a]);
+        let id = ids.get(&(home.as_str(), away.as_str())).ok_or_else(|| format!("no game {home} against {away}"))?;
+        Ok((id.to_string(), p.map(|x| round(x, 4))))
+    }).collect()
+}
+
 pub fn run(history: &History, season: &Season, players: &Players, rules: &Rules) -> Result<Value> {
     let g = Games::read(history, season, rules);
     let truth = |ids: &[usize]| -> Vec<usize> { ids.iter().map(|&i| outcome(g.list[i].x, g.list[i].y)).collect() };

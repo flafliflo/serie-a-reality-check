@@ -2,7 +2,10 @@
 @font-face{font-family:"Inter Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(./fonts/inter-latin-opsz-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 /* The same widths and heights as Inter, so that no line moves when Inter arrives. */
-@font-face{font-family:"Inter Fallback";src:local("Arial"),local("Roboto"),local("Liberation Sans");size-adjust:107.1%;ascent-override:90.4%;descent-override:22.5%;line-gap-override:0%}
+@font-face{font-family:"Inter Arial";font-weight:400 500;src:local("Arial"),local("Liberation Sans");size-adjust:104%;ascent-override:93.2%;descent-override:23.2%;line-gap-override:0%}
+@font-face{font-family:"Inter Arial";font-weight:600 700;src:local("Arial Bold"),local("Liberation Sans Bold");size-adjust:94%;ascent-override:103.1%;descent-override:25.6%;line-gap-override:0%}
+@font-face{font-family:"Inter Roboto";font-weight:400 500;src:local("Roboto");size-adjust:106%;ascent-override:91.4%;descent-override:22.7%;line-gap-override:0%}
+@font-face{font-family:"Inter Roboto";font-weight:600 700;src:local("Roboto Bold");size-adjust:96%;ascent-override:100.9%;descent-override:25.1%;line-gap-override:0%}
 
 /* Every colour names its light and dark value. A section with class "dark" flips all of them at once. */
 :root{--bar:0px;
@@ -24,7 +27,7 @@
   --nav:48px;
   --gap:144px;
   --big:80px; --title:48px; --card:28px;
-  font-family:-apple-system,BlinkMacSystemFont,"Inter Variable","Inter Fallback","Segoe UI",Roboto,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"Inter Variable","Inter Arial","Inter Roboto","Segoe UI",Roboto,sans-serif;
   font-optical-sizing:auto;
   -webkit-text-size-adjust:100%;
 }
@@ -119,6 +122,21 @@ a.tile:hover{background:var(--fill)}
 .theme{width:44px;height:44px;display:grid;place-items:center}
 .theme svg{width:18px;height:18px}
 .tabbar,.more-pages{display:none}
+/* The search lies over every page. */
+.search{width:min(560px,100% - 32px);max-width:none;max-height:min(640px,100dvh - 32px);margin:max(16px,8svh) auto auto;padding:12px;border:0;border-radius:20px;background:var(--raised);color:var(--text);font-size:17px;box-shadow:0 12px 48px rgba(0,0,0,.3);overflow:auto;overscroll-behavior:contain}
+.search::backdrop{background:#0008}
+.search-box{display:flex;align-items:center;gap:14px;padding-right:8px}
+.search-box input{flex:1 1 0;min-width:0;height:52px;border:0;border-radius:12px;background:var(--fill);padding:0 16px;font-size:17px}
+.search-box .link{min-height:44px;font-size:15px}
+.search ul{margin-top:8px}
+.search li a{display:grid;grid-template-columns:62px minmax(0,1fr) auto;align-items:center;gap:0 12px;min-height:52px;padding:6px 12px;border-radius:12px}
+.search li[aria-selected=true] a{background:var(--fill)}
+.search li small{color:var(--soft);text-align:right}
+.search .crests{display:flex;gap:6px}
+.search .crest{width:28px;height:28px}
+.search .fine{padding:10px 12px 4px}
+.search .fine:empty{display:none}
+@media (max-width:480px){.search li small{grid-column:2;text-align:left}}
 /* A phone has the main pages at the bottom, within reach of the thumb. */
 @media (max-width:833px){
   :root:has(.tabbar),#crest-stage{--bar:calc(54px + env(safe-area-inset-bottom))}
@@ -163,6 +181,9 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 #text .prose a{display:inline-block;padding-block:10px;margin-block:-10px;color:var(--link)}
 #text .prose li{padding-block:10px;border-top:1px solid var(--line)}
 #text .theme{pointer-events:none}
+#text .lang{display:flex;align-items:center;margin-right:13px}
+/* The app goes on below the first screen, so the glass of the tabs is as dark here. */
+#text>.hero{border-bottom:var(--bar,0px) solid #000}
 #text .static-balls .orb{animation:appear .6s 1.500s both}
 @keyframes appear{from{opacity:0}}
 .under{margin-top:calc(var(--nav)*-1);padding-top:var(--nav)}
@@ -194,9 +215,9 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .crest{display:inline-grid;grid-template:100%/100%;place-items:center;width:28px;height:28px;flex:none}
 .crest img{width:100%;height:100%;object-fit:contain}
 /* Two logos are drawn in one dark colour and need help on black. */
-.crest img[src*="/NAP."]{background:radial-gradient(circle closest-side,#fff 97%,#fff0)}
-:root[data-theme=dark] .crest img[src*="/JUV."],.dark .crest img[src*="/JUV."]{filter:invert(1)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .crest img[src*="/JUV."]{filter:invert(1)}}
+.crest img[src*="/NAP"]{background:radial-gradient(circle closest-side,#fff 97%,#fff0)}
+:root[data-theme=dark] .crest img[src*="/JUV"],.dark .crest img[src*="/JUV"]{filter:invert(1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .crest img[src*="/JUV"]{filter:invert(1)}}
 .club{display:inline-flex;align-items:center;gap:12px;vertical-align:middle}
 .club:hover .name{text-decoration:underline;text-underline-offset:3px}
 .name small{display:block}
@@ -785,6 +806,8 @@ table+.more-block{margin-top:48px}
 .hype{display:grid;justify-items:end}
 .hype b{font-size:24px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
 .hype small{font-size:12px}
+.call{color:var(--soft)}.call.right{color:var(--above-ink)}
+.calls{margin-bottom:20px;color:var(--soft)}.calls strong{color:var(--text)}
 .marks-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 56px;margin-bottom:44px}
 .marks-list li{display:flex;align-items:center;gap:20px;animation:rise .6s calc(var(--i)*45ms) cubic-bezier(.2,.8,.2,1) backwards}
 @property --v{syntax:"<number>";inherits:true;initial-value:0}
