@@ -17,7 +17,7 @@ pub struct Film {
     pub(crate) ready: bool,
 }
 const CC_BY: (&str, &str) = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/");
-pub(crate) const FILMS: [Film; 3] = [
+pub(crate) const FILMS: [Film; 4] = [
     Film { id: "BVB", name: 0.42..0.6, source: ("Geobasis NRW", "https://www.wms.nrw.de/geobasis/wms_nw_dop"), licence: None, ready: true },
     Film {
         id: "FCB",
@@ -28,6 +28,13 @@ pub(crate) const FILMS: [Film; 3] = [
     },
     Film {
         id: "MIL",
+        name: 0.42..0.6,
+        source: ("Overture Maps, © OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
+        licence: Some(("ODbL", "https://opendatacommons.org/licenses/odbl/")),
+        ready: true,
+    },
+    Film {
+        id: "JUV",
         name: 0.42..0.6,
         source: ("Overture Maps, © OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
         licence: Some(("ODbL", "https://opendatacommons.org/licenses/odbl/")),

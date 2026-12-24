@@ -50,7 +50,7 @@ Photos were cropped and scaled down. An edited file keeps the licence of its sou
 
 - Dortmund: aerial photographs, laser measurements, terrain and building models from [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw), [Data licence Germany, zero, 2.0](https://www.govdata.de/dl-de/zero-2-0).
 - Munich: aerial photographs, laser measurements, terrain and building models from [Bayerische Vermessungsverwaltung – www.geodaten.bayern.de](https://www.geodaten.bayern.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), colours changed.
-- Milan: streets, buildings, water and green areas from [Overture Maps](https://docs.overturemaps.org/attribution/), which includes data © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). The ground around the stadium is painted from these data, it is not a photograph.
+- Milan and Turin: streets, buildings, water and green areas from [Overture Maps](https://docs.overturemaps.org/attribution/), which includes data © OpenStreetMap contributors, [ODbL](https://opendatacommons.org/licenses/odbl/). The ground around each stadium is painted from these data, it is not a photograph.
 - The country from above: [EOxCloudless](https://cloudless.eox.at) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), colours changed.
 - Borders of the countries: [Natural Earth](https://www.naturalearthdata.com). Public domain.
 - The planet and its lights: NASA Blue Marble and Black Marble 2012, from [NASA GIBS](https://www.earthdata.nasa.gov/gibs). Public domain.
