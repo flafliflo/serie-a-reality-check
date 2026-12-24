@@ -1,6 +1,7 @@
 //! Calciometro: the website, running entirely in the browser.
 mod analysis;
 mod approach;
+mod arrival;
 mod browser;
 mod buzz;
 mod chart;
@@ -283,6 +284,8 @@ fn App() -> impl IntoView {
 fn main() {
     console_error_panic_hook::set_once();
     wasm_bindgen_futures::spawn_local(async {
+        // First of all: it also takes its mark off the address.
+        let arrival = arrival::prepare();
         let old = router::old();
         // An unknown competition gets the front page's data and says that nothing is there.
         let league = if old.is_some() { "serie-a".into() } else { router::place().league };
@@ -295,6 +298,7 @@ fn main() {
         };
         if let Some(b) = document().get_element_by_id("boot") {
             if let Err(e) = &ready {
+                arrival::finish();
                 leptos::logging::error!("{e}");
                 b.set_text_content(Some(match lang() {
                     i18n::Lang::De => "Die Daten konnten nicht geladen werden. Lade die Seite neu.",
@@ -316,6 +320,9 @@ fn main() {
         }
         leptos::mount::mount_to_body(App);
         router::resume();
+        if let Some(arrival) = arrival {
+            arrival.mount();
+        }
         // Only the Serie A is watched live.
         if league == "serie-a" {
             live::start();

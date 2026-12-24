@@ -38,6 +38,7 @@ pub fn Opening() -> impl IntoView {
                 Err(e) => {
                     leptos::logging::warn!("the opening stays still: {e:?}");
                     playing.try_set(false);
+                    if let Some(section) = root.get() { let _ = section.set_attribute("class", "journey dark static-balls"); }
                 }
             }
         })));
@@ -61,9 +62,11 @@ pub fn Opening() -> impl IntoView {
             {tell("tell first", view! { <h1 tabindex="-1">{pick("Football, measured\u{a0}anew.", "Fussball, neu\u{a0}gemessen.", "Il calcio, con un altro\u{a0}metro.")}</h1> }.into_any(),
                 view! { <p>{pick("Forecasts, tables and goals from Europe\u{2019}s big leagues.", "Prognosen, Tabellen und Tore aus Europas grossen Ligen.", "Previsioni, classifiche e gol dei grandi campionati europei.")}</p> }.into_any())}
             <ul class="worlds">{glances().iter().map(|g| {
-                let crests = g.clubs.iter().filter_map(|p| LOGOS.iter().find(|l| l.0 == p.id)).map(|l| format!("./logos/{}", l.1)).collect::<Vec<_>>().join(" ");
+                let hollow = g.league == model::cup::ID;
+                let ids: Vec<_> = if hollow { g.titles.iter().take(12).map(|(id, _)| id).collect() } else { g.clubs.iter().map(|p| &p.id).collect() };
+                let crests = ids.iter().map(|id| LOGOS.iter().find(|l| l.0 == id.as_str()).map_or_else(|| "-".into(), |l| format!("./logos/{}", l.1))).collect::<Vec<_>>().join(" ");
 
-                view! { <li><a href=at(&g.league, "home", "") data-crests=crests><i class="orb" aria-hidden="true"></i><strong>{league(g)}</strong></a></li> }
+                view! { <li><a href=at(&g.league, "home", "") data-league=g.league.clone() data-hollow=hollow.then_some("") data-crests=crests><i class="orb" style=format!("--still:url('./balls/{}-still.webp')", g.league) aria-hidden="true"></i><strong>{league(g)}</strong></a></li> }
             }).collect_view()}</ul>
         </div>
         <super::overview::Stadium/>
@@ -104,8 +107,8 @@ mod tests {
         for name in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
             assert!(exports.contains(&format!(" as {name}")) || exports.contains(&format!("{name},")) || exports.contains(&format!("{name}}}")), "{name}");
         }
-        let page = include_str!("opening.rs");
-        for class in ["journey-stage", "tell", "champions", "expected", "actual", "worlds", "world-stage", "season-scenes", "each"] {
+        let page = include_str!("opening.rs").split("#[cfg(test)]").next().unwrap();
+        for class in ["journey-stage", "tell", "champions", "expected", "actual", "worlds", "world-stage", "season-scenes", "each", "orb"] {
             assert!(script.contains(&format!(".{class}")) && page.contains(class), "{class}");
         }
     }

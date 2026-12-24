@@ -1,11 +1,11 @@
 // One particle cloud moves from the opening worlds to the two season scenes.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, Euler, Matrix4, Matrix3, PerspectiveCamera, Points, Scene,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Matrix4, Matrix3, Mesh, SphereGeometry, Texture, RepeatWrapping, PerspectiveCamera, Points, Scene,
   ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, Vector4, WebGLRenderer, gsap,
 } from './libraries.js';
 
 const MANY = 10000, FEW = 5000;
-const WORLDS = ['#2997ff', '#b45cff', '#ff4b3e', '#ffd60a'];
+const WORLDS = ['#2997ff', '#b45cff', '#ff4b3e', '#4a7dff'];
 const ABOVE = '#2997ff', BELOW = '#f0733a', LEVEL = '#8e8e93';
 const FAR = 10, ANGLE = 35, REACH = Math.tan(ANGLE / 2 * Math.PI / 180) * FAR;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -77,10 +77,61 @@ function crest(image) {
   return texture;
 }
 
+const LIGHT = `
+vec3 illuminate(vec3 paint, vec3 n, vec3 eye, vec3 accent) {
+  vec3 sun = normalize(vec3(-.48, .6, .63));
+  float diffuse = smoothstep(-.55, .92, dot(n, sun));
+  float shine = pow(max(0., dot(n, normalize(sun + eye))), 32.);
+  float rim = pow(1. - clamp(dot(n, eye), 0., 1.), 4.);
+  return paint * (.25 + .74 * diffuse) + vec3(.09 * shine) + .18 * rim * accent;
+}`;
+const SURFACE_VERTEX = `
+varying vec2 atlas;
+varying vec3 surfaceNormal, eye;
+void main() {
+  vec4 p = modelMatrix * vec4(position, 1.);
+  atlas = vec2(uv.x + .25, uv.y);
+  surfaceNormal = mat3(modelMatrix) * normal;
+  eye = cameraPosition - p.xyz;
+  gl_Position = projectionMatrix * viewMatrix * p;
+}`;
+const SURFACE_FRAGMENT = `
+uniform sampler2D printMap;
+uniform vec3 accent;
+uniform float opacity;
+varying vec2 atlas;
+varying vec3 surfaceNormal, eye;
+${LIGHT}
+void main() {
+  vec3 n = normalize(surfaceNormal), e = normalize(eye);
+  float facing = dot(n, e);
+  float coverage = smoothstep(0., max(fwidth(facing), .015), facing);
+  gl_FragColor = vec4(illuminate(texture2D(printMap, atlas).rgb, n, e, accent), opacity * coverage);
+  #include <colorspace_fragment>
+}`;
+
+// Glass stores associated sRGB, so filtering and blending use the same colours.
+const GLASS_FRAGMENT = `
+uniform sampler2D printMap;
+uniform float opacity;
+varying vec2 atlas;
+void main() {
+  vec4 glass = texture2D(printMap, atlas);
+  #ifdef FLIP_SIDED
+    glass.rgb *= .5;
+  #endif
+  gl_FragColor = glass * opacity;
+}`;
+
 const VERTEX = `
 attribute vec3 bar, flow, inkBall, inkBar, inkFlow, inkWorld; attribute vec4 world; attribute float chance;
 uniform float at, time, size, radius, span, middle, chosen, zoom, arrived;
-uniform float growth[WORLDS], phase; uniform vec4 ball; uniform mat3 turn; uniform vec3 centres[WORLDS];
+uniform float growth[WORLDS], solid[WORLDS], loaded[WORLDS], hollow[WORLDS], phase;
+uniform mat3 rotations[WORLDS];
+uniform vec3 accents[WORLDS];
+/* PRINT_SAMPLERS */
+${LIGHT}
+uniform vec4 ball; uniform mat3 turn; uniform vec3 centres[WORLDS];
 varying vec3 ink; varying float seen;
 float go(float from) { float x = clamp((at - from) * 1.7 - chance * .7, 0., 1.); return x * x * (3. - 2. * x); }
 void main() {
@@ -91,8 +142,8 @@ void main() {
   // From the predicted place to the real one.
   float t = fract(flow.x + time * .035);
   vec3 c = vec3(middle + (t - .5) * 2. * span, mix(flow.y, flow.z, smoothstep(.12, .88, t)), 0.);
-  float spin = time * (.16 + .03 * world.w), co = cos(spin), si = sin(spin);
-  vec3 m = vec3(world.x * co + world.z * si, world.y, world.z * co - world.x * si), d = centres[int(world.w + .5)] + m * radius * growth[int(world.w + .5)];
+  int g = int(world.w + .5);
+  vec3 m = rotations[g] * world.xyz, d = centres[g] + m * radius * growth[g];
   vec3 p = (phase < .5 ? mix(a, d, one) : mix(bar, c, two));
   if (phase < .5 && abs(chosen - world.w) < .5) {
     p += m * zoom * zoom * (.4 + chance * 2.);
@@ -103,11 +154,25 @@ void main() {
   vec3 sun = normalize(vec3(-.48, .6, .63));
   float diffuse = max(0., dot(m, sun));
   vec3 lit = inkWorld * (.14 + 1.25 * diffuse) + vec3(.6) * pow(max(dot(m, normalize(sun + vec3(0.,0.,1.))), 0.), 26.);
+  float mask = 1.;
+  if (phase < .5 && loaded[g] > 0.) {
+    vec2 atlas = vec2(.5 + atan(world.x, world.z) / 6.2831853, 1. - acos(clamp(world.y, -1., 1.)) / 3.14159265);
+    vec4 paint = vec4(1.);
+    /* PRINT_SAMPLE */
+    if (hollow[g] > .5) {
+      vec3 rgb = paint.rgb / max(paint.a, .001);
+      vec3 linear = mix(rgb / 12.92, pow((rgb + .055) / 1.055, vec3(2.4)), step(.04045, rgb));
+      lit = mix(lit, linear, loaded[g]);
+      mask = mix(1., step(.1, paint.a) * paint.a, loaded[g] * one);
+    } else {
+      lit = mix(lit, illuminate(paint.rgb, m, normalize(cameraPosition - d), accents[g]), loaded[g]);
+    }
+  }
   ink = phase < .5 ? mix(inkBall * (.18 + diffuse * .15 + .9 * max(0.,dot(n,sun))),lit,one) : mix(inkBar,inkFlow,two);
-  float front = phase < .5 ? mix(smoothstep(-.1,.1,n.z),smoothstep(-.08,.12,m.z),one) : 1.;
+  float front = phase < .5 ? mix(smoothstep(-.1,.1,n.z),smoothstep(-.08,.12,dot(m, normalize(cameraPosition - d))),one) : 1.;
   float ends = phase < .5 ? 1. : mix(1.,smoothstep(0.,.05,t) * (1. - smoothstep(.95,1.,t)),two);
   float mine = chosen < -.5 || abs(world.w - chosen) < .5 ? 1. : 1. - zoom;
-  seen = front * ends * mine * smoothstep(0., .5, arrived);
+  seen = mask * (phase < .5 ? 1. - solid[g] : 1.) * front * ends * mine * smoothstep(0., .5, arrived);
   vec4 view = modelViewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * view;
   gl_PointSize = size * (phase < .5 ? 1.6 : .82) * (10. / -view.z);
@@ -117,7 +182,8 @@ varying vec3 ink; varying float seen;
 void main() {
   float a = (1. - smoothstep(.32, .5, length(gl_PointCoord - .5))) * seen;
   if (a < .01) discard;
-  gl_FragColor = vec4(pow(ink, vec3(.4545)), a);
+  gl_FragColor = vec4(ink, a);
+  #include <colorspace_fragment>
 }`;
 
 /** Brings the opening to life. Gives back a function that removes everything again. */
@@ -147,8 +213,9 @@ export function start(root) {
     stopCloud = null;
     playback();
     if (!motion.matches && root.isConnected) {
-      try { stopCloud = animate(root); } catch (error) { console.warn('Static opening', error); }
+      try { root.classList.remove('static-balls'); stopCloud = animate(root); } catch (error) { console.warn('Static opening', error); }
     }
+    root.classList.toggle('static-balls', !stopCloud);
   }
   configure();
   motion.addEventListener('change', configure);
@@ -173,7 +240,10 @@ function animate(root) {
   const draws = +root.dataset.draws, comma = root.dataset.comma;
   const grouped = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, comma);
 
-  const gl = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+  const options = { alpha: true, antialias: false, powerPreference: 'high-performance' };
+  const context = canvas.getContext('webgl2', options);
+  if (!context) return;
+  const gl = new WebGLRenderer({ canvas, context, ...options });
   gl.debug.onShaderError = () => { throw new Error('Opening shader could not be linked'); };
   const scene = new Scene(), camera = new PerspectiveCamera(ANGLE, 1, .1, 60);
   const state = { chosen: -1 }, view = { x: 0, y: 0, z: FAR };
@@ -188,10 +258,44 @@ function animate(root) {
   for (let i = 0; i < MANY; i++) chance.array[i] = Math.random();
   const uniforms = Object.fromEntries(Object.entries({
     at: 0, time: 0, size: 1, radius: 1, span: 4, middle: 0, chosen: -1, zoom: 0, arrived: 0,
-    phase: 0, growth: worlds.map(() => 1), ball: new Vector4(), turn: new Matrix3(), centres: worlds.map(() => new Vector3()),
+    hollow: worlds.map(a => Number(a.hasAttribute('data-hollow'))), phase: 0, solid: worlds.map(() => 0), loaded: worlds.map(() => 0),
+    rotations: worlds.map(() => new Matrix3()), accents: worlds.map((_, i) => new Color(WORLDS[i % WORLDS.length])),
+    growth: worlds.map(() => 1), ball: new Vector4(), turn: new Matrix3(), centres: worlds.map(() => new Vector3()),
   }).map(([k, value]) => [k, { value }]));
   const centres = uniforms.centres.value;
-  const material = new ShaderMaterial({ uniforms, defines: { WORLDS: worlds.length }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false });
+  const sphere = new SphereGeometry(1, 64, 48);
+  const balls = worlds.map((a, i) => {
+    const glass = a.hasAttribute('data-hollow');
+    const printMap = uniforms['print' + i] = { value: null };
+    const surface = new ShaderMaterial({
+      uniforms: { printMap, accent: { value: uniforms.accents.value[i] }, opacity: { value: 0 } },
+      vertexShader: SURFACE_VERTEX, fragmentShader: glass ? GLASS_FRAGMENT : SURFACE_FRAGMENT, transparent: true, depthWrite: false,
+      ...(glass && { side: DoubleSide, forceSinglePass: false, premultipliedAlpha: true }),
+    });
+    const mesh = new Mesh(sphere, surface);
+    mesh.visible = false;
+    mesh.renderOrder = -1;
+    scene.add(mesh);
+    return mesh;
+  });
+  // WebGL requires constant sampler indices, even in a vertex shader.
+  const vertexShader = VERTEX
+    .replace('/* PRINT_SAMPLERS */', worlds.map((_, i) => `uniform sampler2D print${i};`).join('\n'))
+    .replace('/* PRINT_SAMPLE */', worlds.map((_, i) => `if (g == ${i}) paint = textureLod(print${i}, atlas, 2.);`).join(' else '));
+  async function loadPrint(a, i) {
+    const image = new Image();
+    image.src = './balls/' + a.dataset.league + '.webp';
+    try { await image.decode(); } catch { return; }
+    if (signal.aborted) return;
+    const texture = new Texture(image);
+    if (a.hasAttribute('data-hollow')) texture.premultiplyAlpha = true;
+    else texture.colorSpace = SRGBColorSpace;
+    texture.wrapS = RepeatWrapping;
+    texture.anisotropy = gl.capabilities.getMaxAnisotropy();
+    texture.needsUpdate = true;
+    uniforms['print' + i].value = texture;
+  }
+  const material = new ShaderMaterial({ uniforms, defines: { WORLDS: worlds.length }, vertexShader, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false });
   const cloud = new Points(geometry, material);
   cloud.frustumCulled = false;
   scene.add(cloud);
@@ -270,13 +374,14 @@ function animate(root) {
   async function launch() {
     const sets = worlds.map(a => a.dataset.crests.split(' ').filter(Boolean).slice(0, 8));
     await Promise.all(sets.flatMap((set, g) => set.map(async (src, i) => {
+      if (src === '-') return;
       const image = new Image();
       image.src = src;
       try { await image.decode(); } catch { return; }
       if (signal.aborted) return;
       const moon = new Sprite(new SpriteMaterial({ map: crest(image), transparent: true, opacity: 0, depthTest: false }));
       moon.visible = false;
-      moon.userData = { g, angle: i / set.length * Math.PI * 2 };
+      moon.userData = { g, slot: i, angle: i / set.length * Math.PI * 2 };
       scene.add(moon);
       moons.push(moon);
     })));
@@ -289,9 +394,9 @@ function animate(root) {
       const mine = state.chosen < 0 || state.chosen === g ? 1 : 1 - uniforms.zoom.value;
       const behind = z < 0 && Math.abs(x) * 1.28 < .98;
       m.material.opacity = shown * mine * (behind ? 0 : z < 0 ? .45 : 1);
-      m.visible = m.material.opacity > .01;
-      m.renderOrder = z > 0 ? 2 : -1;
-      m.position.set(c.x + x * r * 1.28, c.y + z * r * .36, z * r * 1.5);
+      m.visible = m.material.opacity > .01 && g !== state.chosen;
+      m.renderOrder = z > 0 ? 2 : -2;
+      m.position.set(c.x + x * r * 1.28, c.y - z * r * .4, z * r * 1.5);
       m.scale.set(k, k, 1);
     }
   }
@@ -300,6 +405,7 @@ function animate(root) {
   const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
   if (back) intro = 3;
   const spin = new Euler(.35, 0, -.25), turned = new Matrix4();
+  const longitude = worlds.map(() => 0), viewer = new Vector3(0, 0, FAR);
   let times = [], shownScene = -1;
   function updateScroll() {
     const box = scenes.getBoundingClientRect();
@@ -311,7 +417,44 @@ function animate(root) {
     near = inHero || (box.top < innerHeight && box.bottom > 0);
     sceneProgress = clamp(-box.top / Math.max(1, box.height - height));
   }
+  let handoff;
+  function gather(a, g) {
+    const files = a.dataset.crests.split(' ');
+    const ring = document.createElement('div');
+    ring.className = 'crest-ring leaving dark';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.style.setProperty('--glow', WORLDS[g]);
+    const orb = a.querySelector('.orb').getBoundingClientRect(), box = canvas.getBoundingClientRect();
+    const badges = files.map((src, i) => {
+      const badge = document.createElement('span');
+      badge.className = 'crest';
+      badge.style.setProperty('--angle', (i / files.length - .25) + 'turn');
+      if (src !== '-') {
+        const image = new Image();
+        image.alt = '';
+        image.src = src;
+        badge.append(image);
+      }
+      ring.append(badge);
+      return badge;
+    });
+    document.body.append(ring);
+    handoff = ring;
+    badges.forEach((badge, i) => {
+      const moon = moons.find(m => m.userData.g === g && m.userData.slot === i);
+      const end = badge.getBoundingClientRect(), p = moon?.position.clone().project(camera);
+      const x = p ? box.left + (1 + p.x) * box.width / 2 : orb.left + orb.width / 2;
+      const y = p ? box.top + (1 - p.y) * box.height / 2 : orb.top + orb.height / 2;
+      const dx = x - end.left - end.width / 2, dy = y - end.top - end.height / 2;
+      badge.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(${orb.width * .135 / end.width})`, opacity: moon?.material.opacity ?? 0 },
+        { transform: 'none', opacity: 1 },
+      ], { duration: 780, easing: 'cubic-bezier(.38,0,.18,1)', fill: 'backwards' });
+    });
+    return files;
+  }
   function reset() {
+    handoff?.remove();
     clearTimeout(timer);
     intro = 3;
     state.chosen = uniforms.chosen.value = -1;
@@ -333,11 +476,18 @@ function animate(root) {
       state.chosen = uniforms.chosen.value = g;
       intro = 3;
       const c = centres[g];
-      hero.style.setProperty('--flood', WORLDS[g]);
+      const crests = gather(a, g);
       root.classList.add('flying');
       gsap.to(view, { x: c.x, y: c.y, z: .12, duration: .83, ease: 'power2.in' });
-      gsap.to(uniforms.zoom, { value: 1, duration: .60 });
-      timer = setTimeout(() => location.assign(a.href), 890);
+      gsap.to(uniforms.zoom, { value: 1, duration: .76, ease: 'power2.in' });
+      timer = setTimeout(() => {
+        let url = a.href;
+        try {
+          sessionStorage.setItem('crest-arrival', JSON.stringify({ league: a.dataset.league, time: Date.now(), crests }));
+          url += '#boot';
+        } catch { /* Storage may be disabled. */ }
+        location.assign(url);
+      }, 890);
     }, { signal });
   });
   function draw(_, delta) {
@@ -356,9 +506,24 @@ function animate(root) {
       const growth = uniforms.growth.value;
       worlds.forEach((_, i) => {
         growth[i] += ((i === hover ? 1.07 : 1) - growth[i]) * Math.min(1, dt * 8);
+        const mesh = balls[i], zoom = uniforms.zoom.value;
+        if (intro > 2.36) longitude[i] += dt * (Math.PI / 10 + (growth[i] - 1) * 2);
+        mesh.position.copy(centres[i]);
+        mesh.lookAt(viewer);
+        mesh.rotateZ(.16);
+        mesh.rotateY(longitude[i] + Math.min(intro - 2.36, 0) * Math.PI / 10);
+        uniforms.rotations.value[i].setFromMatrix4(turned.makeRotationFromQuaternion(mesh.quaternion));
+        mesh.scale.setScalar(uniforms.radius.value * growth[i]);
+        if (mesh.material.uniforms.printMap.value) uniforms.loaded.value[i] = clamp(uniforms.loaded.value[i] + dt * 5);
+        const arrival = clamp((uniforms.at.value - .75) * 4);
+        const solid = arrival * arrival * (3 - 2 * arrival) * uniforms.loaded.value[i];
+        uniforms.solid.value[i] = solid * (state.chosen === i ? 1 - zoom : 1);
+        mesh.material.uniforms.opacity.value = solid * (1 - zoom);
+        mesh.visible = mesh.material.uniforms.opacity.value > .001;
         angles[i] += dt * (.2 + (growth[i] - 1) * 6);
       });
     } else {
+      for (const mesh of balls) mesh.visible = false;
       uniforms.arrived.value = 1;
       uniforms.at.value = 1 + clamp((sceneProgress - .36) / .27);
       const index = Number(sceneProgress >= .5);
@@ -368,6 +533,7 @@ function animate(root) {
         lists.forEach((el, i) => { el.hidden = Number(i > 0) !== index; });
       }
     }
+    cloud.visible = !inHero || uniforms.solid.value.some(opacity => opacity < 1);
     camera.position.set(view.x, view.y, view.z);
     camera.lookAt(view.x, view.y, 0);
     orbit(inHero ? clamp((uniforms.at.value - .48) / .52) : 0);
@@ -387,14 +553,21 @@ function animate(root) {
     if (over) return;
     over = true;
     clearTimeout(timer);
+    handoff?.remove();
     leaving.abort();
     resized.disconnect();
     gsap.ticker.remove(draw);
     gsap.killTweensOf([view, uniforms.zoom]);
     root.classList.remove('playing', 'formed', 'flying');
+    root.classList.add('static-balls');
     hero.prepend(canvas);
     for (const el of [...tells, ...lists, ...champions]) { el.hidden = false; el.style.removeProperty('transform'); }
     for (const m of moons) { m.material.map.dispose(); m.material.dispose(); }
+    for (const mesh of balls) {
+      mesh.material.uniforms.printMap.value?.dispose();
+      mesh.material.dispose();
+    }
+    sphere.dispose();
     geometry.dispose();
     material.dispose();
     gl.dispose();
@@ -410,6 +583,7 @@ function animate(root) {
     draw(0, 16);
     resized.observe(hero);
     resized.observe($('.worlds'));
+    worlds.forEach(loadPrint);
     launch();
     gsap.ticker.add(draw);
   } catch (error) { stop(); throw error; }

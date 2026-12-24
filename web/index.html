@@ -26,6 +26,32 @@ try { const t = localStorage.getItem('theme'); if (t) document.documentElement.d
 </head>
 <body>
 <div id="boot" role="status"><i></i><span>Calciometro</span></div>
+<script>
+// Crests that left the front page stay in their ring while this page loads; arrival.rs lands them.
+try {
+  const from = location.hash === '#boot' && !matchMedia('(prefers-reduced-motion:reduce)').matches && JSON.parse(sessionStorage.getItem('crest-arrival'));
+  if (from && Math.abs(Date.now() - from.time) < 8000) {
+    const ring = document.createElement('div');
+    ring.id = 'crest-arrival';
+    ring.className = 'crest-ring dark';
+    ring.setAttribute('aria-hidden', 'true');
+    from.crests.slice(0, 36).forEach((src, i, all) => {
+      const badge = document.createElement('span');
+      badge.className = 'crest';
+      badge.style.setProperty('--angle', (i / all.length - .25) + 'turn');
+      if (/^\.\/logos\/[\w-]+\.\w+$/.test(src)) {
+        const image = new Image();
+        image.alt = '';
+        image.decoding = 'sync';
+        image.src = src;
+        badge.append(image);
+      }
+      ring.append(badge);
+    });
+    document.body.append(ring);
+  }
+} catch { /* The page simply opens without them. */ }
+</script>
 <div id="text" class="wrap narrow prose">
 {{text}}
 <noscript><p>This site needs JavaScript and WebAssembly to show the predictions.</p></noscript>
@@ -34,6 +60,7 @@ try { const t = localStorage.getItem('theme'); if (t) document.documentElement.d
 import init from './{{js}}';
 init({ module_or_path: './{{wasm}}' }).catch(e => {
   console.error(e);
+  document.getElementById('crest-arrival')?.remove();
   const b = document.getElementById('boot');
   if (b) b.textContent = 'This browser cannot show the site. Please update it and reload.';
 });

@@ -120,7 +120,14 @@ Photos from Wikimedia Commons, cropped and resized. The cropped versions keep th
 
 The font is [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1, see [fonts/LICENSE.txt](fonts/LICENSE.txt).
 
+## Footballs on the front page
+
+`balls/*.webp` are our own drawings. The Serie A, Premier League and Bundesliga balls follow the shapes and colours of the official match balls of 2026/27
+(no photograph was copied, the makers' marks are left out); the Champions League ball of glass stars is our own design. The league logos printed on them are
+trademarks of their owners and only name the competition: Serie A from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Serie_A.svg) (public domain
+as a simple shape), Premier League and Bundesliga without a free licence. This site is not connected to the leagues or the makers of the balls.
+
 ## Code of others
 
-The opening of the front page uses [three.js](https://threejs.org) 0.188.0 (MIT licence) and [GSAP](https://gsap.com) 3.15.1 with ScrollTrigger
+The opening of the front page uses [three.js](https://threejs.org) 0.188.0 (MIT licence) and [GSAP](https://gsap.com) 3.15.1
 (standard "no charge" licence, <https://gsap.com/standard-license/>). Both are in `web/opening/libraries.js`, made smaller with esbuild; the licence texts are at its top.

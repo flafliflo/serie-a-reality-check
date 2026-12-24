@@ -222,6 +222,15 @@ impl Player {
     }
 }
 
+/// The row moves on only when crests that fly in from the front page have landed.
+fn begin(film: Player) {
+    if crate::arrival::active() {
+        set_timeout(move || begin(film), Duration::from_millis(80));
+    } else {
+        film.open();
+    }
+}
+
 /// The introduction and then the films. `clubs` are the clubs with their predicted place and the one of today, from 0;
 /// `what` says what the page is about, the children are its links.
 #[component]
@@ -231,7 +240,7 @@ pub fn Hero(clubs: Vec<(&'static str, usize, usize)>, #[prop(into)] what: String
     // Whoever asks for less motion keeps the introduction until they press play.
     Effect::new(move |_| {
         if film.videos[0].get().is_some() && !calm() {
-            film.open();
+            begin(film);
         }
     });
     let n = clubs.len();
