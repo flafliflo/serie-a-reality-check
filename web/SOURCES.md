@@ -123,7 +123,7 @@ The font is [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1, s
 ## Footballs on the front page
 
 `balls/*.webp` are our own drawings. The Serie A, Premier League and Bundesliga balls follow the shapes and colours of the official match balls of 2026/27
-(no photograph was copied, the makers' marks are left out); the Champions League ball of glass stars is our own design. The league logos printed on them are
+(no photograph was copied, the makers' marks are left out); the La Liga ball and the Champions League ball of glass stars are our own designs. The league logos printed on them are
 trademarks of their owners and only name the competition: Serie A from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Serie_A.svg) (public domain
 as a simple shape), Premier League and Bundesliga without a free licence. This site is not connected to the leagues or the makers of the balls.
 

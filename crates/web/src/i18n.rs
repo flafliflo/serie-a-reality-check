@@ -82,11 +82,11 @@ pub fn pick<T>(en: T, de: T, it: T) -> T {
 #[macro_export]
 macro_rules! t {
     ($en:literal, $de:literal, $it:literal $(,)?) => {
-        match $crate::i18n::lang() {
+        model::text::one_article(match $crate::i18n::lang() {
             $crate::i18n::Lang::En => format!($en),
             $crate::i18n::Lang::De => format!($de),
             $crate::i18n::Lang::It => format!($it),
-        }
+        })
     };
 }
 

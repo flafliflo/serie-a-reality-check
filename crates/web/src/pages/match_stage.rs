@@ -29,6 +29,7 @@ fn country() -> &'static str {
     match crate::data::rules().id {
         "premier-league" => pick("England", "England", "Inghilterra"),
         "bundesliga" => pick("Germany", "Deutschland", "Germania"),
+        "la-liga" => pick("Spain", "Spanien", "Spagna"),
         _ => pick("Italy", "Italien", "Italia"),
     }
 }

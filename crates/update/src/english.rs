@@ -3,7 +3,7 @@
 use crate::{parse::{Score, pattern}, wikitext::{links, split, templates, without_notes}};
 use model::types::{Scorer, Scorers};
 use regex::Regex;
-use std::sync::LazyLock;
+use std::{collections::BTreeMap, sync::LazyLock};
 
 pattern!(NUMBER, r"\d+");
 pattern!(SPAN, r#"(?i)\b(col|row)span\s*=\s*"?\s*(\d+)"#);
@@ -11,6 +11,7 @@ pattern!(GONE, r"(?i)departed|left the club|who left|away on loan|out on loan|lo
 pattern!(MINUTE, r"^\d+(?:\+\d+)?$");
 pattern!(RESULT, r"^(\d+)\s*[-–]\s*(\d+)");
 pattern!(SECTION, r"(?im)^==+[^=\n]*(statistics|appearances)[^=\n]*==+\s*$");
+pattern!(TOP, r"(?im)^==+\s*Top (goal)?scorers\s*==+\s*$");
 pattern!(DATE, r"(\d{1,2})\s+([A-Z][a-z]+)\s+(\d{4})");
 pattern!(TEMPLATE_DATE, r"\{\{\s*[Ss]tart date\s*\|\s*(\d{4})\s*\|\s*(\d{1,2})\s*\|\s*(\d{1,2})");
 pattern!(BREAK, r"(?i)<br\s*/?>|\n");
@@ -110,7 +111,7 @@ fn from_templates(text: &str, leagues: &[&str]) -> Vec<Person> {
     let heads = ["efs start", "extended football squad start"].iter().flat_map(|n| templates(text, n)).collect::<Vec<_>>();
     let column = heads.iter().find_map(|t| t.args.iter().position(|a| leagues.contains(&visible_link(a).as_str()))).unwrap_or(0);
     let mut out = vec![];
-    for t in ["efs player", "extended football squad player"].iter().flat_map(|n| templates(text, n)) {
+    for t in ["efs player", "efs player2", "extended football squad player"].iter().flat_map(|n| templates(text, n)) {
         let Some(target) = person(t.get("name")) else { continue };
         let numbers = t.args.get(2 * column..2 * column + 2);
         let at = t.args.first().map_or(0, |a| offset(text, a));
@@ -241,8 +242,21 @@ fn from_table(text: &str, leagues: &[&str]) -> Vec<Person> {
 
 /// Members of a squad list, without numbers.
 fn from_squad(text: &str) -> Vec<Person> {
-    ["fs player", "football squad player", "fs2 player", "football squad2 player"].iter().flat_map(|n| templates(text, n))
-        .filter_map(|t| Some(Person { target: person(t.get("name"))?, position: position(t.get("pos")), ..Person::default() })).collect()
+    let member = |name: &str, pos: &str| Some(Person { target: person(name)?, position: position(pos), ..Person::default() });
+    let list: Vec<Person> = [("fs player", "name"), ("football squad player", "name"), ("fs2 player", "name"), ("football squad2 player", "name"), ("fb si player", "p")].iter()
+        .flat_map(|(n, field)| templates(text, n).into_iter().filter_map(move |t| member(t.get(field), t.get("pos")))).collect();
+    if !list.is_empty() {
+        return list;
+    }
+    // Some articles list the squad in a plain table, with a link in every row.
+    tables(text).iter().find_map(|table| {
+        let heads = table.rows.iter().find(|r| !r.is_empty())?;
+        let find = |start: &str| heads.iter().position(|c| c.head && visible(c.raw).starts_with(start));
+        let (name, pos) = (find("Player").or_else(|| find("Name"))?, find("Pos")?);
+        let list: Vec<Person> = table.rows.iter().filter(|r| r.len() == heads.len() && r[name].raw.contains("[[") && position(r[pos].raw).is_some())
+            .filter_map(|r| member(r[name].raw, r[pos].raw)).collect();
+        (list.len() >= 11).then_some(list)
+    }).unwrap_or_default()
 }
 
 /// Players of a club with their games in the league, each once. Squad lists fill in positions and those without a game.
@@ -265,6 +279,21 @@ pub fn players(text: &str, leagues: &[&str]) -> Vec<Person> {
         }
     }
     out
+}
+
+/// Article titles and goals of the best scorers in the article of a league.
+pub fn top_scorers(text: &str) -> BTreeMap<String, u32> {
+    let text = without_notes(text);
+    let Some(at) = TOP.find(&text) else { return BTreeMap::new() };
+    let all = tables(&text[at.end()..]);
+    let Some(table) = all.first() else { return BTreeMap::new() };
+    let rows = grid(&table.rows.iter().filter(|r| !r.is_empty()).cloned().collect::<Vec<_>>());
+    let find = |name: &str| rows.first()?.iter().position(|c| c.is_some_and(|c| visible(c.raw) == name));
+    let (Some(player), Some(goals)) = (find("Player"), find("Goals")) else { return BTreeMap::new() };
+    rows[1..].iter().filter_map(|r| {
+        let (name, goals) = ((*r.get(player)?)?, (*r.get(goals)?)?);
+        Some((links(name.raw).first()?.0.to_string(), visible(goals.raw).parse().ok()?))
+    }).collect()
 }
 
 /// A match as a club's article tells it. The clubs are known from the fixture on that day.
@@ -346,6 +375,21 @@ mod tests {
         let p = players(&format!("{head}{rows}|}}"), LEAGUE);
         assert_eq!((p[0].target.as_str(), p[0].apps, p[0].goals), ("Ann Number0 (footballer)", Some(8), None));
         assert_eq!(p[3].apps, Some(0));
+    }
+
+    #[test]
+    fn top_scorers_share_a_rank() {
+        let t = top_scorers("===Top goalscorers===\n{| class=\"wikitable\"\n!Rank\n!Player\n!Club\n!Goals\n|-\n|1\n|align=\"left\"|{{flag|BRA}} [[Raphinha]]\n|align=\"left\"|Barcelona\n|24\n|-\n|rowspan=\"2\"|2\n|[[Roberto Fernández (footballer, born 2002)|Roberto Fernández]]\n|Espanyol\n|rowspan=\"2\"|9\n|-\n|[[Adrián Niño]]\n|Málaga\n|}\n===Hat-tricks===");
+        assert_eq!(t, BTreeMap::from([("Raphinha".into(), 24), ("Roberto Fernández (footballer, born 2002)".into(), 9), ("Adrián Niño".into(), 9)]));
+    }
+
+    #[test]
+    fn squads_without_numbers() {
+        let rows = filler(12, |i| format!("|-\n|{i}\n|[[Player {i}]] ''([[Captain (association football)|captain]])''\n|[[Defender (association football)#Full-back|RB]]\n"));
+        let p = players(&format!("== Squad ==\n{{| class=\"wikitable\"\n! No.\n! Player\n! Position\n|-\n! colspan=\"3\" |Defenders\n{rows}|}}"), LEAGUE);
+        assert_eq!((p.len(), p[0].position, p[0].apps), (12, Some("DF"), None));
+        let p = players("{{fb si player |n=1 |pos=GK |p=[[Joan Garcia]] |a=69}}", LEAGUE);
+        assert_eq!((p[0].target.as_str(), p[0].position, p[0].apps), ("Joan Garcia", Some("GK"), None));
     }
 
     #[test]

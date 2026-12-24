@@ -16,7 +16,10 @@ pub fn Players() -> impl IntoView {
     let query = RwSignal::new(String::new());
     let team = RwSignal::new(String::new());
     let role = RwSignal::new("");
-    let sort = RwSignal::new("above");
+    // Where most scorers have no forecast, the list starts with the goals.
+    let scorers = || site().players.iter().filter(|p| !p.left && p.goals.unwrap_or(0) > 0);
+    let sparse = scorers().filter(|p| p.projection.rates.is_some()).count() * 2 < scorers().count();
+    let sort = RwSignal::new(if sparse { "goals" } else { "above" });
     let limit = RwSignal::new(12usize);
     let list = NodeRef::<Ul>::new();
     let found = Memo::new(move |_| {
@@ -30,6 +33,7 @@ pub fn Players() -> impl IntoView {
     let change = move |f: Box<dyn FnOnce()>| flip(list.get_untracked().map(|l| (*l).clone().into()), move || { limit.set(12); f() });
     let shown = move || found.with(|f| f.iter().take(limit.get()).copied().collect::<Vec<_>>());
     let heading = match by_diff().first() {
+        _ if sparse => pick("Players.", "Spieler.", "Giocatori.").into_any(),
         Some(star) => {
             let goals = plural(star.goals.unwrap_or(0) as usize, pick("goal", "Tor", "gol"), pick("goals", "Tore", "gol")).replace(' ', "\u{a0}");
             let expected = num(star.projection.rates.as_ref().map_or(0., |r| r.expected_goals), 0);

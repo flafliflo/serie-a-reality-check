@@ -1,7 +1,7 @@
 //! Words that the website and the builder of its pages both need. Languages in the order of `address::LANGUAGES`.
 
 /// Clubs with a name of their own in English or Italian. German uses the name from the data.
-const CLUBS: [(&str, &str, &str); 23] = [
+const CLUBS: [(&str, &str, &str); 25] = [
     ("FCB", "Bayern Munich", "Bayern Monaco"),
     ("RBL", "Leipzig", "Lipsia"),
     ("SGE", "Frankfurt", "Francoforte"),
@@ -25,6 +25,8 @@ const CLUBS: [(&str, &str, &str); 23] = [
     ("SPO", "Sporting", "Sporting"),
     ("PSV", "PSV Eindhoven", "PSV"),
     ("BOD", "Bodø/Glimt", "Bodø/Glimt"),
+    ("SEV", "Sevilla", "Siviglia"),
+    ("DEP", "Deportivo La Coruña", "Deportivo La Coruña"),
 ];
 
 /// The name of a club as fans of this language know it.
@@ -43,9 +45,26 @@ pub fn article(id: &str, name: &str) -> &'static str {
     match first {
         'A' | 'E' | 'I' | 'O' | 'U' | 'H' => "l\u{2019}",
         'S' if !"aeiou".contains(second) => "lo ",
-        _ if ["FIO", "JUV", "LAZ", "ROM"].contains(&id) => "la ",
+        _ if ["FIO", "JUV", "LAZ", "ROM", "RSO"].contains(&id) => "la ",
         _ => "il ",
     }
+}
+
+/// "La Liga" already has an article, which a sentence written for any league would double.
+pub fn one_article(text: String) -> String {
+    const TWICE: [(&str, &str); 11] = [
+        ("The La Liga", "La Liga"), ("the La Liga", "La Liga"),
+        ("Die La Liga", "La Liga"), ("der La Liga", "der spanischen Liga"), ("zur La Liga", "zur spanischen Liga"),
+        ("La La Liga", "La Liga"), ("la La Liga", "la Liga"), ("della La Liga", "della Liga"), ("alla La Liga", "alla Liga"),
+        ("in La Liga", "nella Liga"), ("di La Liga", "della Liga"),
+    ];
+    if !text.contains(" La Liga") { return text }
+    // The longer Italian words end like the shorter ones, so whole words are compared.
+    let at_word = |t: &str, i: usize| !t[..i].chars().next_back().is_some_and(char::is_alphabetic);
+    TWICE.iter().fold(text, |mut t, (from, to)| {
+        while let Some(i) = t.match_indices(from).map(|m| m.0).find(|i| at_word(&t, *i) && !t[i + from.len()..].starts_with('-')) { t.replace_range(i..i + from.len(), to) }
+        t
+    })
 }
 
 const MONTHS: [[&str; 12]; 3] = [
@@ -75,6 +94,15 @@ pub fn icon(id: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn la_liga_has_one_article() {
+        for (from, to) in [("The La Liga against", "La Liga against"), ("Die La Liga gegen", "La Liga gegen"), ("Spieler der La Liga im", "Spieler der spanischen Liga im"),
+            ("La La Liga contro", "La Liga contro"), ("vincere la La Liga: 9%", "vincere la Liga: 9%"), ("giocatori della La Liga", "giocatori della Liga"), ("legato alla La Liga", "legato alla Liga"),
+            ("Bar\u{e7}a in La Liga", "Bar\u{e7}a nella Liga"), ("Tore in der Serie A", "Tore in der Serie A"), ("Mercato La Liga", "Mercato La Liga"), ("Quellen der La Liga-Prognose", "Quellen der La Liga-Prognose")] {
+            assert_eq!(one_article(from.into()), to);
+        }
+    }
 
     #[test]
     fn clubs_have_their_italian_article() {

@@ -106,6 +106,7 @@ pub fn midpoint(league: &str) -> impl IntoView {
         "serie-a" => include_bytes!("../../../../data/serie-a/validation.json"),
         "bundesliga" => include_bytes!("../../../../data/bundesliga/validation.json"),
         "premier-league" => include_bytes!("../../../../data/premier-league/validation.json"),
+        "la-liga" => include_bytes!("../../../../data/la-liga/validation.json"),
         _ => return None,
     };
     let c = serde_json::from_slice::<Validation>(file).ok()?.notable?;

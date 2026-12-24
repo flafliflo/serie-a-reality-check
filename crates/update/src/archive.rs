@@ -57,12 +57,23 @@ fn club(country: &str, raw: &str) -> String {
         "Sassuolo Calcio" => "US Sassuolo Calcio",
         "US Palermo" => "Palermo FC",
         "Vicenza Calcio" => "L.R. Vicenza Virtus",
+        "Atlético Madrid" => "Club Atlético de Madrid",
+        "CD Alavés" => "Deportivo Alavés",
+        "Deportivo La Coruña" => "RC Deportivo La Coruña",
+        "Espanyol Barcelona" => "RCD Espanyol de Barcelona",
+        "RC Celta" => "RC Celta de Vigo",
+        "Rayo Vallecano" => "Rayo Vallecano de Madrid",
+        "Real Betis" => "Real Betis Balompié",
+        "Real Madrid" => "Real Madrid CF",
+        "Real Sociedad" => "Real Sociedad de Fútbol",
+        "Real Valladolid" => "Real Valladolid CF",
+        "Racing Santander" => "Real Racing Club de Santander",
         s => s,
     };
     if country == "it" {
         return clubs::club_id(name).unwrap_or(name).into();
     }
-    let league = if country == "en" { &leagues::ENGLAND } else { &leagues::GERMANY };
+    let league = match country { "en" => &leagues::ENGLAND, "de" => &leagues::GERMANY, _ => &leagues::SPAIN };
     if country == "en" {
         let stem = name.trim_end_matches(" AFC").trim_end_matches(" FC");
         for spelling in [name.to_owned(), stem.to_owned(), format!("{stem} FC"), format!("{stem} AFC")] {
@@ -119,13 +130,13 @@ fn parse(season:&str,country:&str,tier:&str,bytes:&[u8])->Result<Vec<(i64,String
 }
 
 fn country(rules:&Rules)->&'static str {
-    match rules.id {"serie-a"=>"it","premier-league"=>"en","bundesliga"=>"de",_=>unreachable!()}
+    match rules.id {"serie-a"=>"it","premier-league"=>"en","bundesliga"=>"de","la-liga"=>"es",_=>unreachable!()}
 }
 
 /// The older first-division seasons, fetched once and then kept in the history file.
 pub fn complete(rules:&Rules, mut kept:Vec<ArchiveSeason>, folder:Option<&Path>, online:bool)->Result<Vec<ArchiveSeason>> {
     let country=country(rules);
-    let first=if country=="it" {2013} else {2010};
+    let first=match country {"it"=>2013,"es"=>2012,_=>2010};
     for year in first..2021 {
         if kept.iter().any(|s|s.year==year) {continue;}
         let (season,feed)=(format!("{year}-{:02}",(year+1)%100),format!("{country}.1"));

@@ -58,6 +58,7 @@ fn papers() -> &'static [(&'static str, &'static str)] {
     match rules().id {
         "serie-a" => &[("La Gazzetta dello Sport", "https://www.gazzetta.it/Calcio/Serie-A/"), ("Tuttosport", "https://www.tuttosport.com/"), ("Corriere dello Sport", "https://www.corrieredellosport.it/")],
         "premier-league" => &[("BBC Sport", "https://www.bbc.com/sport/football/premier-league"), ("The Guardian", "https://www.theguardian.com/football/premierleague"), ("Sky Sports", "https://www.skysports.com/premier-league")],
+        "la-liga" => &[("Marca", "https://www.marca.com/futbol/primera-division.html"), ("AS", "https://as.com/futbol/primera/"), ("Mundo Deportivo", "https://www.mundodeportivo.com/futbol/laliga")],
         _ => &[("kicker", "https://www.kicker.de/bundesliga/startseite"), ("Sportschau", "https://www.sportschau.de/fussball/bundesliga")],
     }
 }

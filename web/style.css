@@ -190,7 +190,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 @keyframes appear{from{opacity:0}}
 .under{margin-top:calc(var(--nav)*-1);padding-top:var(--nav)}
 
-@media(max-aspect-ratio:9/10) and (max-height:700px){.world-stage{padding-block:calc(var(--nav) + 12px) 8px}.first h1{font-size:36px}.orb{width:min(35vw,18svh)}.worlds{gap:1.5svh 0}.worlds a{gap:8px;padding:4px 0}}
+@media(max-aspect-ratio:9/10) and (max-height:700px){.world-stage{padding-block:calc(var(--nav) + 12px) 8px}.first h1{font-size:36px}.orb{width:min(30vw,13svh)}.worlds{gap:.5svh 0}.worlds a{gap:4px;padding:3px 0}}
 /* Competition summaries */
 .competition-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding-block:var(--gap)}
 .glance{position:relative;isolation:isolate;min-width:0;padding:clamp(17px,2.4vw,32px);border-radius:24px;background:var(--surface)}
@@ -207,11 +207,12 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .glance a:hover strong,.glance h2 a:hover{color:var(--link)}
 .intro .go{flex-wrap:wrap}
 @media(max-width:734px){.competition-grid{grid-template-columns:1fr;width:92%}.leagues .wrap{gap:22px}}
-.worlds li:nth-child(4n+1),.glance:nth-child(4n+1){--accent:#2997ff}
-.worlds li:nth-child(4n+2),.glance:nth-child(4n+2){--accent:#b45cff}
-.worlds li:nth-child(4n+3),.glance:nth-child(4n+3){--accent:#ff4b3e}
-.worlds li:nth-child(4n){--accent:#4a7dff}
-.glance:nth-child(4n){--accent:#ffd60a}
+.worlds li:nth-child(5n+1),.glance:nth-child(5n+1){--accent:#2997ff}
+.worlds li:nth-child(5n+2),.glance:nth-child(5n+2){--accent:#b45cff}
+.worlds li:nth-child(5n+3),.glance:nth-child(5n+3){--accent:#ff4b3e}
+.worlds li:nth-child(5n+4),.glance:nth-child(5n+4){--accent:#ff8a26}
+.worlds li:nth-child(5n){--accent:#4a7dff}
+.glance:nth-child(5n){--accent:#ffd60a}
 
 /* Small parts */
 .crest{display:inline-grid;grid-template:100%/100%;place-items:center;width:28px;height:28px;flex:none}
@@ -266,11 +267,11 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .first{text-align:center;justify-items:center;z-index:2;pointer-events:none}
 .first h1{font-size:clamp(40px,min(7vw,11svh),104px);line-height:1.02;letter-spacing:-.035em}
 .tell p{max-width:34em;color:#b5b5bd;font-size:clamp(16px,1.6vw,21px);line-height:1.35;text-wrap:balance}
-.worlds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1vw;align-self:stretch;align-items:center}
+.worlds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1vw;align-self:stretch;align-items:center}
 .worlds li{min-width:0;text-align:center}
 .worlds a{position:relative;display:grid;justify-items:center;align-content:center;gap:clamp(14px,3svh,32px);min-height:44px;padding:10px 0;border-radius:18px}
-.orb{width:min(18.5vw,40svh);aspect-ratio:1;border-radius:50%;box-shadow:0 0 2.4vw color-mix(in srgb,var(--accent) 32%,transparent)}
-.worlds strong{font-size:clamp(16px,2.2vw,32px);line-height:1.15;letter-spacing:-.035em;font-weight:600}
+.orb{width:min(15.4vw,40svh);aspect-ratio:1;border-radius:50%;box-shadow:0 0 2.4vw color-mix(in srgb,var(--accent) 32%,transparent)}
+.worlds strong{font-size:clamp(15px,1.9vw,30px);line-height:1.15;letter-spacing:-.035em;font-weight:600}
 .journey canvas{display:none}
 .playing canvas{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 /* The still pictures: at once when they were there before, otherwise only if the animation takes a while. */
@@ -345,9 +346,10 @@ html:has(#crest-stage){overflow-y:scroll}
 @media(max-aspect-ratio:9/10){
   .world-stage{padding:calc(var(--nav) + 3svh) 4% calc(var(--bar) + 2svh)}
   .first{gap:10px}.first p{max-width:28em}
-  .worlds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto;align-content:center;gap:3.5svh 0}
-  .orb{width:min(38vw,20svh)}
-  .worlds a{gap:12px}
+  .worlds{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;align-content:center;gap:1.2svh 0}
+  .worlds li:last-child:nth-child(odd){grid-column:1/-1}
+  .orb{width:min(34vw,15svh)}
+  .worlds a{gap:8px;padding:6px 0}
   .playing .beside{top:calc(var(--nav) + 3svh);transform:none;width:90%}
   .playing .beside h2{font-size:clamp(23px,5.6vw,34px)}
   .playing .which{width:100%;flex-wrap:nowrap;justify-content:space-between;gap:6px}

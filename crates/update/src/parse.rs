@@ -11,15 +11,15 @@ const MONTHS: [&str; 12] = ["gennaio", "febbraio", "marzo", "aprile", "maggio", 
 pub type Score = (u8, u8);
 
 macro_rules! pattern {
-    ($name:ident, $text:literal) => {
-        static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($text).expect("valid pattern"));
+    ($vis:vis $name:ident, $text:literal) => {
+        $vis static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($text).expect("valid pattern"));
     };
 }
 pub(crate) use pattern;
 
 pattern!(DAY, r"^(\d+)[º°]?\s+([a-z]+)$");
 pattern!(ISO, r"^(\d{4})-(\d{2})-(\d{2})$");
-pattern!(CELL, r"^(\d+)\s*[-–]\s*(\d+)$");
+pattern!(pub(crate) CELL, r"^(\d+)\s*[-–]\s*(\d+)$");
 pattern!(MINUTE, r"^\d+(?:\s*\+\s*\d+)?$");
 pattern!(BREAK, r"(?i)<br\s*/?>");
 pattern!(NUMBER, r"\d+");

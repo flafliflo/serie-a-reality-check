@@ -101,3 +101,9 @@ under a free licence. All rights stay with the clubs, and the licences of this r
 | BOD.png | FK Bodø/Glimt |
 | AEK.png | AEK Athens |
 | SAB.png | Sabah FK |
+
+## Our own badges
+
+The crests of these clubs have no free licence. In their place stand plain round badges in the club's colours, drawn by
+`tools/badges.py`. They are our own work and not the crests of the clubs:
+ALA, ATH, CEL, DEP, ELC, ESP, GET, LEV, MLG, OSA, RAC, RAY, RSO, SEV and VAL.

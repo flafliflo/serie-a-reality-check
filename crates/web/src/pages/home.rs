@@ -39,7 +39,11 @@ pub fn Home() -> impl IntoView {
         <section class="band surprise">
             <a class="wrap" href=href("team", best)>
                 <Crest id=best large=true/>
-                <h2>{t!("Nobody saw {club} coming.", "Mit {club} hat keiner gerechnet.", "Nessuno si aspettava {il}.")}</h2>
+                <h2>{if then <= 3 {
+                    t!("{club}: even better than expected.", "{club}: noch besser als erwartet.", "{club}: ancora meglio del previsto.")
+                } else {
+                    t!("Nobody saw {club} coming.", "Mit {club} hat keiner gerechnet.", "Nessuno si aspettava {il}.")
+                }}</h2>
                 <p class="jump"><span>{ordinal(then)}<small>{pick("predicted", "erwartet", "previsione")}</small></span><i aria-hidden="true"></i><span class="to">{ordinal(today)}<small>{pick("now", "jetzt", "adesso")}</small></span></p>
                 <p class="lead">{t!("{extra} points against the prediction after {played} matchdays.", "{extra} Punkte gegenüber der Prognose nach {played} Spieltagen.", "{extra} punti rispetto alla previsione dopo {played} giornate.")}</p>
             </a>

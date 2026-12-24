@@ -61,7 +61,9 @@ pub const PREMIER_LEAGUE: Rules = Rules {
 };
 pub const BUNDESLIGA: Rules = Rules { id: "bundesliga", name: "Bundesliga", clubs: 18, down: 2, playoff: Some(16), order: Order::DifferenceFirst, below: "2. Bundesliga", bans: Bans::Every(5) };
 
-pub const LEAGUES: [&Rules; 3] = [&SERIE_A, &PREMIER_LEAGUE, &BUNDESLIGA];
+pub const LA_LIGA: Rules = Rules { id: "la-liga", name: "La Liga", clubs: 20, down: 3, playoff: None, order: Order::DirectFirst, below: "Segunda División", bans: Bans::Every(5) };
+
+pub const LEAGUES: [&Rules; 4] = [&SERIE_A, &PREMIER_LEAGUE, &BUNDESLIGA, &LA_LIGA];
 
 pub fn by_id(id: &str) -> Option<&'static Rules> {
     LEAGUES.into_iter().find(|r| r.id == id)

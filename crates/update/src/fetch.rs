@@ -1,5 +1,5 @@
 //! Loads the source pages, politely and with a bounded number of retries.
-use crate::{Result, abroad, clubs, leagues};
+use crate::{Result, abroad, clubs, leagues, spain};
 use serde_json::Value;
 use std::{collections::{BTreeMap, BTreeSet}, path::Path, time::Duration};
 
@@ -222,7 +222,6 @@ pub fn abroad(web: &Web, league: &leagues::League, known: &BTreeSet<String>, cac
         std::fs::write(path, serde_json::to_vec(&value)?)?;
         Ok(value)
     };
-    let matches = get("matches", &|| web.json(&format!("https://api.openligadb.de/getmatchdata/{}/2026", league.feed), &[]))?;
     let mut past = vec![];
     for year in 2021..=2025 {
         let season = format!("{year}-{}", (year + 1) % 100);
@@ -231,9 +230,23 @@ pub fn abroad(web: &Web, league: &leagues::League, known: &BTreeSet<String>, cac
     }
     let missing = league.articles().iter().any(|(id, now, _)| !now && !known.contains(*id));
     let below = if missing { Some(get("below", &|| web.json(&abroad::past_url("2025-26", league.below_past), &[]))?) } else { None };
-    let titles: Vec<String> = league.articles().into_iter().filter(|(id, now, _)| *now || !known.contains(*id)).map(|a| a.2).chain(league.squads.iter().map(|s| s.1.to_string())).collect();
+    let titles: Vec<String> = league.articles().into_iter().filter(|(id, now, _)| *now || !known.contains(*id)).map(|a| a.2).chain(league.squads.iter().map(|s| s.1.to_string()))
+        .chain(league.feed.is_none().then(|| spain::ARTICLE.to_string())).collect();
     let pages = get("pages", &|| Ok(Value::Array(titles.chunks(12).map(|part| english(web, part)).collect::<Result<Vec<_>>>()?.into_iter().flatten().collect())))?;
-    let pages = pages.as_array().into_iter().flatten().map(|p| Page { title: p["title"].as_str().unwrap_or_default().into(), timestamp: p["timestamp"].as_str().map(String::from), text: p["text"].as_str().unwrap_or_default().into() }).collect();
+    let pages = pages.as_array().into_iter().flatten().map(|p| Page { title: p["title"].as_str().unwrap_or_default().into(), timestamp: p["timestamp"].as_str().map(String::from), text: p["text"].as_str().unwrap_or_default().into() }).collect::<Vec<_>>();
+    let matches = get("matches", &|| match league.feed {
+        Some(feed) => web.json(&format!("https://api.openligadb.de/getmatchdata/{feed}/2026"), &[]),
+        None => {
+            let table = english(web, &[spain::TABLE.into()])?;
+            let table = table.first().and_then(|p| p["text"].as_str()).ok_or("no table of La Liga")?;
+            let article = italian(web, &[spain::CALENDAR.into()])?;
+            let told = league.articles().into_iter().filter(|a| a.1).filter_map(|(id, _, title)| {
+                let page = pages.iter().find(|p: &&Page| p.title == title)?;
+                Some((id.into(), crate::english::match_boxes(&page.text).into_iter().map(|b| (b.date, b.score)).collect()))
+            }).collect();
+            spain::matches(league, &web.json(spain::FIXTURES, &[])?, table, &article[0].text, &told, &crate::iso(crate::now())[..10])
+        }
+    })?;
     Ok(abroad::Inputs { matches, past, below, pages })
 }
 

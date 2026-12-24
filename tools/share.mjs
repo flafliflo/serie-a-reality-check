@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const web = pathToFileURL(join(process.cwd(), 'web')).href;
-const leagues = { 'serie-a': 'Serie A', 'premier-league': 'Premier League', bundesliga: 'Bundesliga', 'champions-league': 'Champions League' };
+const leagues = { 'serie-a': 'Serie A', 'premier-league': 'Premier League', bundesliga: 'Bundesliga', 'la-liga': 'La Liga', 'champions-league': 'Champions League' };
 const text = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const jobs = new Map([['calciometro', `<div class="balls">${Object.keys(leagues).map(l => `<img src="${web}/balls/${l}-still.webp">`).join('')}</div>`]]);
 for (const [id, name] of Object.entries(leagues)) {
@@ -27,7 +27,7 @@ h1{position:relative;font-size:92px;line-height:1.05;letter-spacing:-.035em;font
 i{position:absolute;inset:-200px;background:radial-gradient(circle at 34% 50%,var(--glow),#0000 46%);opacity:.5}
 .crest{position:relative;flex:none;width:300px;height:300px;display:grid;place-items:center}.crest img{max-width:300px;max-height:300px;min-height:220px;object-fit:contain}
 .JUV img{filter:invert(1)}.NAP img{background:radial-gradient(circle closest-side,#fff 97%,#fff0)}
-.ball{width:340px}.balls{display:flex;gap:36px}.balls img{width:232px}
+.ball{width:340px}.balls{display:flex;gap:28px}.balls img{width:190px}
 footer{position:absolute;inset:auto 0 44px;display:flex;justify-content:center;align-items:center;gap:16px;font-size:34px;font-weight:600;letter-spacing:-.02em}footer img{width:46px}
 </style><main></main><footer><img src="${web}/favicon.svg">Calciometro</footer>`;
 

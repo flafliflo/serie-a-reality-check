@@ -1,5 +1,5 @@
-//! The clubs of the leagues that are read from OpenLigaDB and the English Wikipedia.
-use model::rules::{BUNDESLIGA, PREMIER_LEAGUE, Rules};
+//! The clubs of the leagues that are read from the English Wikipedia, with matches from OpenLigaDB or `spain.rs`.
+use model::rules::{BUNDESLIGA, LA_LIGA, PREMIER_LEAGUE, Rules};
 
 pub struct Club {
     /// Unique across all competitions, because crests and stadiums share one folder.
@@ -16,8 +16,8 @@ pub struct Club {
 
 pub struct League {
     pub rules: &'static Rules,
-    /// Name at OpenLigaDB and at openfootball.
-    pub feed: &'static str,
+    /// Name at OpenLigaDB, if it has the league, and at openfootball.
+    pub feed: Option<&'static str>,
     pub past: &'static str,
     /// Headings of the league in tables of players.
     pub columns: &'static [&'static str],
@@ -27,8 +27,8 @@ pub struct League {
     pub clubs: &'static [Club],
     /// Clubs of past seasons: id, name at openfootball and article, if last season's players may still matter.
     pub former: &'static [(&'static str, &'static str, Option<&'static str>)],
-    /// Number at Highlightly.
-    pub live: &'static str,
+    /// Number at Highlightly. The free plan has too few requests for every league.
+    pub live: Option<&'static str>,
     /// Clubs without a table of appearances. Theirs are counted from line-ups.
     pub counted: &'static [&'static str],
     /// Main articles with a squad list, for clubs whose season article has none.
@@ -41,7 +41,7 @@ const fn club(id: &'static str, name: &'static str, number: u64, page: &'static 
 
 pub const ENGLAND: League = League {
     rules: &PREMIER_LEAGUE,
-    feed: "pl",
+    feed: Some("pl"),
     past: "en.1",
     columns: &["Premier League", "League"],
     below: ("Championship", &["EFL Championship", "Championship", "League"]),
@@ -79,14 +79,14 @@ pub const ENGLAND: League = League {
         ("SOU", "Southampton FC", None),
         ("WAT", "Watford FC", None),
     ],
-    live: "33973",
+    live: Some("33973"),
     counted: &[],
     squads: &[],
 };
 
 pub const GERMANY: League = League {
     rules: &BUNDESLIGA,
-    feed: "bl1",
+    feed: Some("bl1"),
     past: "de.1",
     columns: &["Bundesliga", "League"],
     below: ("2. Bundesliga", &["2. Bundesliga", "League"]),
@@ -122,12 +122,58 @@ pub const GERMANY: League = League {
         ("SGF", "SpVgg Greuther Fürth 1903", None),
         ("BOC", "VfL Bochum 1848", None),
     ],
-    live: "67162",
+    live: Some("67162"),
     counted: &["FCU", "M05", "HSV", "SCF", "SCP", "TSG", "KOE", "BMG"],
     squads: &[("HSV", "Hamburger SV"), ("SCP", "SC Paderborn 07")],
 };
 
-pub const ALL: [&League; 2] = [&ENGLAND, &GERMANY];
+/// Its matches come from `spain.rs`, so the club numbers are only our own.
+pub const SPAIN: League = League {
+    rules: &LA_LIGA,
+    feed: None,
+    past: "es.1",
+    columns: &["La Liga", "LaLiga", "League"],
+    below: ("Segunda División", &["Segunda División", "Segunda Division", "League"]),
+    below_past: "es.2",
+    clubs: &[
+        club("ALA", "Alavés", 1, "Deportivo Alavés", "Deportivo Alavés", ["#0761AF", "#FFFFFF"]),
+        club("ATH", "Athletic Bilbao", 2, "Athletic Bilbao", "Athletic Club", ["#EE2523", "#FFFFFF"]),
+        club("ATM", "Atlético Madrid", 3, "Atlético Madrid", "Club Atlético de Madrid", ["#CB3524", "#FFFFFF"]),
+        club("BAR", "Barcelona", 4, "FC Barcelona", "FC Barcelona", ["#A50044", "#004D98"]),
+        club("BET", "Betis", 5, "Real Betis", "Real Betis Balompié", ["#0BB363", "#FFFFFF"]),
+        club("CEL", "Celta Vigo", 6, "RC Celta de Vigo", "RC Celta de Vigo", ["#8AC3EE", "#FFFFFF"]),
+        club("DEP", "Deportivo", 7, "Deportivo de A Coruña", "RC Deportivo La Coruña", ["#0072CE", "#FFFFFF"]),
+        club("ELC", "Elche", 8, "Elche CF", "Elche CF", ["#05642C", "#FFFFFF"]),
+        club("ESP", "Espanyol", 9, "RCD Espanyol", "RCD Espanyol de Barcelona", ["#007FC8", "#FFFFFF"]),
+        club("GET", "Getafe", 10, "Getafe CF", "Getafe CF", ["#005999", "#FFFFFF"]),
+        club("LEV", "Levante", 11, "Levante UD", "Levante UD", ["#B4053F", "#005CA5"]),
+        club("MLG", "Málaga", 12, "Málaga CF", "Málaga CF", ["#0099D8", "#FFFFFF"]),
+        club("OSA", "Osasuna", 13, "CA Osasuna", "CA Osasuna", ["#D91A21", "#0A346F"]),
+        club("RAC", "Racing", 14, "Racing de Santander", "Real Racing Club de Santander", ["#00A650", "#FFFFFF"]),
+        club("RAY", "Rayo Vallecano", 15, "Rayo Vallecano", "Rayo Vallecano de Madrid", ["#E53027", "#FFFFFF"]),
+        club("RMA", "Real Madrid", 16, "Real Madrid CF", "Real Madrid CF", ["#FEBE10", "#00529F"]),
+        club("RSO", "Real Sociedad", 17, "Real Sociedad", "Real Sociedad de Fútbol", ["#0067B1", "#FFFFFF"]),
+        club("SEV", "Sevilla", 18, "Sevilla FC", "Sevilla FC", ["#D8061C", "#FFFFFF"]),
+        club("VAL", "Valencia", 19, "Valencia CF", "Valencia CF", ["#EE3524", "#000000"]),
+        club("VIL", "Villarreal", 20, "Villarreal CF", "Villarreal CF", ["#FFE667", "#005187"]),
+    ],
+    former: &[
+        ("GIR", "Girona FC", Some("Girona FC")),
+        ("MLL", "RCD Mallorca", Some("RCD Mallorca")),
+        ("OVI", "Real Oviedo", Some("Real Oviedo")),
+        ("ALM", "UD Almería", None),
+        ("CAD", "Cádiz CF", None),
+        ("GRA", "Granada CF", None),
+        ("LEG", "CD Leganés", None),
+        ("LPA", "UD Las Palmas", None),
+        ("VLL", "Real Valladolid CF", None),
+    ],
+    live: None,
+    counted: &[],
+    squads: &[("LEV", "Levante UD")],
+};
+
+pub const ALL: [&League; 3] = [&ENGLAND, &GERMANY, &SPAIN];
 
 impl League {
     /// Season articles: club, whether it is this season, title.

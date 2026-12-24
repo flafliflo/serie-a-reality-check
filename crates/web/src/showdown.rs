@@ -44,7 +44,7 @@ pub fn Showdown(id: &'static str, #[prop(optional)] home: bool) -> impl IntoView
     let old = meetings(&m.home, &m.away);
     let when = [Some(matchday(m.matchday)), Some(day(&m.date)), countdown(&m.date)].into_iter().flatten().collect::<Vec<_>>().join(", ");
     let side = |id: &'static str, class: &'static str| view! {
-        <a class=class href=href("team", id)><Crest id=id large=true/><strong>{name(id)}</strong><span>{ordinal(rank_now(id))}" "{pick("place", "Platz", "posto")}</span></a>
+        <a class=class href=href("team", id)><Crest id=id large=true/><strong>{name(id)}</strong><span>{let (n, o) = (rank_now(id), ordinal(rank_now(id))); t!("{o} place", "{o} Platz", "{n}º posto")}</span></a>
     };
     let part = |class: &'static str, p: f64| view! { <i class=class style=format!("flex-grow:{p}")></i> };
     let title = derby(m).map_or_else(|| pick("The game to watch.", "Das Spiel des Spieltags.", "La partita della giornata.").to_string(), |d| format!("{d}."));

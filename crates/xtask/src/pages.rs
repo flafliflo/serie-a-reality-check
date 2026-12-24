@@ -95,7 +95,7 @@ pub fn sitemap(pages: &[Page]) -> String {
 /// `say!(lang, "English {x}", "Deutsch {x}", "Italiano {x}")`
 macro_rules! say {
     ($lang:expr, $en:literal, $de:literal, $it:literal $(,)?) => {
-        match $lang { 0 => format!($en), 1 => format!($de), _ => format!($it) }
+        model::text::one_article(match $lang { 0 => format!($en), 1 => format!($de), _ => format!($it) })
     };
 }
 

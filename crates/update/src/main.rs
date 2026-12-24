@@ -23,6 +23,7 @@ mod notable;
 mod parse;
 mod research;
 mod season;
+mod spain;
 mod squads;
 mod wikitext;
 
@@ -251,7 +252,7 @@ fn now() -> u64 {
 /// The free plan is enough for live scores of one league. The others get their statistics afterwards.
 fn feeds() -> Vec<(&'static Rules, live::Feed)> {
     let italy = live::Feed { number: "115669", clubs: clubs::CLUBS.iter().map(|c| (c.id, c.name)).collect(), counted: vec![] };
-    let abroad = leagues::ALL.iter().map(|l| (l.rules, live::Feed { number: l.live, clubs: l.clubs.iter().map(|c| (c.id, c.name)).collect(), counted: l.counted.to_vec() }));
+    let abroad = leagues::ALL.iter().filter_map(|l| Some((l.rules, live::Feed { number: l.live?, clubs: l.clubs.iter().map(|c| (c.id, c.name)).collect(), counted: l.counted.to_vec() })));
     std::iter::once((&SERIE_A, italy)).chain(abroad).collect()
 }
 

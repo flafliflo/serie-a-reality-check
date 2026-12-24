@@ -66,6 +66,11 @@ Those of the two leagues were checked against the match reports in the clubs' se
 `data/premier-league`, `data/bundesliga` and `data/champions-league` are shared under the same licence. Squads, appearances and scorers there come
 from the season articles in the English Wikipedia, under CC BY-SA 4.0.
 
+La Liga is not at OpenLigaDB. Its fixtures come from openfootball, its results from the league table of the
+[English](https://en.wikipedia.org/wiki/2026%E2%80%9327_La_Liga) and its dates from the
+[Italian](https://it.wikipedia.org/wiki/Primera_Divisi%C3%B3n_2026-2027_(Spagna)) Wikipedia, so `data/la-liga` is shared under
+CC BY-SA 4.0. It has no live scores and statistics, because the free plan of Highlightly has too few requests for a fourth league.
+
 Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, counts appearances from line-ups for clubs without a table of them and notes the cards of each club’s last game to name likely bans, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
 The `clips.json` of each competition holds the seconds at which each goal starts and ends in the official video of its match. They were noted by watching the videos up to matchday 16; a goal without an entry plays the highlights of the whole match on the page of its scorer.
 `videos.json` names the official highlights of each match, from the channels of the league, the clubs and broadcasters: `videos` play on the site (each was started there once), `onlyOnYouTube` are linked. The Champions League counts by the number of the game, because a pairing can come twice.
@@ -83,6 +88,7 @@ An independent fan project, not connected to any league or club. Not betting adv
 
 ## Pictures and checks
 
+- `python tools/badges.py` (needs Pillow) draws a plain badge for clubs whose crest we may not show. A crest supplied later takes its place.
 - `python tools/crests.py` (needs Pillow) makes the small crests in `web/crests` from the logos in `web/logos`. The build stops if one is missing.
 - `node tools/share.mjs` (needs Microsoft Edge) draws the pictures in `web/share` that messengers show next to a link. A test fails if a club has none.
 - `cargo run --release -p update -- calls` fills in what the model said before a played game, where it is missing. The updates do it by themselves: a new game keeps the forecast that was on the site before its result, and a stored call never changes.

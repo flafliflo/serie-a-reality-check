@@ -1,6 +1,6 @@
 //! Builds the files of a league from OpenLigaDB (fixtures, results, scorers), the season articles of its clubs in the
 //! English Wikipedia (squads, appearances, scorers) and openfootball (past seasons).
-use crate::{Result, english::{self, MatchBox, Person}, fetch::Page, leagues::League, parse::{Match, Score}, season::{Documents, HistoryFile, PastSeason, PlayersFile, Previous, PriorPage, Report, SEASON, SeasonFile, Source, WIKI, quote}, squads::Row};
+use crate::{Result, english::{self, MatchBox, Person}, fetch::Page, leagues::League, parse::{Match, Score}, season::{Documents, HistoryFile, PastSeason, PlayersFile, Previous, PriorPage, Report, SEASON, SeasonFile, Source, WIKI, quote}, spain, squads::Row};
 use model::{fit::day_number, live::Appearances, players::{key, plain}, types::{LastSeason, Scorer, Scorers}};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -214,7 +214,11 @@ fn priors(league: &League, inputs: &Inputs, pages: &BTreeMap<&str, &Page>, previ
 pub fn documents(league: &League, inputs: &Inputs, previous: &Previous, lineups: &BTreeMap<String, Appearances>) -> Result<Documents> {
     let mut warnings = vec![];
     let pages: BTreeMap<&str, &Page> = inputs.pages.iter().map(|p| (p.title.as_str(), p)).collect();
-    let mut sources = vec![Source { name: format!("OpenLigaDB {} {SEASON}", league.rules.name), url: "https://www.openligadb.de".into(), licence: ODBL, revision_timestamp: None }];
+    let wiki = |lang: &str, title: &str| Source { name: title.into(), url: format!("https://{lang}.wikipedia.org/wiki/{}", quote(&title.replace(' ', "_"))), licence: WIKI, revision_timestamp: None };
+    let mut sources = match league.feed {
+        Some(_) => vec![Source { name: format!("OpenLigaDB {} {SEASON}", league.rules.name), url: "https://www.openligadb.de".into(), licence: ODBL, revision_timestamp: None }],
+        None => vec![wiki("en", spain::TABLE), wiki("it", spain::CALENDAR), Source { name: format!("openfootball {} {SEASON}", league.rules.name), url: spain::FIXTURES.into(), licence: "Public domain (CC0)", revision_timestamp: None }],
+    };
 
     let (mut squads, mut boxes) = (BTreeMap::<String, Vec<Person>>::new(), BTreeMap::new());
     for (club, _, title) in league.articles().into_iter().filter(|a| a.1) {
@@ -264,7 +268,7 @@ pub fn documents(league: &League, inputs: &Inputs, previous: &Previous, lineups:
             warnings.push(format!("{}: scorers unknown", t.id));
         }
         // Until the kick-offs are fixed, a whole matchday has the same one.
-        let kickoff = (starts[&round].len() > 1).then(|| format!("{}Z", &start[..19]));
+        let kickoff = (starts[&round].len() > 1 && &start[11..19] != "00:00:00").then(|| format!("{}Z", &start[..19]));
         matches.push(Match { id: t.id.clone(), matchday: round as usize, date: start[..10].into(), original_date: start[..10].into(), home: t.home.clone(), away: t.away.clone(), home_goals: t.score.map(|s| s.0), away_goals: t.score.map(|s| s.1), scorers: scorers.clone(), kickoff });
         ties.push((t, scorers));
     }
@@ -280,6 +284,7 @@ pub fn documents(league: &League, inputs: &Inputs, previous: &Previous, lineups:
         }
     }
 
+    let best = pages.get(spain::ARTICLE).map(|p| english::top_scorers(&p.text)).unwrap_or_default();
     let (mut players, mut clubs) = (vec![], BTreeMap::new());
     for c in league.clubs {
         let squad = squad_of(c.id);
@@ -290,7 +295,7 @@ pub fn documents(league: &League, inputs: &Inputs, previous: &Previous, lineups:
         let trusted = table || listed.is_some();
         let mut rows = vec![];
         for p in squad {
-            let scored = scorers.get(&p.target).copied().unwrap_or(0);
+            let scored = scorers.get(&p.target).copied().unwrap_or(0).max(if complete { 0 } else { best.get(&p.target).copied().unwrap_or(0) });
             let goals = if complete { Some(scored) } else { p.goals.filter(|_| table).or(Some(scored)) };
             // Players who are only in the squad list have not played.
             let apps = trusted.then(|| listed.as_ref().map_or(p.apps.unwrap_or(0), |l| l.get(&p.target).copied().unwrap_or(0)).max(goals.unwrap_or(0).min(games)));

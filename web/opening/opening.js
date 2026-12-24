@@ -7,7 +7,7 @@ import {
 const MANY = 10000, FEW = 5000;
 // How long one league's simulated seasons stay, in seconds.
 const STAY = 5;
-const WORLDS = ['#2997ff', '#b45cff', '#ff4b3e', '#4a7dff'];
+const WORLDS = ['#2997ff', '#b45cff', '#ff4b3e', '#ff8a26', '#4a7dff'];
 const ABOVE = '#2997ff', BELOW = '#f0733a', LEVEL = '#8e8e93';
 const FAR = 10, ANGLE = 35, REACH = Math.tan(ANGLE / 2 * Math.PI / 180) * FAR;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
