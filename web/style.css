@@ -1006,7 +1006,7 @@ p.live-on>b::before{content:"";display:inline-block;width:8px;height:8px;margin-
 .goal-clip .link{display:inline-flex;align-items:center;min-height:44px;color:var(--link);font-size:15px}
 @keyframes clip-open{from{opacity:0;transform:translateY(-8px)}}
 .goals-list li{flex-wrap:wrap}
-.goals-list .goal-clip,.flight-goals .goal-clip{flex-basis:100%;grid-column:1/-1;text-align:left}
+.goals-list .goal-clip,.flight-goals .goal-clip{flex-basis:100%;margin-top:10px;grid-column:1/-1;text-align:left}
 .flight-goals .watch-goal{grid-row:1;grid-column:3;justify-self:end}
 .flight-goals .flight-away .watch-goal{grid-column:1;justify-self:start}
 @media (max-width:734px){.goals-list .watch-goal{padding:0 13px}.watch-goal span{display:none}.goals-list li{display:grid;grid-template-columns:44px auto 1fr auto;gap:0 12px}
