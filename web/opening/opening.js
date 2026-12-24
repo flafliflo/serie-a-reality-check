@@ -429,7 +429,7 @@ function animate(root, drawNext) {
     half = REACH * camera.aspect;
     uniforms.size.value = dense * height / 900 * (wide ? 4.6 : 4.2) * Math.sqrt(MANY / count);
     uniforms.span.value = half * (wide ? .27 : .40);
-    uniforms.middle.value = half * (wide ? .30 : -.23);
+    uniforms.middle.value = half * (wide ? .30 : -.28);
     const box = hero.getBoundingClientRect();
     const orbs = worlds.map(a => a.querySelector('.orb').getBoundingClientRect());
     uniforms.radius.value = orbs[0].width / height * REACH;
