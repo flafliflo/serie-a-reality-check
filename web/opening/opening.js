@@ -126,8 +126,8 @@ void main() {
 }`;
 
 const VERTEX = `
-attribute vec3 bar, barFrom, flow, inkBall, inkBar, inkFrom, inkFlow, inkWorld; attribute vec4 world; attribute float chance;
-uniform float at, time, size, radius, span, middle, arrived, swap;
+attribute vec3 bar, barFrom, flow, flowFrom, inkBall, inkBar, inkBarFrom, inkFlow, inkFlowFrom, inkWorld; attribute vec4 world; attribute float chance;
+uniform float at, time, size, radius, span, middle, arrived, swapBar, swapFlow;
 uniform float growth[WORLDS], solid[WORLDS], loaded[WORLDS], hollow[WORLDS], phase;
 uniform mat3 rotations[WORLDS];
 uniform vec3 accents[WORLDS];
@@ -136,6 +136,8 @@ ${LIGHT}
 uniform vec4 ball; uniform mat3 turn; uniform vec3 centres[WORLDS];
 varying vec3 ink; varying float seen;
 float go(float from) { float x = clamp((at - from) * 1.7 - chance * .7, 0., 1.); return x * x * (3. - 2. * x); }
+// From one league's picture to the next one's.
+float change(float swap) { float x = clamp(swap * 1.7 - chance * .7, 0., 1.); return x * x * (3. - 2. * x); }
 void main() {
   float one = go(0.), two = go(1.);
   // The ball gathers from all sides at the start.
@@ -143,14 +145,13 @@ void main() {
   a += n * (1. - arrived) * (2. + chance * 7.);
   // From the predicted place to the real one.
   float t = fract(flow.x + time * .035);
-  vec3 c = vec3(middle + (t - .5) * 2. * span, mix(flow.y, flow.z, smoothstep(.12, .88, t)), 0.);
+  float s = change(swapBar), u = change(swapFlow);
+  vec2 row = mix(flowFrom.yz, flow.yz, u);
+  vec3 c = vec3(middle + (t - .5) * 2. * span, mix(row.x, row.y, smoothstep(.12, .88, t)), 0.);
   int g = int(world.w + .5);
   vec3 m = rotations[g] * world.xyz, d = centres[g] + m * radius * growth[g];
-  // From one league's columns to the next one's.
-  float s = clamp(swap * 1.7 - chance * .7, 0., 1.);
-  s = s * s * (3. - 2. * s);
   vec3 p = (phase < .5 ? mix(a, d, one) : mix(mix(barFrom, bar, s), c, two));
-  float air = phase < .5 ? sin(3.14159 * one) : max(sin(3.14159 * two), .45 * sin(3.14159 * s) * (1. - two));
+  float air = phase < .5 ? sin(3.14159 * one) : max(sin(3.14159 * two), .45 * sin(3.14159 * s) * (1. - two) + .25 * sin(3.14159 * u) * two);
   p += air * vec3(sin(chance * 91. + time * .6), cos(chance * 57. + time * .5), sin(chance * 33.)) * vec3(.9, .7, 1.5) * (.35 + chance);
   vec3 sun = normalize(vec3(-.48, .6, .63));
   float diffuse = max(0., dot(m, sun));
@@ -169,7 +170,7 @@ void main() {
       lit = mix(lit, illuminate(paint.rgb, m, normalize(cameraPosition - d), accents[g]), loaded[g]);
     }
   }
-  ink = phase < .5 ? mix(inkBall * (.18 + diffuse * .15 + .9 * max(0.,dot(n,sun))),lit,one) : mix(mix(inkFrom,inkBar,s),inkFlow,two);
+  ink = phase < .5 ? mix(inkBall * (.18 + diffuse * .15 + .9 * max(0.,dot(n,sun))),lit,one) : mix(mix(inkBarFrom,inkBar,s),mix(inkFlowFrom,inkFlow,u),two);
   float front = phase < .5 ? mix(smoothstep(-.1,.1,n.z),smoothstep(-.08,.12,dot(m, normalize(cameraPosition - d))),one) : 1.;
   float ends = phase < .5 ? 1. : mix(1.,smoothstep(0.,.05,t) * (1. - smoothstep(.95,1.,t)),two);
   seen = mask * (phase < .5 ? 1. - solid[g] : 1.) * front * ends * smoothstep(0., .5, arrived);
@@ -232,17 +233,19 @@ export function start(root, drawNext) {
 function animate(root, drawNext) {
   const $ = q => root.querySelector(q), $$ = q => [...root.querySelectorAll(q)];
   const hero = $('.world-stage'), stage = $('.journey-stage'), scenes = $('.season-scenes'), canvas = $('canvas');
-  const tells = $$('.journey-stage .tell'), actual = $$('.actual li'), worlds = $$('.worlds a');
-  if (!worlds.length || !$('.champions li') || actual.length < 2) return;
-  const lists = [$('.title-odds'), $('.expected'), $('.actual')], tabs = $$('.which button');
+  const tells = $$('.journey-stage .tell'), worlds = $$('.worlds a');
+  if (!worlds.length || !$('.champions li') || !$('.actual li')) return;
+  const lists = [$('.title-odds'), $('.season-tables')];
   // The title chances of every league. All columns share one scale, so a point is worth the same everywhere.
   const odds = $$('.champions').map(list => {
     const items = [...list.children], raw = items.map(li => +li.dataset.chance), sum = raw.reduce((a, b) => a + b, 0);
     return { list, items, chances: raw.map(c => c / sum), inks: items.map(li => bright(li.dataset.colors.split(','))) };
   });
   const tallest = Math.max(...odds.flatMap(o => o.chances));
-  let shown = 0, wanted = -1, waited = 0, held = false;
-  const places = actual.map(li => [+li.dataset.then, +li.dataset.now]);
+  // The tables, each with the predicted and the real place of its clubs.
+  const expected = $$('.expected');
+  const tables = $$('.actual').map((list, i) => ({ lists: [expected[i], list], places: [...list.children].map(li => [+li.dataset.then, +li.dataset.now]) }));
+  const longest = Math.max(...tables.map(t => t.places.length));
   const draws = +root.dataset.draws, comma = root.dataset.comma;
   const grouped = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, comma);
 
@@ -258,12 +261,12 @@ function animate(root, drawNext) {
 
   // ---- four arrangements of the same points
   const geometry = new BufferGeometry(), attribute = {};
-  for (const [name, n] of [['position', 3], ['bar', 3], ['barFrom', 3], ['flow', 3], ['world', 4], ['inkBall', 3], ['inkBar', 3], ['inkFrom', 3], ['inkFlow', 3], ['inkWorld', 3], ['chance', 1]])
+  for (const [name, n] of [['position', 3], ['bar', 3], ['barFrom', 3], ['flow', 3], ['flowFrom', 3], ['world', 4], ['inkBall', 3], ['inkBar', 3], ['inkBarFrom', 3], ['inkFlow', 3], ['inkFlowFrom', 3], ['inkWorld', 3], ['chance', 1]])
     geometry.setAttribute(name, attribute[name] = new BufferAttribute(new Float32Array(MANY * n), n));
   const { chance } = attribute;
   for (let i = 0; i < MANY; i++) chance.array[i] = Math.random();
   const uniforms = Object.fromEntries(Object.entries({
-    at: 0, time: 0, size: 1, radius: 1, span: 4, middle: 0, arrived: 0, swap: 1,
+    at: 0, time: 0, size: 1, radius: 1, span: 4, middle: 0, arrived: 0, swapBar: 1, swapFlow: 1,
     hollow: worlds.map(a => Number(a.hasAttribute('data-hollow'))), phase: 0, solid: worlds.map(() => 0), loaded: worlds.map(() => 0),
     rotations: worlds.map(() => new Matrix3()), accents: worlds.map((_, i) => new Color(WORLDS[i % WORLDS.length])),
     growth: worlds.map(() => 1), ball: new Vector4(), turn: new Matrix3(), centres: worlds.map(() => new Vector3()),
@@ -319,7 +322,7 @@ function animate(root, drawNext) {
 
   /** The simulated seasons of the league on show, stacked on the club that wins them. */
   function stack() {
-    const { bar, inkBar } = attribute, r = chance.array, { items, chances, inks } = odds[shown];
+    const { bar, inkBar } = attribute, r = chance.array, { items, chances, inks } = odds[titles.shown];
     const across = Math.round((wide ? 40 : 30) * Math.sqrt(count / MANY)), rows = tallest * count / across, tall = wide ? 3.9 : 2.7;
     let i = 0, share = 0;
     items.forEach((_, n) => {
@@ -337,60 +340,71 @@ function animate(root, drawNext) {
   const pitch = n => Math.min(1.1, half * (wide ? 1.22 : 1.86) / Math.max(5, n));
   const column = (n, i) => (wide ? half * .33 : 0) + (i - (n - 1) / 2) * pitch(n);
 
-  /** Tells the page which league is on show. */
-  function mark() {
-    odds.forEach((o, i) => { o.list.hidden = i !== shown; });
-    root.dataset.shown = shown;
-    root.dispatchEvent(new Event('shown'));
-  }
-  function show(next) {
-    const { bar, barFrom, inkBar, inkFrom } = attribute;
-    barFrom.array.set(bar.array);
-    inkFrom.array.set(inkBar.array);
-    barFrom.needsUpdate = inkFrom.needsUpdate = true;
-    shown = next;
-    waited = 0;
-    uniforms.swap.value = 0;
-    stack();
-    mark();
-  }
-  /** One league after the other, until the reader picks one. */
-  function rotate(dt) {
-    const { swap } = uniforms;
-    swap.value = clamp(swap.value + dt / 1.5);
-    if (swap.value < 1) return;
-    if (wanted >= 0) {
-      if (wanted !== shown) show(wanted);
-      wanted = -1;
-    } else if (!held && odds.length > 1 && sceneProgress < .3 && scenes.getBoundingClientRect().top < height * .3) {
-      waited += dt;
-      if (waited > STAY) show((shown + 1) % odds.length);
-    }
-    root.style.setProperty('--waited', held ? 1 : clamp(waited / STAY));
-  }
-  tabs.forEach((tab, i) => tab.addEventListener('click', () => { held = true; wanted = i; }, { signal }));
-
-  function arrange() {
-    const { position, flow, world, inkBall, inkFlow, inkWorld } = attribute, r = chance.array;
-    for (let i = 0; i < count; i++) {
-      const y = 1 - 2 * (i + .5) / count, q = Math.sqrt(1 - y * y), x = Math.cos(i * GOLDEN) * q, z = Math.sin(i * GOLDEN) * q, k = leather(x, y, z);
-      position.setXYZ(i, x, y, z);
-      inkBall.setXYZ(i, k, k, k * 1.02);
-    }
-    for (const { items } of odds) items.forEach((li, n) => put(li, column(items.length, n), FLOOR - .12));
-    uniforms.swap.value = 1;
-    stack();
-    // The predicted place on the left, the real one on the right.
-    const low = height < 500, small = height < 700, top = wide ? (low ? 1.95 : 2.35) : small ? 1.1 : 1.45, step = (wide ? (low ? 4.3 : 4.8) : small ? 3.5 : 3.85) / (places.length - 1);
+  /** The predicted place on the left, the real one on the right. */
+  function weave() {
+    const { flow, inkFlow } = attribute, r = chance.array, { places, lists: [left, right] } = tables[standings.shown];
+    const low = height < 500, short = height < 600, small = height < 700;
+    const top = wide ? (low ? 1.95 : 2.35) : short ? .55 : small ? .92 : 1.2;
+    const step = (wide ? (low ? 4.3 : 4.8) : short ? 3.2 : small ? 3.5 : 3.8) / (longest - 1);
     for (let i = 0; i < count; i++) {
       const [then, now] = places[i % places.length], up = then - now, thick = (r[i] + r[(i * 7 + 3) % count] - 1) * .05, v = Math.min(1, .35 + Math.abs(up) * .11);
       flow.setXYZ(i, r[(i * 13 + 5) % count], top - (then - 1) * step + thick, top - (now - 1) * step + thick);
       color.set(up > 0 ? ABOVE : up < 0 ? BELOW : LEVEL);
       inkFlow.setXYZ(i, color.r * v, color.g * v, color.b * v);
     }
+    flow.needsUpdate = inkFlow.needsUpdate = true;
     root.style.setProperty('--step', step / (2 * REACH) * height + 'px');
-    put(lists[1], uniforms.middle.value - uniforms.span.value, top);
-    put(lists[2], uniforms.middle.value + uniforms.span.value, top);
+    put(left, uniforms.middle.value - uniforms.span.value, top);
+    put(right, uniforms.middle.value + uniforms.span.value, top);
+  }
+
+  /** One league after the other in a scene, until the reader picks one. `now` and `from` are the points before and after. */
+  function rotation(name, leagues, swap, now, from, fill) {
+    const group = $(`.which[data-for=${name}]`), turn = { shown: 0, mark, step };
+    let wanted = -1, waited = 0, held = false;
+    /** Tells the page which league is on show. */
+    function mark() {
+      leagues.forEach((lists, i) => { for (const el of lists) el.hidden = i !== turn.shown; });
+      root.dataset[name] = turn.shown;
+      root.dispatchEvent(new Event('shown'));
+    }
+    function show(next) {
+      now.forEach((key, i) => { attribute[from[i]].array.set(attribute[key].array); attribute[from[i]].needsUpdate = true; });
+      turn.shown = next;
+      waited = 0;
+      swap.value = 0;
+      fill();
+      mark();
+    }
+    function step(dt, resting) {
+      swap.value = clamp(swap.value + dt / 1.5);
+      if (swap.value < 1) return;
+      if (wanted >= 0) {
+        if (wanted !== turn.shown) show(wanted);
+        wanted = -1;
+      } else if (!held && leagues.length > 1 && resting) {
+        waited += dt;
+        if (waited > STAY) show((turn.shown + 1) % leagues.length);
+      }
+      group.style.setProperty('--waited', held ? 1 : clamp(waited / STAY));
+    }
+    [...group.children].forEach((tab, i) => tab.addEventListener('click', () => { held = true; wanted = i; }, { signal }));
+    return turn;
+  }
+  const titles = rotation('titles', odds.map(o => [o.list]), uniforms.swapBar, ['bar', 'inkBar'], ['barFrom', 'inkBarFrom'], stack);
+  const standings = rotation('standings', tables.map(t => t.lists), uniforms.swapFlow, ['flow', 'inkFlow'], ['flowFrom', 'inkFlowFrom'], weave);
+
+  function arrange() {
+    const { position, world, inkBall, inkWorld } = attribute;
+    for (let i = 0; i < count; i++) {
+      const y = 1 - 2 * (i + .5) / count, q = Math.sqrt(1 - y * y), x = Math.cos(i * GOLDEN) * q, z = Math.sin(i * GOLDEN) * q, k = leather(x, y, z);
+      position.setXYZ(i, x, y, z);
+      inkBall.setXYZ(i, k, k, k * 1.02);
+    }
+    for (const { items } of odds) items.forEach((li, n) => put(li, column(items.length, n), FLOOR - .12));
+    uniforms.swapBar.value = uniforms.swapFlow.value = 1;
+    stack();
+    weave();
     for (let i = 0; i < count; i++) {
       const g = i % worlds.length, j = Math.floor(i / worlds.length), y = 1 - 2 * (j + .5) / Math.ceil(count / worlds.length), q = Math.sqrt(Math.max(0, 1 - y * y));
       const x = Math.cos(j * GOLDEN) * q, z = Math.sin(j * GOLDEN) * q, v = leather(x, y, z) > .5 ? 1.15 : .3;
@@ -651,12 +665,14 @@ function animate(root, drawNext) {
       for (const mesh of balls) mesh.visible = false;
       uniforms.arrived.value = 1;
       uniforms.at.value = 1 + clamp((sceneProgress - .36) / .27);
-      rotate(dt);
+      const box = scenes.getBoundingClientRect();
+      titles.step(dt, sceneProgress < .3 && box.top < height * .3);
+      standings.step(dt, sceneProgress > .66 && box.bottom > height * .7);
       const index = Number(sceneProgress >= .5);
       if (shownScene !== index) {
         shownScene = index;
         tells.forEach((el, i) => { el.hidden = i !== index; });
-        lists.forEach((el, i) => { el.hidden = Number(i > 0) !== index; });
+        lists.forEach((el, i) => { el.hidden = i !== index; });
       }
     }
     if (state.chosen >= 0) {
@@ -691,7 +707,7 @@ function animate(root, drawNext) {
     for (const orb of orbs) orb.classList.remove('still');
     root.classList.add('static-balls');
     hero.prepend(canvas);
-    for (const el of [...tells, ...lists, ...odds.flatMap(o => [o.list, ...o.items])]) { el.hidden = false; el.style.removeProperty('transform'); }
+    for (const el of [...tells, ...lists, ...odds.flatMap(o => [o.list, ...o.items]), ...tables.flatMap(t => t.lists)]) { el.hidden = false; el.style.removeProperty('transform'); }
     for (const m of moons) { m.material.map.dispose(); m.material.dispose(); }
     for (const mesh of balls) {
       mesh.material.uniforms.printMap.value?.dispose();
@@ -709,7 +725,8 @@ function animate(root, drawNext) {
     root.classList.add('playing');
     root.dispatchEvent(new Event('moving', { bubbles: true }));
     size();
-    mark();
+    titles.mark();
+    standings.mark();
     updateScroll();
     draw(0, 16);
     resized.observe(hero);

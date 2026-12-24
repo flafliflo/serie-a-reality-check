@@ -60,8 +60,8 @@ fn draw_next(into: web_sys::HtmlElement, id: String) {
 pub fn Opening() -> impl IntoView {
     let root = NodeRef::<html::Section>::new();
     let playing = RwSignal::new(false);
-    // The competition whose simulated seasons are on show. The script moves on by itself.
-    let shown = RwSignal::new(0usize);
+    // The competitions on show in the two scenes. The script moves on by itself.
+    let (titles, standings) = (RwSignal::new(0usize), RwSignal::new(0usize));
     let end = StoredValue::new_local(None::<js_sys::Function>);
     Effect::new(move |begun: Option<bool>| {
         let Some(section) = root.get().filter(|_| begun != Some(true)) else { return begun == Some(true) };
@@ -86,15 +86,20 @@ pub fn Opening() -> impl IntoView {
     let first = glances().first();
     let draws = first.map_or(POINTS, |g| g.draws);
     let comma = num(10_000., 0).chars().nth(2).map(String::from);
-    let name = first.map_or("", league);
-    let clubs = || first.into_iter().flat_map(|g| g.clubs.iter().enumerate());
-    let mut today: Vec<_> = clubs().collect();
-    today.sort_by_key(|(_, p)| p.value as usize);
+    // The league phase of the Champions League has too many places for this picture.
+    let tables = || glances().iter().filter(|g| g.league != model::cup::ID);
+    let which = |name: &'static str, shown: RwSignal<usize>, leagues: Vec<&'static str>| view! {
+        <div class="which" data-for=name role="group" aria-label=pick("Competition", "Wettbewerb", "Competizione")>{leagues.into_iter().enumerate().map(|(i, league)| view! {
+            <button type="button" aria-pressed=move || (shown.get() == i).to_string()>{league}</button>
+        }).collect_view()}</div>
+    };
     let tell = |class: &'static str, title: AnyView, text: AnyView| view! { <div class=class>{title}{text}</div> };
     view! {
         <section class=if SEEN.swap(false, Ordering::Relaxed) { "journey dark static-balls" } else { "journey dark" } node_ref=root data-draws=draws data-comma=comma
             on:moving=move |_: web_sys::Event| playing.set(true) on:still=move |_: web_sys::Event| { playing.try_set(false); }
-            on:shown=move |_: web_sys::Event| if let Some(i) = root.get_untracked().and_then(|r| r.get_attribute("data-shown")).and_then(|i| i.parse().ok()) { shown.try_set(i); }>
+            on:shown=move |_: web_sys::Event| for (name, shown) in [("data-titles", titles), ("data-standings", standings)] {
+                if let Some(i) = root.get_untracked().and_then(|r| r.get_attribute(name)).and_then(|i| i.parse().ok()) { shown.try_set(i); }
+            }>
         <div class="world-stage"><canvas aria-hidden="true"></canvas>
             {tell("tell first", view! { <h1 tabindex="-1">{pick("Football, measured\u{a0}anew.", "Fussball, neu\u{a0}gemessen.", "Il calcio, con un altro\u{a0}metro.")}</h1> }.into_any(),
                 view! { <p>{pick("Forecasts, tables and goals from Europe\u{2019}s big leagues.", "Prognosen, Tabellen und Tore aus Europas grossen Ligen.", "Previsioni, classifiche e gol dei grandi campionati europei.")}</p> }.into_any())}
@@ -112,9 +117,7 @@ pub fn Opening() -> impl IntoView {
                 view! { <p>{move || if playing.get() { view! { {pick("One point stands for ", "Ein Punkt steht für ", "Un punto vale ")}<span class="each">{num((draws / POINTS).into(), 0)}</span>{pick(" simulated seasons. It lies with the club that wins them.", " simulierte Saisons. Er liegt bei dem Klub, der sie gewinnt.", " stagioni simulate. Si trova dalla squadra che le vince.")} }.into_any() } else {
                     pick("How often each club wins the simulated season.", "So oft gewinnt jeder Klub die simulierte Saison.", "Quante volte ogni squadra vince la stagione simulata.").into_any()
                 }}</p>
-                <div class="which" role="group" aria-label=pick("Competition", "Wettbewerb", "Competizione")>{glances().iter().enumerate().map(|(i, g)| view! {
-                    <button type="button" aria-pressed=move || (shown.get() == i).to_string()>{league(g)}</button>
-                }).collect_view()}</div> }.into_any())}
+                {which("titles", titles, glances().iter().map(league).collect())} }.into_any())}
             <div class="title-odds">{glances().iter().map(|g| {
                 let (best, others) = g.titles.split_at(g.titles.len().min(FAVOURITES));
                 let rest: f64 = others.iter().map(|t| t.1).sum();
@@ -131,19 +134,27 @@ pub fn Opening() -> impl IntoView {
                 }
             }).collect_view()}</div>
             {tell("tell beside", view! { <h2>{pick("Expected. Then it all turned out differently.", "Erwartet. Und dann kam es anders.", "Previsto. Poi è andata diversamente.")}</h2> }.into_any(),
-                view! { <p>{move || if playing.get() { t!("The {name}: the prediction made for August on the left, today\u{2019}s table on the right.", "Die {name}: links die Prognose für den Saisonstart, rechts die Tabelle von heute.", "{name}: a sinistra la previsione di inizio stagione, a destra la classifica di oggi.") } else {
-                    t!("Today\u{2019}s table of the {name}. The arrows show how many places a club is above or below the prediction.", "Die Tabelle der {name} von heute. Die Pfeile zeigen, wie viele Plätze ein Klub über oder unter der Prognose liegt.", "La classifica di oggi della {name}. Le frecce mostrano di quanti posti una squadra è sopra o sotto la previsione.")
-                }}</p> }.into_any())}
-            <ul class="expected" aria-hidden="true">{clubs().map(|(i, p)| view! { <li style=format!("--n:{i}")><Crest id=p.id.clone()/></li> }).collect_view()}</ul>
-            <ol class="actual">{today.into_iter().map(|(i, p)| {
-                let (then, now) = (i + 1, p.value as usize);
-                let (class, sign, by) = if then > now { ("up", "\u{25b2}", then - now) } else { ("down", "\u{25bc}", now - then) };
-                view! { <li style=format!("--n:{}", now - 1) data-then=then data-now=now>
-                    <Crest id=p.id.clone()/><span>{club(p)}</span>
-                    {(by > 0).then(|| view! { <i class=class aria-hidden="true">{format!("{sign} {by}")}</i> })}
-                    <span class="sr">{t!(", predicted place {then}", ", erwartet Platz {then}", ", previsto posto {then}")}</span>
-                </li> }
-            }).collect_view()}</ol>
+                view! { <p>{move || if playing.get() { pick("The prediction on the left, today\u{2019}s table on the right.", "Links die Prognose, rechts die Tabelle von heute.", "A sinistra la previsione, a destra la classifica di oggi.") } else {
+                    pick("Today\u{2019}s tables. The arrows show how many places a club is above or below the prediction.", "Die Tabellen von heute. Die Pfeile zeigen, wie viele Plätze ein Klub über oder unter der Prognose liegt.", "Le classifiche di oggi. Le frecce mostrano di quanti posti una squadra è sopra o sotto la previsione.")
+                }}</p>
+                {which("standings", standings, tables().map(league).collect())} }.into_any())}
+            <div class="season-tables">{tables().map(|g| {
+                let mut today: Vec<_> = g.clubs.iter().enumerate().collect();
+                today.sort_by_key(|(_, p)| p.value as usize);
+                view! {
+                    <h3>{league(g)}</h3>
+                    <ul class="expected" aria-hidden="true">{g.clubs.iter().enumerate().map(|(i, p)| view! { <li style=format!("--n:{i}")><Crest id=p.id.clone()/></li> }).collect_view()}</ul>
+                    <ol class="actual">{today.into_iter().map(|(i, p)| {
+                        let (then, now) = (i + 1, p.value as usize);
+                        let (class, sign, by) = if then > now { ("up", "\u{25b2}", then - now) } else { ("down", "\u{25bc}", now - then) };
+                        view! { <li style=format!("--n:{}", now - 1) data-then=then data-now=now>
+                            <Crest id=p.id.clone()/><span>{club(p)}</span>
+                            {(by > 0).then(|| view! { <i class=class aria-hidden="true">{format!("{sign} {by}")}</i> })}
+                            <span class="sr">{t!(", predicted place {then}", ", erwartet Platz {then}", ", previsto posto {then}")}</span>
+                        </li> }
+                    }).collect_view()}</ol>
+                }
+            }).collect_view()}</div>
         </div></div></section>
     }
 }
@@ -160,7 +171,7 @@ mod tests {
             assert!(exports.contains(&format!(" as {name}")) || exports.contains(&format!("{name},")) || exports.contains(&format!("{name}}}")), "{name}");
         }
         let page = include_str!("opening.rs").split("#[cfg(test)]").next().unwrap();
-        for class in ["journey-stage", "tell", "champions", "expected", "actual", "worlds", "world-stage", "season-scenes", "each", "orb", "title-odds", "which"] {
+        for class in ["journey-stage", "tell", "champions", "expected", "actual", "worlds", "world-stage", "season-scenes", "each", "orb", "title-odds", "season-tables", "which"] {
             assert!(script.contains(&format!(".{class}")) && page.contains(class), "{class}");
         }
     }
