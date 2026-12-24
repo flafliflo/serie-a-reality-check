@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 pub const ID: &str = "champions-league";
 pub const NAME: &str = "Champions League";
 /// Whether the site shows it. Off while clubs still miss their crest.
-pub const SHOWN: bool = false;
+pub const SHOWN: bool = true;
 /// The first eight skip the play-offs, places 9 to 24 play them, the others are out.
 pub const DIRECT: usize = 8;
 pub const ALIVE: usize = 24;

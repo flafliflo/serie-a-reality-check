@@ -86,3 +86,18 @@ under a free licence. All rights stay with the clubs, and the licences of this r
 | RBL.png | RB Leipzig |
 | SCF.png | SC Freiburg |
 | SGE.png | Eintracht Frankfurt |
+| RMA.png | Real Madrid |
+| BAR.png | FC Barcelona |
+| ATM.png | Atlético Madrid |
+| BET.png | Real Betis |
+| VIL.png | Villarreal CF |
+| PSG.png | Paris Saint-Germain |
+| LIL.png | LOSC Lille |
+| RCL.png | RC Lens |
+| PSV.png | PSV Eindhoven |
+| BRU.png | Club Brugge KV |
+| FCP.png | FC Porto |
+| FEN.png | Fenerbahçe SK |
+| BOD.png | FK Bodø/Glimt |
+| AEK.png | AEK Athens |
+| SAB.png | Sabah FK |
