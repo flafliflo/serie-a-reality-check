@@ -176,7 +176,7 @@ fn build(quick: bool) -> Result<()> {
     files.insert(String::new(), Map::from([("season".to_string(), format!("./{}", store("overview", "json", &serde_json::to_vec(&glances)?)?)), ("opening".into(), format!("./{opening}")), ("search".into(), format!("./{}", store("search", "json", &serde_json::to_vec(&index)?)?))]));
 
     let mut template = fs::read_to_string("web/index.html")?;
-    for (mark, value) in [("{{base}}", BASE), ("{{origin}}", ORIGIN), ("{{css}}", &css), ("{{js}}", &js), ("{{wasm}}", &wasm), ("{{files}}", &serde_json::to_string(&files)?)] {
+    for (mark, value) in [("{{base}}", BASE), ("{{css}}", &css), ("{{js}}", &js), ("{{wasm}}", &wasm), ("{{files}}", &serde_json::to_string(&files)?)] {
         if !template.contains(mark) {
             return Err(format!("index.html does not use {mark}").into());
         }
