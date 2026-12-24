@@ -376,7 +376,7 @@ html:has(#crest-stage){overflow-y:scroll}
   .order{margin-block:6px}
   .order p{margin-bottom:10px}
 }
-@media (max-width:834px),(max-aspect-ratio:1/1){
+@media (max-width:834px) and (min-height:501px),(max-aspect-ratio:1/1){
   .hero{min-height:min(100svh - var(--bar),760px);grid-template:1fr auto auto 1fr/minmax(0,1fr)}
   .hero-text{order:0;align-self:end;padding-top:calc(var(--nav) + 48px);padding-bottom:32px}
   .hero.odds:not(.net) .hero-text{opacity:1}
