@@ -163,6 +163,7 @@ impl Cup {
             titles: titles.into_iter().filter(|c| c.now.title() >= 0.005).map(|c| (c.id.clone(), c.now.title())).collect(),
             draws: self.draws,
             next,
+            home_games: crate::site::latest_home_games(self.games.iter().filter(|m| m.score.is_some()).map(|m| (m.home.as_str(), m.date.as_str(), m.slug.as_str()))),
         })
     }
 }

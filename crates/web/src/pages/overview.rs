@@ -19,13 +19,10 @@ pub fn league(g: &Glance) -> &'static str {
 
 #[component]
 fn NextUp(g: &'static Glance, n: &'static NextGame) -> impl IntoView {
-    let part = |class: &'static str, p: f64| view! { <i class=class style=format!("flex-grow:{p}")></i> };
     view! {
-        <a class="outlook tile" href=at(&g.league, "match", &n.slug)>
-            <small>{pick("Next big game", "Nächstes grosses Spiel", "La prossima grande partita")}", "{day(&n.date)}</small>
-            <span class="sides"><span><Crest id=n.home.id.clone()/>{club(&n.home)}</span><span><Crest id=n.away.id.clone()/>{club(&n.away)}</span></span>
-            <span class="split" aria-hidden="true">{part("s-home", n.home.value)}{part("s-draw", n.draw)}{part("s-away", n.away.value)}</span>
-            <span class="split-text"><span>{percent(n.home.value)}</span><span>{pick("Draw", "Remis", "Pari")}" "{percent(n.draw)}</span><span>{percent(n.away.value)}</span></span>
+        <a class="glance-game" href=at(&g.league, "match", &n.slug)>
+            <small>{pick("Next big game", "Nächstes grosses Spiel", "Prossima grande partita")}" · "{day(&n.date)}</small>
+            <strong>{club(&n.home)}" – "{club(&n.away)}</strong>
         </a>
     }
 }
@@ -35,20 +32,46 @@ fn League(g: &'static Glance) -> impl IntoView {
     let fact = |label: &'static str, p: &'static Place, value: String| view! {
         <li><a href=at(&g.league, "team", &p.slug)><small>{label}</small><Crest id=p.id.clone()/><strong>{club(p)}</strong><span>{value}</span></a></li>
     };
-    let (points, extra, chance) = (num(g.leader.value, 0), signed(g.surprise.value, 0), percent(g.favourite.value));
     let k = g.matchday;
+    let points = num(g.leader.value, 0);
     view! {
-        <section class="band glance"><div class="wrap">
-            <div class="head"><h2><a href=at(&g.league, "home", "")>{league(g)}</a></h2><p>{t!("After {k} matchdays", "Nach {k} Spieltagen", "Dopo {k} giornate")}</p></div>
+        <article class="glance">
+            <h2><a href=at(&g.league, "home", "")>{league(g)}</a></h2>
+            <p>{t!("After {k} matchdays", "Nach {k} Spieltagen", "Dopo {k} giornate")}</p>
             <ul>
-                {fact(pick("In the lead", "An der Spitze", "In testa"), &g.leader, t!("{points} points", "{points} Punkte", "{points} punti"))}
-                {fact(pick("Title favourite", "Titelfavorit", "Favorita per il titolo"), &g.favourite, t!("{chance} chance", "{chance} Chance", "{chance} di probabilità"))}
-                {fact(pick("Biggest surprise", "Grösste Überraschung", "La sorpresa"), &g.surprise, t!("{extra} points against the prediction", "{extra} Punkte zur Prognose", "{extra} punti sulla previsione"))}
+                {fact(pick("Leader", "Spitze", "In testa"), &g.leader, t!("{points} pts", "{points} Pkt.", "{points} pt"))}
+                {fact(pick("Title favourite", "Titelfavorit", "Favorita"), &g.favourite, percent(g.favourite.value))}
+                {fact(pick("Biggest surprise", "Grösste Überraschung", "La sorpresa"), &g.surprise, signed(g.surprise.value, 0))}
             </ul>
             {g.next.as_ref().map(|n| view! { <NextUp g=g n=n/> })}
-            <p class="center"><a class="more" href=at(&g.league, "home", "")>{let name = league(g); t!("Everything about the {name}", "Alles zur {name}", "Tutto sulla {name}")}</a></p>
-        </div></section>
+        </article>
     }
+}
+
+#[component]
+pub(super) fn Stadium() -> impl IntoView {
+    use crate::approach::{FILMS, FilmCredits};
+    let now = js_sys::Date::new_0();
+    let january = js_sys::Date::new(&now);
+    january.set_utc_month(0);
+    january.set_utc_date(1);
+    let day = ((now.get_time() - january.get_time()) / 86_400_000.).round() as usize;
+    let films: Vec<_> = FILMS.iter().filter(|f| f.ready).collect();
+    films.get(day % films.len().max(1)).map(|&film| {
+        let ground = crate::flight::venue(film.id).1;
+        let game = glances().iter().filter_map(|g| Some((g, g.home_games.get(film.id)?))).max_by_key(|(_, (date, _))| date);
+        view! {
+            <section class="stadium dark">
+                <video poster=format!("./films/{}.webp", film.id) data-film=film.id muted playsinline loop preload="none" aria-hidden="true"></video>
+                <div class="stadium-copy">
+                    <h2>{pick("Fly into the stadium", "Ins Stadion fliegen", "In volo sullo stadio")}</h2>
+                    <p>{ground}</p>
+                    {game.map(|(g, (_, slug))| view! { <a class="pill" href=at(&g.league, "match", slug)>{pick("Latest home game", "Zum letzten Heimspiel", "Ultima partita in casa")}</a> })}
+                </div>
+                <details><summary>{pick("Film credits", "Filmquellen", "Crediti del film")}</summary><FilmCredits film=film/></details>
+            </section>
+        }
+    })
 }
 
 #[component]
@@ -56,6 +79,6 @@ pub fn Overview() -> impl IntoView {
     view! {
         <super::opening::Opening/>
         <Films/>
-        {glances().iter().map(|g| view! { <League g=g/> }).collect_view()}
+        <div class="competition-grid wrap">{glances().iter().map(|g| view! { <League g=g/> }).collect_view()}</div>
     }
 }

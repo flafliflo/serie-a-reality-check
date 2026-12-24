@@ -39,6 +39,10 @@ pub fn lang_signal() -> &'static ArcRwSignal<Lang> {
 }
 
 pub fn lang() -> Lang {
+    // The tests run without a browser that could be asked.
+    if cfg!(not(target_arch = "wasm32")) {
+        return Lang::En;
+    }
     lang_signal().get_untracked()
 }
 

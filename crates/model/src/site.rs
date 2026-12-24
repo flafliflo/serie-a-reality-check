@@ -211,6 +211,9 @@ pub struct Glance {
     /// How many seasons were simulated.
     pub draws: u32,
     pub next: Option<NextGame>,
+    /// Latest completed home game per club (date and match slug).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub home_games: BTreeMap<String, (String, String)>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -231,4 +234,27 @@ pub struct NextGame {
     pub home: Place,
     pub away: Place,
     pub draw: f64,
+}
+
+pub(crate) fn latest_home_games<'a>(games: impl Iterator<Item = (&'a str, &'a str, &'a str)>) -> BTreeMap<String, (String, String)> {
+    let mut latest = BTreeMap::<String, (String, String)>::new();
+    for (home, date, slug) in games {
+        if latest.get(home).is_none_or(|game| date > game.0.as_str()) {
+            latest.insert(home.into(), (date.into(), slug.into()));
+        }
+    }
+    latest
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn latest_home_game_is_independent_of_fixture_order() {
+        let games = [("BVB", "2026-11-07", "november"), ("FCB", "2026-10-03", "munich"), ("BVB", "2026-09-12", "september")];
+        let latest = latest_home_games(games.into_iter());
+        assert_eq!(latest["BVB"].1, "november");
+        assert_eq!(latest["FCB"].1, "munich");
+    }
 }

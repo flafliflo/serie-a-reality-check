@@ -267,6 +267,11 @@ mod tests {
             let (site, _) = site_data(rules).unwrap();
             let slugs = Slugs::new(&site);
             let shown = glance(&site, &slugs).unwrap();
+            for team in &site.teams {
+                let latest = site.matches.iter().filter(|m| m.home == team.id && m.score.is_some()).max_by_key(|m| &m.date);
+                assert_eq!(shown.home_games.get(&team.id).map(|(d, s)| (d.as_str(), s.as_str())),
+                    latest.map(|m| (m.date.as_str(), slugs.of(&m.id))));
+            }
             let teams = &site.forecast.current.teams;
             assert_eq!(shown.draws, site.forecast.draws);
             assert_eq!(shown.titles.len(), teams.values().filter(|t| t.title >= 0.005).count(), "{}", rules.id);

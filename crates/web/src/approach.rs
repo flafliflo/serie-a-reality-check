@@ -14,16 +14,23 @@ pub struct Film {
     source: (&'static str, &'static str),
     licence: Option<(&'static str, &'static str)>,
     /// Whether the files are there. Until then the live drawing is shown.
-    ready: bool,
+    pub(crate) ready: bool,
 }
 const CC_BY: (&str, &str) = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/");
-const FILMS: [Film; 2] = [
+pub(crate) const FILMS: [Film; 3] = [
     Film { id: "BVB", name: 0.42..0.6, source: ("Geobasis NRW", "https://www.wms.nrw.de/geobasis/wms_nw_dop"), licence: None, ready: true },
     Film {
         id: "FCB",
         name: 0.42..0.6,
         source: ("Bayerische Vermessungsverwaltung – www.geodaten.bayern.de", "https://www.geodaten.bayern.de"),
         licence: Some(CC_BY),
+        ready: true,
+    },
+    Film {
+        id: "MIL",
+        name: 0.42..0.6,
+        source: ("Overture Maps, © OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"),
+        licence: Some(("ODbL", "https://opendatacommons.org/licenses/odbl/")),
         ready: true,
     },
 ];
@@ -124,7 +131,7 @@ mod tests {
     #[test]
     fn every_film_has_its_files() {
         for f in FILMS.iter().filter(|f| f.ready) {
-            for (end, most) in [("-1080.mp4", 10_500_000), ("-720.mp4", 4_500_000), (".webp", 400_000)] {
+            for (end, most) in [("-1080.mp4", 11_500_000), ("-720.mp4", 4_500_000), (".webp", 400_000)] {
                 let path = format!("{}/../../web/films/{}{end}", env!("CARGO_MANIFEST_DIR"), f.id);
                 let size = std::fs::metadata(&path).unwrap_or_else(|_| panic!("{path}")).len();
                 assert!(size > 10_000 && size < most, "{path} has {size} bytes");

@@ -241,3 +241,18 @@ for five of them. The heroes of the league pages do not change.
 **Libraries for the stadium films** (question of 23 December). The film stays a Blender render: three.js draws live
 in the browser like the old flight, which did not look real enough. GSAP may time what lies around the film, the name
 of the ground and the soft change to the official video, if that is better than the present CSS.
+
+## Milestone: a front page that is clear at once and impresses
+
+The user (2026-12-24): the start page should be clearer, look less modest, and nobody should have to go back after
+choosing a league. Decided:
+
+1. **First screen.** Headline and one sentence, the football of points gathers and parts by itself into one large glowing
+   world per competition. No scrolling is needed to choose. A tap flies into the world and opens the competition. The card
+   in between and its "Back" button are gone.
+2. **Fly into the ground.** One of our finished stadium films fills the screen, with a link to a game there.
+3. **Season simulation, then prediction against table.** The two scroll scenes, shorter.
+4. **The filmed shots** stay.
+5. **All leagues at a glance.** One compact card per competition in a grid, not four long sections.
+
+Apple look, little text, videos stay, what the site is comes first.

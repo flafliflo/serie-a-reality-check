@@ -1,9 +1,7 @@
-// The opening of the front page. The same points form a football, the simulated champions, the prediction
-// against the table and one world for each competition. Scrolling moves one number, `at`, from 0 to 3.
-// Words, numbers and links are ordinary elements written by the app; this file only draws and moves.
+// One particle cloud moves from the opening worlds to the two season scenes.
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, Color, Euler, Matrix4, Matrix3, PerspectiveCamera, Points, Scene,
-  ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, Vector4, WebGLRenderer, gsap, ScrollTrigger,
+  ShaderMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, Vector4, WebGLRenderer, gsap,
 } from './libraries.js';
 
 const MANY = 10000, FEW = 5000;
@@ -82,55 +80,103 @@ function crest(image) {
 const VERTEX = `
 attribute vec3 bar, flow, inkBall, inkBar, inkFlow, inkWorld; attribute vec4 world; attribute float chance;
 uniform float at, time, size, radius, span, middle, chosen, zoom, arrived;
-uniform vec4 ball; uniform mat3 turn; uniform vec3 pointer, centres[WORLDS];
+uniform float growth[WORLDS], phase; uniform vec4 ball; uniform mat3 turn; uniform vec3 centres[WORLDS];
 varying vec3 ink; varying float seen;
 float go(float from) { float x = clamp((at - from) * 1.7 - chance * .7, 0., 1.); return x * x * (3. - 2. * x); }
 void main() {
-  float one = go(0.), two = go(1.), three = go(2.);
-  // The ball makes way for the pointer and gathers from all sides at the start.
-  vec3 n = turn * position, a = ball.xyz + n * ball.w, off = a - pointer;
-  a += normalize(off + 1e-4) * exp(-dot(off.xy, off.xy) * 5.) * step(0., n.z) * .34 + n * (1. - arrived) * (2. + chance * 7.);
+  float one = go(0.), two = go(1.);
+  // The ball gathers from all sides at the start.
+  vec3 n = turn * position, a = ball.xyz + n * ball.w;
+  a += n * (1. - arrived) * (2. + chance * 7.);
   // From the predicted place to the real one.
   float t = fract(flow.x + time * .035);
   vec3 c = vec3(middle + (t - .5) * 2. * span, mix(flow.y, flow.z, smoothstep(.12, .88, t)), 0.);
   float spin = time * (.16 + .03 * world.w), co = cos(spin), si = sin(spin);
-  vec3 m = vec3(world.x * co + world.z * si, world.y, world.z * co - world.x * si), d = centres[int(world.w + .5)] + m * radius;
-  vec3 p = mix(mix(mix(a, bar, one), c, two), d, three);
-  float air = sin(3.14159 * one) + sin(3.14159 * two) + sin(3.14159 * three);
+  vec3 m = vec3(world.x * co + world.z * si, world.y, world.z * co - world.x * si), d = centres[int(world.w + .5)] + m * radius * growth[int(world.w + .5)];
+  vec3 p = (phase < .5 ? mix(a, d, one) : mix(bar, c, two));
+  if (phase < .5 && abs(chosen - world.w) < .5) {
+    p += m * zoom * zoom * (.4 + chance * 2.);
+    p.z += zoom * zoom * chance * 2.5;
+  }
+  float air = phase < .5 ? sin(3.14159 * one) : sin(3.14159 * two);
   p += air * vec3(sin(chance * 91. + time * .6), cos(chance * 57. + time * .5), sin(chance * 33.)) * vec3(.9, .7, 1.5) * (.35 + chance);
   vec3 sun = normalize(vec3(-.48, .6, .63));
-  ink = mix(mix(mix(inkBall * (.35 + .75 * max(0., dot(n, sun))), inkBar, one), inkFlow, two), inkWorld * (.45 + .7 * max(0., dot(m, sun))), three);
-  float front = mix(mix(smoothstep(-.12, .12, n.z), 1., one), mix(.1, 1., smoothstep(-.1, .15, m.z)), three);
-  float ends = mix(1., smoothstep(0., .05, t) * smoothstep(1., .95, t), two * (1. - three));
+  float diffuse = max(0., dot(m, sun));
+  vec3 lit = inkWorld * (.14 + 1.25 * diffuse) + vec3(.6) * pow(max(dot(m, normalize(sun + vec3(0.,0.,1.))), 0.), 26.);
+  ink = phase < .5 ? mix(inkBall * (.18 + diffuse * .15 + .9 * max(0.,dot(n,sun))),lit,one) : mix(inkBar,inkFlow,two);
+  float front = phase < .5 ? mix(smoothstep(-.1,.1,n.z),smoothstep(-.08,.12,m.z),one) : 1.;
+  float ends = phase < .5 ? 1. : mix(1.,smoothstep(0.,.05,t) * (1. - smoothstep(.95,1.,t)),two);
   float mine = chosen < -.5 || abs(world.w - chosen) < .5 ? 1. : 1. - zoom;
   seen = front * ends * mine * smoothstep(0., .5, arrived);
   vec4 view = modelViewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * view;
-  gl_PointSize = size * mix(mix(1.15, .82, one), 1.05, three) * (10. / -view.z);
+  gl_PointSize = size * (phase < .5 ? 1.6 : .82) * (10. / -view.z);
 }`;
 const FRAGMENT = `
 varying vec3 ink; varying float seen;
 void main() {
-  float a = smoothstep(.5, .32, length(gl_PointCoord - .5)) * seen;
+  float a = (1. - smoothstep(.32, .5, length(gl_PointCoord - .5))) * seen;
   if (a < .01) discard;
   gl_FragColor = vec4(pow(ink, vec3(.4545)), a);
 }`;
 
 /** Brings the opening to life. Gives back a function that removes everything again. */
 export function start(root) {
-  gsap.registerPlugin(ScrollTrigger);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const video = root.querySelector('.stadium video');
+  let visible = false, stopCloud;
+  function playback() {
+    if (!video || !visible || motion.matches || document.hidden) { video?.pause(); return; }
+    if (!video.hasAttribute('src')) {
+      video.muted = true;
+      // A tall screen shows too little of the planet, there the film begins in the clouds above the town.
+      if (innerHeight > innerWidth) {
+        const begin = () => { video.currentTime = 5.6; };
+        video.loop = false;
+        video.addEventListener('loadedmetadata', begin, { once: true });
+        video.addEventListener('ended', () => { begin(); playback(); });
+      }
+      video.src = './films/' + video.dataset.film + (matchMedia('(min-width:1000px)').matches ? '-1080.mp4' : '-720.mp4');
+    }
+    video.play().catch(() => {});
+  }
+  const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; playback(); });
+  if (video) observer.observe(video);
+  function configure() {
+    stopCloud?.();
+    stopCloud = null;
+    playback();
+    if (!motion.matches && root.isConnected) {
+      try { stopCloud = animate(root); } catch (error) { console.warn('Static opening', error); }
+    }
+  }
+  configure();
+  motion.addEventListener('change', configure);
+  document.addEventListener('visibilitychange', playback);
+  return () => {
+    motion.removeEventListener('change', configure);
+    document.removeEventListener('visibilitychange', playback);
+    observer.disconnect();
+    video?.pause();
+    stopCloud?.();
+  };
+}
+
+function animate(root) {
   const $ = q => root.querySelector(q), $$ = q => [...root.querySelectorAll(q)];
-  const stage = $('.journey-stage'), canvas = $('canvas'), tells = $$('.tell');
-  const champions = $$('.champions li'), actual = $$('.actual li'), worlds = $$('.worlds a'), arrivals = $$('.arrival');
-  const ahead = $('.ahead'), lists = [[$('.champions'), 1], [$('.expected'), 2], [$('.actual'), 2], [$('.worlds'), 3]].map(([el, stop]) => ({ el, stop, last: -1 }));
+  const hero = $('.world-stage'), stage = $('.journey-stage'), scenes = $('.season-scenes'), canvas = $('canvas');
+  const tells = $$('.journey-stage .tell'), champions = $$('.champions li'), actual = $$('.actual li'), worlds = $$('.worlds a');
+  if (!worlds.length || !champions.length || actual.length < 2) return;
+  const lists = [$('.champions'), $('.expected'), $('.actual')];
   const chances = champions.map(li => +li.dataset.chance), inks = champions.map(li => bright(li.dataset.colors.split(',')));
   const places = actual.map(li => [+li.dataset.then, +li.dataset.now]);
   const draws = +root.dataset.draws, comma = root.dataset.comma;
   const grouped = n => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, comma);
 
-  const gl = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const gl = new WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: 'high-performance' });
+  gl.debug.onShaderError = () => { throw new Error('Opening shader could not be linked'); };
   const scene = new Scene(), camera = new PerspectiveCamera(ANGLE, 1, .1, 60);
-  const state = { at: 0, chosen: -1 }, view = { x: 0, y: 0, z: FAR }, tilt = { x: 0, y: 0 };
+  const state = { chosen: -1 }, view = { x: 0, y: 0, z: FAR };
   const leaving = new AbortController(), { signal } = leaving;
   let width = 1, height = 1, wide = true, half = 5, count = MANY;
 
@@ -142,7 +188,7 @@ export function start(root) {
   for (let i = 0; i < MANY; i++) chance.array[i] = Math.random();
   const uniforms = Object.fromEntries(Object.entries({
     at: 0, time: 0, size: 1, radius: 1, span: 4, middle: 0, chosen: -1, zoom: 0, arrived: 0,
-    ball: new Vector4(), turn: new Matrix3(), pointer: new Vector3(99, 0, 0), centres: worlds.map(() => new Vector3()),
+    phase: 0, growth: worlds.map(() => 1), ball: new Vector4(), turn: new Matrix3(), centres: worlds.map(() => new Vector3()),
   }).map(([k, value]) => [k, { value }]));
   const centres = uniforms.centres.value;
   const material = new ShaderMaterial({ uniforms, defines: { WORLDS: worlds.length }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthTest: false, depthWrite: false });
@@ -174,7 +220,7 @@ export function start(root) {
       }
     });
     // The predicted place on the left, the real one on the right.
-    const low = height < 500, top = wide ? (low ? 1.95 : 2.35) : 1.45, step = (wide ? (low ? 4.3 : 4.8) : 3.85) / (places.length - 1);
+    const low = height < 500, small = height < 700, top = wide ? (low ? 1.95 : 2.35) : small ? 1.1 : 1.45, step = (wide ? (low ? 4.3 : 4.8) : small ? 3.5 : 3.85) / (places.length - 1);
     for (let i = 0; i < count; i++) {
       const [then, now] = places[i % places.length], up = then - now, thick = (r[i] + r[(i * 7 + 3) % count] - 1) * .05, v = Math.min(1, .35 + Math.abs(up) * .11);
       flow.setXYZ(i, r[(i * 13 + 5) % count], top - (then - 1) * step + thick, top - (now - 1) * step + thick);
@@ -182,8 +228,8 @@ export function start(root) {
       inkFlow.setXYZ(i, color.r * v, color.g * v, color.b * v);
     }
     root.style.setProperty('--step', step / (2 * REACH) * height + 'px');
-    put(lists[1].el, uniforms.middle.value - uniforms.span.value, top);
-    put(lists[2].el, uniforms.middle.value + uniforms.span.value, top);
+    put(lists[1], uniforms.middle.value - uniforms.span.value, top);
+    put(lists[2], uniforms.middle.value + uniforms.span.value, top);
     for (let i = 0; i < count; i++) {
       const g = i % worlds.length, j = Math.floor(i / worlds.length), y = 1 - 2 * (j + .5) / Math.ceil(count / worlds.length), q = Math.sqrt(Math.max(0, 1 - y * y));
       const x = Math.cos(j * GOLDEN) * q, z = Math.sin(j * GOLDEN) * q, v = leather(x, y, z) > .5 ? 1.15 : .3;
@@ -197,8 +243,8 @@ export function start(root) {
   }
 
   function size() {
-    width = stage.clientWidth;
-    height = stage.clientHeight;
+    width = hero.clientWidth;
+    height = hero.clientHeight;
     wide = width / height > .9;
     const dense = Math.min(devicePixelRatio, 2), n = worlds.length;
     gl.setPixelRatio(dense);
@@ -206,22 +252,23 @@ export function start(root) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     half = REACH * camera.aspect;
-    uniforms.size.value = dense * height / 900 * (wide ? 4.6 : 3.3) * Math.sqrt(MANY / count);
-    uniforms.ball.value.set(wide ? half * .45 : 0, wide ? -.1 : -.95, 0, wide ? Math.min(1.9, half * .46) : Math.min(1.25, half * .86));
-    uniforms.span.value = half * (wide ? .3 : .42);
-    uniforms.middle.value = half * (wide ? .33 : -.2);
-    uniforms.radius.value = wide ? Math.min(1.12, half * .6 / n) : (4.9 / n - .513) / 2; // leaves the same room for the name under each world
-    centres.forEach((c, g) => {
-      if (wide) c.set((g - (n - 1) / 2) * half * 1.86 / n, .1, 0); else c.set(0, 1.35 - g * 4.9 / n, 0);
-      put(worlds[g].parentElement, c.x, c.y - uniforms.radius.value * (wide ? 1.62 : 1.1));
-    });
+    uniforms.size.value = dense * height / 900 * (wide ? 4.6 : 4.2) * Math.sqrt(MANY / count);
+    uniforms.span.value = half * (wide ? .27 : .40);
+    uniforms.middle.value = half * (wide ? .30 : -.23);
+    const box = hero.getBoundingClientRect();
+    const orbs = worlds.map(a => a.querySelector('.orb').getBoundingClientRect());
+    uniforms.radius.value = orbs[0].width / height * REACH;
+    orbs.forEach((orb, i) => centres[i].set(((orb.left + orb.width / 2 - box.left) / width * 2 - 1) * half,
+      (1 - (orb.top + orb.height / 2 - box.top) / height * 2) * REACH, 0));
+    const midY = (centres[0].y + centres[n - 1].y) / 2;
+    uniforms.ball.value.set(0, midY, 0, Math.min(half * .60, wide ? 1.42 : 1.12));
     arrange();
   }
 
   // ---- crests that circle their world, fetched when the journey has begun
-  let moons = [], launched = false;
+  const moons = [], angles = worlds.map(() => 0);
   async function launch() {
-    const sets = worlds.map(a => a.dataset.crests.split(' '));
+    const sets = worlds.map(a => a.dataset.crests.split(' ').filter(Boolean).slice(0, 8));
     await Promise.all(sets.flatMap((set, g) => set.map(async (src, i) => {
       const image = new Image();
       image.src = src;
@@ -238,95 +285,92 @@ export function start(root) {
   function orbit(shown) {
     const r = uniforms.radius.value, k = r * .27;
     for (const m of moons) {
-      const { g, angle } = m.userData, a = angle + uniforms.time.value * .22, x = Math.cos(a), z = Math.sin(a), c = centres[g];
+      const { g, angle } = m.userData, a = angle + angles[g], x = Math.cos(a), z = Math.sin(a), c = centres[g];
       const mine = state.chosen < 0 || state.chosen === g ? 1 : 1 - uniforms.zoom.value;
-      const behind = z < 0 && Math.abs(x) * 1.5 < .98;
+      const behind = z < 0 && Math.abs(x) * 1.28 < .98;
       m.material.opacity = shown * mine * (behind ? 0 : z < 0 ? .45 : 1);
       m.visible = m.material.opacity > .01;
       m.renderOrder = z > 0 ? 2 : -1;
-      m.position.set(c.x + x * r * 1.5, c.y + z * r * .36, z * r * 1.5);
+      m.position.set(c.x + x * r * 1.28, c.y + z * r * .36, z * r * 1.5);
       m.scale.set(k, k, 1);
     }
   }
 
-  // ---- the journey
-  const journey = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: root, start: 'top top', end: 'bottom bottom', scrub: .8 } });
-  const number = $('.count'), counted = { n: 0 };
-  journey.to({}, { duration: .35 });
-  for (let i = 1; i < tells.length; i++) {
-    journey.to(tells[i - 1], { autoAlpha: 0, y: -40, duration: .3 })
-      .to(state, { at: i, duration: 1.1 }, '<')
-      .fromTo(tells[i], { autoAlpha: 0, y: 40 }, { autoAlpha: 1, y: 0, duration: .35 }, '>-.35');
-    if (i === 1) journey.to(counted, { n: draws, duration: .9, onUpdate: () => { number.textContent = grouped(counted.n); } }, '<-.55');
-    journey.to({}, { duration: i === tells.length - 1 ? .15 : .7 });
+  let intro = 0, sceneProgress = 0, inHero = true, near = true, hover = -1, timer, over = false;
+  const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+  if (back) intro = 3;
+  const spin = new Euler(.35, 0, -.25), turned = new Matrix4();
+  let times = [], shownScene = -1;
+  function updateScroll() {
+    const box = scenes.getBoundingClientRect();
+    const showHero = hero.getBoundingClientRect().bottom > 0;
+    if (showHero !== inHero) {
+      inHero = showHero;
+      (inHero ? hero : stage).prepend(canvas);
+    }
+    near = inHero || (box.top < innerHeight && box.bottom > 0);
+    sceneProgress = clamp(-box.top / Math.max(1, box.height - height));
   }
-  // Whoever comes back further down is there at once.
-  journey.scrollTrigger.refresh();
-  journey.scrollTrigger.getTween()?.progress(1);
-  ahead.addEventListener('click', () => scrollTo({ top: scrollY + root.getBoundingClientRect().bottom - innerHeight, behavior: 'smooth' }), { signal });
-
-  // ---- flying into a world
-  let since = 0;
-  function enter(g) {
-    const c = centres[g], card = arrivals[g];
-    state.chosen = uniforms.chosen.value = g;
-    since = scrollY;
-    gsap.killTweensOf([view, uniforms.zoom, ...arrivals]);
-    gsap.to(uniforms.zoom, { value: 1, duration: .9 });
-    gsap.to(view, { x: wide ? c.x + uniforms.radius.value * .85 : c.x, y: wide ? c.y : c.y - uniforms.radius.value, z: Math.max(2, uniforms.radius.value * (wide ? 3.9 : 8)), duration: 1.6, ease: 'power3.inOut' });
-    gsap.to(tells.at(-1), { autoAlpha: 0, duration: .3 });
-    gsap.fromTo(card, { autoAlpha: 0, x: wide ? 60 : 0, y: wide ? 0 : 60 }, { autoAlpha: 1, x: 0, y: 0, duration: .7, delay: .8, ease: 'power3.out', onStart: () => { card.style.visibility = 'inherit'; card.querySelector('h2').focus({ preventScroll: true }); } });
+  function reset() {
+    clearTimeout(timer);
+    intro = 3;
+    state.chosen = uniforms.chosen.value = -1;
+    gsap.killTweensOf([view, uniforms.zoom]);
+    Object.assign(view, { x: 0, y: 0, z: FAR });
+    uniforms.zoom.value = 0;
+    root.classList.remove('flying');
+    updateScroll();
   }
-  function leave(back) {
-    const g = state.chosen;
-    state.chosen = -1;
-    gsap.killTweensOf([view, uniforms.zoom, ...arrivals]);
-    gsap.to(arrivals, { autoAlpha: 0, duration: .25 });
-    gsap.to(view, { x: 0, y: 0, z: FAR, duration: 1.2, ease: 'power3.inOut' });
-    gsap.to(uniforms.zoom, { value: 0, duration: .8, delay: .3, onComplete: () => { uniforms.chosen.value = -1; } });
-    gsap.to(tells.at(-1), { autoAlpha: 1, delay: .5, duration: .4, onStart: () => { if (back) worlds[g].focus({ preventScroll: true }); } });
-  }
-  worlds.forEach((a, g) => a.addEventListener('click', e => {
-    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    enter(g);
-  }, { signal }));
-  for (const b of $$('.arrival button')) b.addEventListener('click', () => leave(true), { signal });
-  addEventListener('keydown', e => { if (e.key === 'Escape' && state.chosen >= 0) leave(true); }, { signal });
-  addEventListener('scroll', () => { if (state.chosen >= 0 && Math.abs(scrollY - since) > 80) leave(false); }, { signal, passive: true });
-
-  // ---- every picture
-  const spin = new Euler(.35, 0, -.25), turned = new Matrix4(), pointer = uniforms.pointer.value;
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
-    pointer.x = (e.clientX / width * 2 - 1) * half;
-    pointer.y = (1 - e.clientY / height * 2) * REACH;
-    gsap.to(tilt, { x: e.clientX / width - .5, y: e.clientY / height - .5, duration: 1, overwrite: true });
-  }, { signal, passive: true });
-  let near = true, times = [];
+  addEventListener('pageshow', e => { if (e.persisted) reset(); }, { signal });
+  addEventListener('scroll', updateScroll, { signal, passive: true });
+  worlds.forEach((a, g) => {
+    a.addEventListener('pointerenter', () => { hover = g; }, { signal });
+    a.addEventListener('pointerleave', () => { hover = -1; }, { signal });
+    a.addEventListener('click', e => {
+      if (e.detail === 0 || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
+      e.preventDefault();
+      if (state.chosen >= 0) return;
+      state.chosen = uniforms.chosen.value = g;
+      intro = 3;
+      const c = centres[g];
+      hero.style.setProperty('--flood', WORLDS[g]);
+      root.classList.add('flying');
+      gsap.to(view, { x: c.x, y: c.y, z: .12, duration: .83, ease: 'power2.in' });
+      gsap.to(uniforms.zoom, { value: 1, duration: .60 });
+      timer = setTimeout(() => location.assign(a.href), 890);
+    }, { signal });
+  });
   function draw(_, delta) {
-    if (!near) return;
-    const dt = Math.min(delta, 50) / 1000, { at } = state;
+    if (!near || document.hidden) return;
+    const dt = Math.min(delta, 50) / 1000;
     if (times) pace(delta);
     uniforms.time.value += dt;
-    spin.y += dt * .32;
-    uniforms.at.value = at;
+    spin.y += dt * .68;
     uniforms.turn.value.setFromMatrix4(turned.makeRotationFromEuler(spin));
-    pointer.z = uniforms.ball.value.w;
-    // The camera follows the pointer a little, but not while labels stand under the points.
-    const free = clamp(1 - at) + clamp(at - 2);
-    camera.position.set(view.x + tilt.x * .5 * free, view.y - tilt.y * .35 * free, view.z);
-    camera.lookAt(view.x, view.y, 0);
-    if (at > .4 && !launched) { launched = true; launch(); }
-    orbit(clamp((at - 2.45) / .55));
-    for (const l of lists) {
-      const shown = clamp(1 - (Math.abs(at - l.stop) - .06) * 5) * (l.stop === 3 ? (1 - uniforms.zoom.value) ** 3 : 1);
-      if (shown === l.last) continue;
-      l.last = shown;
-      l.el.style.opacity = shown;
-      l.el.style.visibility = shown > .01 ? 'visible' : 'hidden';
+    uniforms.phase.value = inHero ? 0 : 1;
+    if (inHero) {
+      intro += dt;
+      uniforms.arrived.value = clamp(intro / .48);
+      uniforms.at.value = clamp((intro - 1.48) / .88);
+      root.classList.toggle('formed', intro > 1.78);
+      const growth = uniforms.growth.value;
+      worlds.forEach((_, i) => {
+        growth[i] += ((i === hover ? 1.07 : 1) - growth[i]) * Math.min(1, dt * 8);
+        angles[i] += dt * (.2 + (growth[i] - 1) * 6);
+      });
+    } else {
+      uniforms.arrived.value = 1;
+      uniforms.at.value = 1 + clamp((sceneProgress - .36) / .27);
+      const index = Number(sceneProgress >= .5);
+      if (shownScene !== index) {
+        shownScene = index;
+        tells.forEach((el, i) => { el.hidden = i !== index; });
+        lists.forEach((el, i) => { el.hidden = Number(i > 0) !== index; });
+      }
     }
-    ahead.classList.toggle('done', at > 2.5);
+    camera.position.set(view.x, view.y, view.z);
+    camera.lookAt(view.x, view.y, 0);
+    orbit(inHero ? clamp((uniforms.at.value - .48) / .52) : 0);
     gl.render(scene, camera);
   }
   /** Half the points for a device that is clearly too slow. */
@@ -338,34 +382,36 @@ export function start(root) {
     if (middle > 26 && count === MANY) { count = FEW; size(); }
   }
 
-  const resized = new ResizeObserver(() => { if (stage.clientWidth !== width || stage.clientHeight !== height) { size(); ScrollTrigger.refresh(); } });
-  const watched = new IntersectionObserver(([e]) => { near = e.isIntersecting; });
-  let over = false;
+  const resized = new ResizeObserver(() => { size(); updateScroll(); });
   function stop() {
     if (over) return;
     over = true;
+    clearTimeout(timer);
     leaving.abort();
     resized.disconnect();
-    watched.disconnect();
     gsap.ticker.remove(draw);
-    gsap.killTweensOf([state, view, tilt, uniforms.zoom, uniforms.arrived, ...tells, ...arrivals]);
-    journey.scrollTrigger?.kill();
-    journey.kill();
-    gsap.set([...tells, ...arrivals, ...lists.map(l => l.el), ...champions, ...worlds.map(a => a.parentElement)], { clearProps: 'all' });
-    number.textContent = grouped(draws);
+    gsap.killTweensOf([view, uniforms.zoom]);
+    root.classList.remove('playing', 'formed', 'flying');
+    hero.prepend(canvas);
+    for (const el of [...tells, ...lists, ...champions]) { el.hidden = false; el.style.removeProperty('transform'); }
     for (const m of moons) { m.material.map.dispose(); m.material.dispose(); }
-    moons = [];
     geometry.dispose();
     material.dispose();
     gl.dispose();
     gl.forceContextLoss();
+    if (root.isConnected) root.dispatchEvent(new Event('still', { bubbles: true }));
   }
-  // Without a picture the texts stand below each other, as for readers who asked for less motion.
-  canvas.addEventListener('webglcontextlost', () => { if (!over) { stop(); root.dispatchEvent(new Event('still')); } }, { signal });
-  size();
-  resized.observe(stage);
-  watched.observe(stage);
-  gsap.ticker.add(draw);
-  gsap.to(uniforms.arrived, { value: 1, duration: 2.4, ease: 'expo.out', delay: .1 });
+  canvas.addEventListener('webglcontextlost', stop, { signal });
+  try {
+    root.classList.add('playing');
+    root.dispatchEvent(new Event('moving', { bubbles: true }));
+    size();
+    updateScroll();
+    draw(0, 16);
+    resized.observe(hero);
+    resized.observe($('.worlds'));
+    launch();
+    gsap.ticker.add(draw);
+  } catch (error) { stop(); throw error; }
   return stop;
 }

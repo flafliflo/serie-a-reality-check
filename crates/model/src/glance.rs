@@ -116,6 +116,7 @@ pub fn glance(site: &Site, slugs: &Slugs) -> Option<Glance> {
         titles: by_title(site).into_iter().map(|id| (id.to_string(), site.forecast.current.teams[id].title)).filter(|t| t.1 >= 0.005).collect(),
         draws: site.forecast.draws,
         next,
+        home_games: crate::site::latest_home_games(site.matches.iter().filter(|m| m.score.is_some()).map(|m| (m.home.as_str(), m.date.as_str(), slugs.of(&m.id)))),
     })
 }
 
