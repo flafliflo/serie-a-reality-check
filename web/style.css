@@ -25,6 +25,14 @@
   font-optical-sizing:auto;
   -webkit-text-size-adjust:100%;
 }
+/* Only the Champions League wears its own colours. Better and worse than expected stay blue and orange everywhere. */
+:root:has(link[rel=canonical][href*="/champions-league/"]),#crest-stage:has(.cup-top){
+  --surface:light-dark(#f0f2fc,#14152b);
+  --button:#0232ff;
+  --link:light-dark(#0232ff,#5cb8ff);
+  --mark:#00eeff;
+  --head:#12122f;
+}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 @media (max-width:1068px){:root{--gap:120px;--big:64px;--title:40px;--card:24px}}
@@ -89,11 +97,11 @@ a.tile:hover{background:var(--fill)}
 .skip:focus{left:16px}
 /* All competitions, above the menu. It scrolls away, the menu stays. */
 .leagues{background:var(--surface);font-size:13px;line-height:1.3;letter-spacing:-.01em}
-.leagues.dark{background:#161617}
+.leagues.dark{background:var(--head,#161617)}
 .leagues .wrap{display:flex;gap:28px;overflow-x:auto;scrollbar-width:none}
 .leagues a{flex:none;display:flex;align-items:center;min-height:44px;color:var(--soft);white-space:nowrap;border-block:2px solid transparent;transition:color .2s}
 .leagues a:hover{color:var(--text)}
-.leagues a[aria-current]{color:var(--text);font-weight:600;border-bottom-color:currentColor}
+.leagues a[aria-current]{color:var(--text);font-weight:600;border-bottom-color:var(--mark,currentColor)}
 .site{position:sticky;top:0;z-index:50;background:var(--glass);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);font-size:14px;color:var(--text)}
 .site.over{color-scheme:dark}
 .site .wrap{display:flex;align-items:center;gap:20px;height:var(--nav)}
@@ -110,7 +118,7 @@ a.tile:hover{background:var(--fill)}
 .tabbar,.more-pages{display:none}
 /* A phone has the main pages at the bottom, within reach of the thumb. */
 @media (max-width:833px){
-  :root:has(.tabbar){--bar:calc(54px + env(safe-area-inset-bottom))}
+  :root:has(.tabbar),#crest-stage{--bar:calc(54px + env(safe-area-inset-bottom))}
   .site .wrap{gap:10px}
   .site nav{display:none}
   .tabbar{position:fixed;inset:auto 0 0;z-index:60;display:flex;height:var(--bar);padding:0 max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left));background:var(--glass);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
@@ -244,7 +252,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .flying.formed .orb{background:transparent;box-shadow:none}.journey.flying .worlds strong{opacity:0!important}
 .flying .first{opacity:0;transition:opacity .25s}
 /* The top of the next page, drawn over the front page. It stays through the page change. */
-@property --sky{syntax:"<color>";inherits:true;initial-value:#0a2a6b}
+@property --sky{syntax:"<color>";inherits:true;initial-value:#0a0a75}
 /* The scrollbar keeps its place, so nothing jumps sideways. */
 html:has(#crest-stage){overflow-y:scroll}
 #boot:target{background:#000}
@@ -375,6 +383,10 @@ html:has(#crest-stage){overflow-y:scroll}
   .intro .what{display:none}
   .order{margin-block:6px}
   .order p{margin-bottom:10px}
+}
+@media (max-height:400px) and (max-width:834px) and (min-aspect-ratio:1/1){
+  .order p{display:none}
+  .intro{gap:6px;padding-bottom:20px}
 }
 @media (max-width:834px) and (min-height:501px),(max-aspect-ratio:1/1){
   .hero{min-height:min(100svh - var(--bar),760px);grid-template:1fr auto auto 1fr/minmax(0,1fr)}
