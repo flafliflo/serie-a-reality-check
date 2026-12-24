@@ -8,13 +8,18 @@ use crate::t;
 use leptos::prelude::*;
 use std::sync::OnceLock;
 
-// Clubs with a logo file in `web/logos`, found when the site is built.
+// Clubs with a crest in `web/crests`, found when the site is built.
 include!(concat!(env!("OUT_DIR"), "/logos.rs"));
+
+/// Address of a club's crest. The small one is sharp up to about 60 pixels, also on a phone.
+pub fn crest(id: &str, large: bool) -> Option<String> {
+    LOGOS.contains(&id).then(|| format!("./crests/{id}{}.webp", if large { "" } else { "-s" }))
+}
 
 /// The club's logo. Without a file for it the place stays empty.
 #[component]
-pub fn Crest(#[prop(into)] id: String) -> impl IntoView {
-    let logo = LOGOS.iter().find(|l| l.0 == id).map(|(_, file)| view! { <img src=format!("./logos/{file}") alt="" loading="lazy" decoding="async"/> });
+pub fn Crest(#[prop(into)] id: String, #[prop(optional)] large: bool) -> impl IntoView {
+    let logo = crest(&id, large).map(|file| view! { <img src=file alt="" loading="lazy" decoding="async"/> });
     view! { <span class="crest" aria-hidden="true">{logo}</span> }
 }
 

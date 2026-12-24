@@ -1,6 +1,9 @@
 @font-face{font-family:"Inter Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(./fonts/inter-latin-ext-opsz-normal.woff2) format("woff2-variations");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @font-face{font-family:"Inter Variable";font-style:normal;font-display:swap;font-weight:100 900;src:url(./fonts/inter-latin-opsz-normal.woff2) format("woff2-variations");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
+/* The same widths and heights as Inter, so that no line moves when Inter arrives. */
+@font-face{font-family:"Inter Fallback";src:local("Arial"),local("Roboto"),local("Liberation Sans");size-adjust:107.1%;ascent-override:90.4%;descent-override:22.5%;line-gap-override:0%}
+
 /* Every colour names its light and dark value. A section with class "dark" flips all of them at once. */
 :root{--bar:0px;
   color-scheme:light dark;
@@ -21,7 +24,7 @@
   --nav:48px;
   --gap:144px;
   --big:80px; --title:48px; --card:28px;
-  font-family:-apple-system,BlinkMacSystemFont,"Inter Variable","Segoe UI",Roboto,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"Inter Variable","Inter Fallback","Segoe UI",Roboto,sans-serif;
   font-optical-sizing:auto;
   -webkit-text-size-adjust:100%;
 }
@@ -88,9 +91,9 @@ td small{white-space:nowrap}
 a.tile{transition:background .3s var(--ease)}
 a.tile:hover{background:var(--fill)}
 
-#boot{position:fixed;inset:0;z-index:100;background:var(--page);display:grid;place-content:center;justify-items:center;gap:18px;color:var(--soft)}
-#boot i{width:36px;height:36px;border-radius:50%;border:3px solid var(--fill);border-top-color:var(--button);animation:turn .9s linear infinite}
-@keyframes turn{to{transform:rotate(1turn)}}
+/* The page can be read while the app loads; a line at the top says that more is coming. */
+#boot{position:fixed;inset:0 0 auto;z-index:99;height:3px;background:var(--button);pointer-events:none;transform-origin:0 0;animation:leaving 9s cubic-bezier(.1,.7,.2,1) both}
+#boot.failed{height:auto;padding:12px 6.25%;color:#fff;text-align:center;font-size:15px;animation:none}
 
 /* Navigation */
 .skip{position:absolute;left:-999px;top:8px;z-index:99;background:var(--button);color:#fff;padding:8px 16px;border-radius:980px}
@@ -153,10 +156,16 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .tab>h2:first-child{margin-top:0}
 .opening h1 a:hover{color:var(--link)}
 
-/* The text of the builder, seen only without the app */
-#text{padding-block:48px}
-#text>*+*{margin-top:20px}
-#text a{color:var(--link)}
+/* The page of the builder, seen until the app runs */
+#text .prose{padding-block:40px var(--gap)}
+#text .prose>*+*{margin-top:24px}
+#text .prose>h2{margin-top:48px;font-size:28px}
+#text .prose a{display:inline-block;padding-block:10px;margin-block:-10px;color:var(--link)}
+#text .prose li{padding-block:10px;border-top:1px solid var(--line)}
+#text .theme{pointer-events:none}
+#text .static-balls .orb{animation:appear .6s 1.500s both}
+@keyframes appear{from{opacity:0}}
+.under{margin-top:calc(var(--nav)*-1);padding-top:var(--nav)}
 
 @media(max-aspect-ratio:9/10) and (max-height:700px){.world-stage{padding-block:calc(var(--nav) + 12px) 8px}.first h1{font-size:36px}.orb{width:min(35vw,18svh)}.worlds{gap:1.5svh 0}.worlds a{gap:8px;padding:4px 0}}
 /* Competition summaries */
@@ -185,7 +194,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .crest{display:inline-grid;grid-template:100%/100%;place-items:center;width:28px;height:28px;flex:none}
 .crest img{width:100%;height:100%;object-fit:contain}
 /* Two logos are drawn in one dark colour and need help on black. */
-.crest img[src*="/NAP."]{background:#fff;border-radius:50%}
+.crest img[src*="/NAP."]{background:radial-gradient(circle closest-side,#fff 97%,#fff0)}
 :root[data-theme=dark] .crest img[src*="/JUV."],.dark .crest img[src*="/JUV."]{filter:invert(1)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .crest img[src*="/JUV."]{filter:invert(1)}}
 .club{display:inline-flex;align-items:center;gap:12px;vertical-align:middle}
@@ -255,8 +264,6 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 @property --sky{syntax:"<color>";inherits:true;initial-value:#0a0a75}
 /* The scrollbar keeps its place, so nothing jumps sideways. */
 html:has(#crest-stage){overflow-y:scroll}
-#boot:target{background:#000}
-#boot:target>*{visibility:hidden}
 #crest-stage{position:fixed;inset:0;z-index:101;overflow:clip;pointer-events:none;color:#f5f5f7;background:#000}
 #crest-stage.open,#crest-stage.open :is(.hero,.intro,.cup-top){background:none}
 #crest-stage .hero-foot,#crest-stage .n{transition:none}
@@ -386,10 +393,19 @@ html:has(#crest-stage){overflow-y:scroll}
 }
 @media (max-height:400px) and (max-width:834px) and (min-aspect-ratio:1/1){
   .order p{display:none}
-  .intro{gap:6px;padding-bottom:20px}
+  .intro{gap:6px;padding-block:calc(var(--nav) + 4px) 8px}
+  .order{margin-block:2px}
+}
+/* With the bar at the bottom, the row of competitions counts too. Pause keeps its corner, the links the middle. */
+@media (max-height:500px) and (max-width:833px) and (min-aspect-ratio:1/1){
+  .hero{--seen:calc(100svh - var(--bar) - 44px);min-height:var(--seen)}
+  .intro{inset:0 0 auto;height:var(--seen)}
+  .telling .hero-foot{position:absolute;top:calc(var(--seen) - 52px);left:6.25%;padding:0}
+  .telling .scenes{padding:0}
+  .telling .scenes .dot{display:none}
 }
 @media (max-width:834px) and (min-height:501px),(max-aspect-ratio:1/1){
-  .hero{min-height:min(100svh - var(--bar),760px);grid-template:1fr auto auto 1fr/minmax(0,1fr)}
+  .hero{min-height:min(100svh - var(--bar) - 44px,760px);grid-template:1fr auto auto 1fr/minmax(0,1fr)}
   .hero-text{order:0;align-self:end;padding-top:calc(var(--nav) + 48px);padding-bottom:32px}
   .hero.odds:not(.net) .hero-text{opacity:1}
   .intro h1{font-size:clamp(40px,11vw,72px)}
@@ -469,7 +485,30 @@ canvas{display:block;width:100%;height:100%}
 .film figcaption a{color:var(--link)}
 .film iframe{display:block;width:100%;aspect-ratio:16/10;border:0;border-radius:20px;background:#000}
 
+/* The table of today */
+.standings{padding-bottom:72px}
+.standings caption{caption-side:bottom;padding-top:16px;font-size:14px;color:var(--soft);text-align:left}
+.standings abbr{text-decoration:none}
+.standings tbody th{font-weight:600;padding-block:0}
+.standings .club{min-height:44px}
+.standings tr:hover td,.standings tr:hover th{background:color-mix(in srgb,var(--surface) 60%,transparent)}
+@media (max-width:734px){
+  .standings{width:92%;padding-bottom:48px}
+  .standings table{table-layout:fixed}
+  .standings .wide{display:none}
+  .standings :is(th,td){padding-inline:4px}
+  .standings th:first-child{width:28px}
+  .standings th:nth-child(n+3){width:40px}
+  .standings .club{display:flex;gap:9px;min-width:0}
+  .standings .crest{width:24px;height:24px}
+  .standings .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (max-width:374px){.standings :is(th,td):nth-child(3){display:none}.standings .club{gap:7px;font-size:16px}}
+
 /* Season replay */
+.playback{display:flex;align-items:center;gap:9px;min-height:44px;margin-block:-8px;padding:0 18px 0 15px;border-radius:980px;background:var(--fill);font-size:14px;font-weight:600}
+.playback svg{width:13px;height:13px;fill:currentColor}
+@media (max-width:734px){.playback{padding:0;width:44px;justify-content:center}.playback span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
 .replay{height:calc(100svh + var(--days)*11svh);background:var(--surface)}
 .pin{position:sticky;top:var(--nav);height:calc(100svh - var(--nav) - var(--bar));display:grid;align-items:center;overflow:clip}
 .pin header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;margin-bottom:14px}

@@ -3,7 +3,7 @@ use super::overview::{club, league};
 use crate::data::glances;
 use crate::fmt::{num, percent};
 use crate::i18n::pick;
-use crate::parts::{Crest, LOGOS};
+use crate::parts::{Crest, crest};
 use crate::router::at;
 use crate::t;
 use leptos::{html, prelude::*};
@@ -79,7 +79,7 @@ pub fn Opening() -> impl IntoView {
             <ul class="worlds">{glances().iter().map(|g| {
                 let hollow = g.league == model::cup::ID;
                 let ids: Vec<_> = if hollow { g.titles.iter().take(12).map(|(id, _)| id).collect() } else { g.clubs.iter().map(|p| &p.id).collect() };
-                let crests = ids.iter().map(|id| LOGOS.iter().find(|l| l.0 == id.as_str()).map_or_else(|| "-".into(), |l| format!("./logos/{}", l.1))).collect::<Vec<_>>().join(" ");
+                let crests = ids.iter().map(|id| crest(id, false).unwrap_or_else(|| "-".into())).collect::<Vec<_>>().join(" ");
 
                 view! { <li><a href=at(&g.league, "home", "") data-league=g.league.clone() data-hollow=hollow.then_some("") data-crests=crests><i class="orb" style=format!("--still:url('./balls/{}-still.webp')", g.league) aria-hidden="true"></i><strong>{league(g)}</strong></a></li> }
             }).collect_view()}</ul>

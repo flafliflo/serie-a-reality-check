@@ -1,10 +1,10 @@
 // Keeps the files that rarely change. GitHub Pages lets browsers keep everything for only ten minutes.
 // To start afresh, raise the number: the old store is deleted.
-const STORE = 'calciometro-1';
+const STORE = 'calciometro-2';
 const base = new URL(self.registration.scope).pathname;
 // The hash in the name changes with the content, so these never get old.
 const HASHED = /^(.+)-[0-9a-f]{16}\.(js|wasm|css|json)$/;
-const STEADY = /^(fonts\/|logos\/|favicon\.svg$)/;
+const STEADY = /^(fonts\/|crests\/|favicon\.svg$)/;
 
 const name = url => url.origin === location.origin && url.pathname.startsWith(base) && !url.search ? url.pathname.slice(base.length) : '';
 

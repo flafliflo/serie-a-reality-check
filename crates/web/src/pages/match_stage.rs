@@ -116,9 +116,9 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                 <div class="flight-intro">
                     <p>{day(&m.date)}</p>
                     <div class="flight-pair">
-                        <span><Crest id=m.home.clone()/>{name(&m.home)}</span>
+                        <span><Crest id=m.home.clone() large=true/>{name(&m.home)}</span>
                         <strong>{let score = score.clone(); move || score.clone().or_else(|| crate::live::state(m)?.score.map(|(x, y)| format!("{x} – {y}"))).unwrap_or_else(||"–".into())}</strong>
-                        <span><Crest id=m.away.clone()/>{name(&m.away)}</span>
+                        <span><Crest id=m.away.clone() large=true/>{name(&m.away)}</span>
                     </div>
                     <Show when=move ||phase.get()==Phase::Idle>
                         <button class="pill" type="button" on:click=move |_|if still{finish.run(false)}else{phase.set(Phase::Flying)}>{button}</button>

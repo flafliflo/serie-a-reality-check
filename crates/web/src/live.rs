@@ -180,7 +180,7 @@ pub fn LiveNow(m: &'static SiteMatch) -> impl IntoView {
         let figures = g.figures.clone();
         view! { <section class="wrap opening live-now"><div class="narrow">
             <p class:live-on=g.phase.playing()><b>{status(&g)}</b><small>{live().get().map(|l| stamp(&l))}</small></p>
-            <p class="live-score"><Crest id=m.home.clone()/><span class="sr">{name(&m.home)}</span><b>{format!("{x} \u{2013} {y}")}</b><span class="sr">{name(&m.away)}</span><Crest id=m.away.clone()/></p>
+            <p class="live-score"><Crest id=m.home.clone() large=true/><span class="sr">{name(&m.home)}</span><b>{format!("{x} \u{2013} {y}")}</b><span class="sr">{name(&m.away)}</span><Crest id=m.away.clone() large=true/></p>
             {if figures.is_empty() {
                 view! { <p class="fine center">{pick("Statistics follow during the first half.", "Statistiken folgen im Lauf der ersten Halbzeit.", "Le statistiche arrivano durante il primo tempo.")}</p> }.into_any()
             } else {

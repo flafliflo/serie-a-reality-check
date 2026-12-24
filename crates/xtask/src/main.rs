@@ -128,6 +128,8 @@ fn build(quick: bool) -> Result<()> {
         fs::remove_dir_all(dist)?;
     }
     copy(Path::new("web"), dist)?;
+    // The site loads the small crests made from them.
+    fs::remove_dir_all(dist.join("logos"))?;
     let store = |name: &str, ext: &str, bytes: &[u8]| -> Result<String> {
         let file = format!("{name}-{}.{ext}", hash(bytes));
         fs::write(dist.join(&file), bytes)?;
@@ -179,7 +181,7 @@ fn build(quick: bool) -> Result<()> {
     let all = pages::all(&leagues, cup.as_ref());
     let write = |page: &pages::Page| -> std::io::Result<()> {
         let preload = files.get(&page.league).and_then(|f| f.get("season")).map(|f| format!("<link rel=\"preload\" href=\"{f}\" as=\"fetch\" crossorigin>\n")).unwrap_or_default();
-        let html = template.replace("{{lang}}", LANGUAGES[page.lang]).replace("{{head}}", &format!("{}{preload}", page.head())).replace("{{text}}", &page.text);
+        let html = pages::notes(page.lang).iter().fold(template.replace("{{lang}}", LANGUAGES[page.lang]), |t, (mark, words)| t.replace(mark, words)).replace("{{head}}", &format!("{}{preload}", page.head())).replace("{{text}}", &page.text);
         let file = dist.join(page.file());
         fs::create_dir_all(file.parent().unwrap_or(dist))?;
         fs::write(file, html)
@@ -229,7 +231,7 @@ fn serve() -> Result<()> {
             let body = (!path.is_empty()).then(|| fs::read(Path::new("dist").join(&path)).ok()).flatten();
             let kind = match path.rsplit('.').next() {
                 Some("html") => "text/html; charset=utf-8", Some("js") => "text/javascript", Some("css") => "text/css", Some("wasm") => "application/wasm",
-                Some("json") => "application/json", Some("svg") => "image/svg+xml", Some("png") => "image/png", Some("jpg") => "image/jpeg", Some("woff2") => "font/woff2", Some("mp4") => "video/mp4", _ => "application/octet-stream",
+                Some("json") => "application/json", Some("svg") => "image/svg+xml", Some("png") => "image/png", Some("webp") => "image/webp", Some("webmanifest") => "application/manifest+json", Some("jpg") => "image/jpeg", Some("woff2") => "font/woff2", Some("mp4") => "video/mp4", _ => "application/octet-stream",
             };
             let kind = if body.is_none() { "text/html; charset=utf-8" } else { kind };
             // Browsers ask for parts of a video to be able to jump in it.
@@ -282,6 +284,22 @@ mod tests {
             let mut places: Vec<_> = shown.clubs.iter().map(|c| c.value as usize).collect();
             places.sort_unstable();
             assert!(places.into_iter().eq(1..=rules.clubs), "{}", rules.id);
+        }
+    }
+
+    /// Every game counts once for both clubs, whatever column one looks at.
+    #[test]
+    fn the_columns_of_the_table_agree() {
+        std::env::set_current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+        for rules in LEAGUES {
+            let (site, _) = site_data(rules).unwrap();
+            let rows = model::glance::table(&site, site.forecast.matchday);
+            for r in &rows {
+                let played = site.matches.iter().filter(|m| m.score.is_some() && m.matchday <= site.forecast.matchday && (m.home == r.id || m.away == r.id)).count();
+                assert_eq!((r.played() as usize, 3 * r.wins + r.draws), (played, r.points), "{}", r.id);
+            }
+            let sum = |f: fn(&model::glance::Row) -> u32| rows.iter().map(f).sum::<u32>();
+            assert!(sum(|r| r.wins) == sum(|r| r.losses) && sum(|r| r.gf) == sum(|r| r.ga) && sum(|r| r.wins) > 0, "{}", rules.id);
         }
     }
 

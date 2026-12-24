@@ -197,6 +197,9 @@ pub struct PlayerCheck {
 pub struct Glance {
     pub league: String,
     pub season: String,
+    /// When the data last changed: a time in UTC, or only the day of the latest result.
+    #[serde(default)]
+    pub updated: String,
     pub matchday: usize,
     /// All clubs in the order predicted before the season. The value is their place today.
     pub clubs: Vec<Place>,

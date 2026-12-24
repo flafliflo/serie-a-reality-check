@@ -12,11 +12,15 @@ opt-level = 1
 
 [profile.web]
 inherits = "release"
-opt-level = "s"
+opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The season is also simulated in the browser.
+[profile.web.package.model]
+opt-level = 3
 
 [profile.quick]
 inherits = "dev"

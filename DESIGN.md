@@ -30,7 +30,7 @@ Phones get their own arrangement, not a shrunken desktop. Details wait behind ta
 
 - **Opening:** first one sentence on what the site is, while the crests move from the predicted table to the real one. After about eight seconds, four filmed shots. Each stops at the kick, draws the angle, shows the odds and plays on in slow motion.
 - **The big game:** the two crests run into each other, around a photo of an old meeting where a free one exists. On the start page scrolling drives it.
-- **Season:** scrolling plays the table matchday by matchday.
+- **Season:** today's table stands first. Below it, scrolling or one button plays it matchday by matchday.
 - **Goal replays:** a small night-time pitch, drawn on a canvas.
 - Everything else answers an action. `prefers-reduced-motion` gives still pictures and instant states.
 

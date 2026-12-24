@@ -3,6 +3,7 @@ use crate::address::Slugs;
 use crate::rules::{self, Rules};
 use crate::site::{Glance, NextGame, Place, Site, SiteMatch};
 use crate::types::Fixture;
+use std::cmp::Ordering;
 
 const DERBIES: [(&str, &str, &str); 17] = [
     ("INT", "MIL", "Derby della Madonnina"), ("LAZ", "ROM", "Derby della Capitale"), ("JUV", "TOR", "Derby della Mole"),
@@ -24,18 +25,28 @@ pub fn derby(m: &SiteMatch) -> Option<&'static str> {
 pub struct Row<'a> {
     pub id: &'a str,
     pub points: u32,
+    pub wins: u32,
+    pub draws: u32,
+    pub losses: u32,
     pub gf: u32,
     pub ga: u32,
 }
 
+impl Row<'_> {
+    pub fn played(&self) -> u32 {
+        self.wins + self.draws + self.losses
+    }
+}
+
 /// Order by points, goal difference and goals scored.
 pub fn table(site: &Site, matchday: usize) -> Vec<Row<'_>> {
-    let mut rows: Vec<Row> = site.teams.iter().map(|t| Row { id: &t.id, points: 0, gf: 0, ga: 0 }).collect();
+    let mut rows: Vec<Row> = site.teams.iter().map(|t| Row { id: &t.id, points: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0 }).collect();
     for m in site.matches.iter().filter(|m| m.matchday <= matchday) {
         let Some((x, y)) = m.score else { continue };
         for (id, f, a) in [(&m.home, x, y), (&m.away, y, x)] {
             let r = rows.iter_mut().find(|r| r.id == id).expect("a club of the season");
             r.points += u32::from(crate::sim::win_points(f, a));
+            *match f.cmp(&a) { Ordering::Greater => &mut r.wins, Ordering::Equal => &mut r.draws, Ordering::Less => &mut r.losses } += 1;
             r.gf += u32::from(f);
             r.ga += u32::from(a);
         }
@@ -108,6 +119,7 @@ pub fn glance(site: &Site, slugs: &Slugs) -> Option<Glance> {
     Some(Glance {
         league: site.competition.clone(),
         season: site.season.clone(),
+        updated: site.updated.clone(),
         matchday: site.forecast.matchday,
         clubs: predicted(site).into_iter().filter_map(|id| place(id, 1. + now.iter().position(|r| r.id == id)? as f64)).collect(),
         leader: place(now.first()?.id, now.first()?.points.into())?,

@@ -109,9 +109,9 @@ pub fn DuelBoard(
     };
     view! {
         <div class="duel">
-            <div class="versus"><Crest id=who.get_untracked().team.clone()/>
+            <div class="versus"><Crest id=who.get_untracked().team.clone() large=true/>
                 <p class="huge">{move || if matches!(m.get().outcome, Outcome::Unknown) { view! { "\u{2013}" }.into_any() } else { view! { <Rolling value=Signal::derive(move || m.get().chance)/> }.into_any() }}</p>
-                {move || view! { <Crest id=against.get()/> }}</div>
+                {move || view! { <Crest id=against.get() large=true/> }}</div>
             <p class="lead center" aria-live="polite">{sentence}<br/>{move || { let r = name(against.get()); if venue.get() == "home" { t!("at home to {r}", "zu Hause gegen {r}", "in casa contro {r}") } else { t!("away at {r}", "auswärts gegen {r}", "in trasferta contro {r}") } }}</p>
             <Choice label=pick("Venue", "Spielort", "Campo") options=vec![("home", pick("Home", "Zu Hause", "In casa")), ("away", pick("Away", "Auswärts", "In trasferta"))] value=venue on_pick=move |v| { venue.set(v); share(); }/>
             <p class="fine center">{detail}</p>

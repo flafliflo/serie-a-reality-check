@@ -154,7 +154,7 @@ impl Cup {
         let (leader, surprise) = (self.clubs.first()?, self.surprise()?);
         Some(Glance {
             league: ID.into(),
-            season: self.season.clone(),
+            updated: self.updated.clone(), season: self.season.clone(),
             matchday: self.matchday(),
             clubs: clubs.into_iter().map(|c| place(c, self.place(&c.id) as f64)).collect(),
             leader: place(leader, leader.points.into()),

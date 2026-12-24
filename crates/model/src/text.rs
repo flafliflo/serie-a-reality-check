@@ -61,6 +61,17 @@ pub fn day(iso: &str, lang: usize) -> String {
     format!("{}{} {month}", part(8..10), if lang == 1 { "." } else { "" })
 }
 
+/// The drawing on a tab, in the lines of a 24 by 24 grid.
+pub fn icon(id: &str) -> &'static str {
+    match id {
+        "season" => "M4 6h16M4 12h11M4 18h7",
+        "matches" => "M4 6.500h16v13H4zM4 10.500h16M8.500 4v4M15.500 4v4",
+        "forecast" => "M4 17l5-5 4 3 7-8M15.500 7H20v4.500",
+        "players" => "M12 11.500a3.750 3.750 0 1 0 0-7.500 3.750 3.750 0 0 0 0 7.500zM4.500 20c.6-3.700 3.600-5.500 7.500-5.500s6.900 1.800 7.500 5.500",
+        _ => "M5.500 12h.01M12 12h.01M18.500 12h.01",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

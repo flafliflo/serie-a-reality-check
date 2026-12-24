@@ -1,14 +1,56 @@
 use crate::analysis::by_performance;
 use crate::browser::flip;
-use crate::data::{by_diff, diff, name, perf, rank_now};
+use crate::data::{by_diff, diff, diff_at, latest, name, perf, rank_now, table};
 use crate::fmt::{num, place, signed, tone};
 use crate::i18n::pick;
-use crate::parts::{Choice, Crest};
+use crate::parts::{Choice, ClubLink, Crest, Diff};
 use crate::replay::Replay;
 use crate::router::href;
 use crate::t;
 use leptos::html::Ul;
 use leptos::prelude::*;
+
+/// The table of today, in the usual columns and next to the prediction.
+#[component]
+fn Standings() -> impl IntoView {
+    let k = latest();
+    // Short heading and what it stands for. A phone has no room for the ones marked "wide".
+    let heads = [
+        ("", pick("Pl", "Sp", "G"), pick("Played", "Spiele", "Giocate")),
+        ("wide", pick("W", "S", "V"), pick("Won", "Siege", "Vinte")),
+        ("wide", pick("D", "U", "N"), pick("Drawn", "Unentschieden", "Pareggiate")),
+        ("wide", pick("L", "N", "P"), pick("Lost", "Niederlagen", "Perse")),
+        ("wide", pick("Goals", "Tore", "Gol"), pick("Goals", "Tore", "Gol")),
+        ("", pick("GD", "TD", "DR"), pick("Goal difference", "Tordifferenz", "Differenza reti")),
+        ("", pick("Pts", "Pkt.", "Pt"), pick("Points", "Punkte", "Punti")),
+        ("", "+/\u{2212}", pick("Points against the prediction", "Punkte zur Prognose", "Punti rispetto alla previsione")),
+    ];
+    let rows = table(k).iter().enumerate().map(|(i, r)| view! {
+        <tr>
+            <td class="num soft">{i + 1}</td>
+            <th scope="row"><ClubLink id=r.id/></th>
+            <td class="num">{r.played()}</td>
+            <td class="num wide">{r.wins}</td><td class="num wide">{r.draws}</td><td class="num wide">{r.losses}</td>
+            <td class="num wide">{r.gf}":"{r.ga}</td>
+            <td class="num">{signed(f64::from(r.gf) - f64::from(r.ga), 0)}</td>
+            <td class="num strong">{r.points}</td>
+            <td class="num"><Diff value=diff_at(r.id, k) digits=0/></td>
+        </tr>
+    }).collect_view();
+    view! {
+        <section class="wrap narrow standings">
+            <table>
+                <caption>{t!("After {k} matchdays. The last column: points against the prediction.", "Nach {k} Spieltagen. Letzte Spalte: Punkte zur Prognose.", "Dopo {k} giornate. Ultima colonna: punti rispetto alla previsione.")}</caption>
+                <thead><tr>
+                    <th scope="col" class="num"><span class="sr">{pick("Place", "Platz", "Posizione")}</span></th>
+                    <th scope="col">{pick("Club", "Klub", "Club")}</th>
+                    {heads.map(|(class, short, full)| view! { <th scope="col" class=format!("num {class}")><abbr title=full aria-hidden="true">{short}</abbr><span class="sr">{full}</span></th> }).collect_view()}
+                </tr></thead>
+                <tbody>{rows}</tbody>
+            </table>
+        </section>
+    }
+}
 
 /// Clubs or players furthest from their prediction, as bars to both sides.
 #[component]
@@ -67,6 +109,7 @@ pub fn SeasonPage() -> impl IntoView {
             <h1 tabindex="-1">{pick("The season against the prediction.", "Die Saison gegen die Prognose.", "La stagione contro la previsione.")}</h1>
             <p class="lead">{t!("In August we had {club} in place {then}. Now they are {today}.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub {today}.", "Ad agosto davamo {club} al {then}º posto. Ora è {today}.")}</p>
         </header>
+        <Standings/>
         <Replay/>
         <Surprises/>
     }

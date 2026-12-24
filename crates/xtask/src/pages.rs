@@ -76,6 +76,8 @@ macro_rules! say {
 }
 
 mod cup;
+mod first;
+pub use first::notes;
 
 fn percent(p: f64) -> String {
     match p { p if p < 0.005 => "<1%".into(), p if p > 0.995 => ">99%".into(), p => format!("{:.0}%", (p * 100.).round()) }
@@ -140,7 +142,6 @@ impl Writer<'_> {
     fn page(&self, page: &str, id: &str, title: String, description: String, body: String) -> Page {
         let league = self.l.rules.name;
         let urls = [0, 1, 2].map(|lang| path(lang, self.l.rules.id, page, &[self.l.slugs.of(id)]));
-        let heading = escape(&title);
         let home = self.url("home", "");
         let mut steps = vec![("Calciometro", path(self.lang, "", "home", &[])), (league, home.clone())];
         let parent = match page { "match" => Some("matches"), "player" => Some("players"), _ => None };
@@ -154,9 +155,17 @@ impl Writer<'_> {
         Page {
             data: vec![crumbs(&steps)],
             title: format!("{title} | {}Calciometro", if title.contains(league) { String::new() } else { format!("{league} | ") }),
-            text: format!("<p>{} \u{203a} {}</p>\n<h1>{heading}</h1>\n<p>{}</p>\n{body}", link(steps[0].1, "Calciometro"), link(&home, league), escape(&description)),
+            text: first::page(self.l.rules.id, self.lang, page, &self.menu(), &match page { "home" => first::hero(self.l, self.lang), "season" => first::season(self.l, self.lang), _ => first::opening(page, &title, &description) }, &(body + &first::way(&steps[..2]))),
             league: self.l.rules.id.into(), lang: self.lang, other: None, listed: true, updated: self.l.site.updated.get(..10).unwrap_or_default().into(), urls, description,
         }
+    }
+
+    /// The pages in the menu, like `nav` in the app.
+    fn menu(&self) -> Vec<&'static str> {
+        let mut all = vec!["season", "matches", "forecast", "players"];
+        if !self.l.site.transfers.is_empty() { all.push("transfers"); }
+        if self.l.rules.id == "serie-a" { all.push("moments"); }
+        all
     }
 
     fn word(&self, page: &str) -> &'static str {
@@ -193,9 +202,7 @@ impl Writer<'_> {
         let season = site.season.replace('-', "/");
         let mut out = vec![];
 
-        let mut sections = vec!["season", "matches", "forecast", "players"];
-        if !site.transfers.is_empty() { sections.push("transfers"); }
-        if l.rules.id == "serie-a" { sections.push("moments"); }
+        let mut sections = self.menu();
         sections.extend(["duel", "method"]);
         let menu = list(sections.iter().map(|p| link(&self.url(p, ""), self.word(p))));
         let clubs = list(predicted(site).into_iter().map(|id| self.club(id)));
@@ -205,15 +212,10 @@ impl Writer<'_> {
             format!("{}{menu}{clubs}", self.news())));
 
         let rows = table(site, k);
-        let standings = list(rows.iter().enumerate().map(|(i, r)| {
-            let p = &site.forecast.performance[r.id];
-            let (n, club, points, then) = (i + 1, self.club(r.id), r.points, p.preseason_rank);
-            say!(lang, "{n}. {club}, {points} points, predicted in place {then}", "{n}. {club}, {points} Punkte, erwartet auf Platz {then}", "{n}. {club}, {points} punti, previsto al {then}º posto")
-        }));
         out.push(self.page("season", "",
             say!(lang, "{league} {season}: the table against the prediction", "{league} {season}: Tabelle gegen Prognose", "{league} {season}: la classifica contro la previsione"),
             say!(lang, "The {league} table after {k} matchdays, next to the places predicted before the season.", "Die Tabelle der {league} nach {k} Spieltagen neben den vor der Saison erwarteten Plätzen.", "La classifica della {league} dopo {k} giornate accanto ai posti previsti prima del via."),
-            standings));
+            String::new()));
 
         let next = next_round(site);
         let day = next.first().map_or(k, |m| m.matchday);
@@ -345,13 +347,11 @@ fn front(leagues: &[League], cup: Option<&Cup>, lang: usize) -> Page {
         let w = Writer { l, lang };
         format!("<h2>{}</h2>\n{}", link(&w.url("home", ""), l.rules.name), w.news())
     }).chain(cup.map(|c| cup::news(c, lang))).collect();
-    let heading = ["Football, measured anew.", "Fussball, neu gemessen.", "Il calcio, con un altro metro."][lang];
-    let what = ["Forecasts, tables and goals from Europe\u{2019}s big leagues. See who is doing better than expected and who is not.", "Prognosen, Tabellen und Tore aus Europas grossen Ligen. Du siehst, wer besser ist als erwartet und wer nicht.", "Previsioni, classifiche e gol dei grandi campionati europei. Scopri chi fa meglio del previsto e chi no."][lang];
     let description = say!(lang, "Football against the prediction: {names}. Which clubs and players are beating it and how the season is likely to end.", "Fussball gegen die Prognose: {names}. Welche Klubs und Spieler besser sind und wie die Saison wohl endet.", "Il calcio contro la previsione: {names}. Quali club e giocatori fanno meglio e come finirà probabilmente la stagione.");
     Page {
         league: String::new(), lang, urls: [0, 1, 2].map(|l| path(l, "", "home", &[])), other: None, listed: true,
         title: say!(lang, "Calciometro: forecasts for {names}", "Calciometro: Prognosen für {names}", "Calciometro: previsioni per {names}"),
-        text: format!("<h1>{heading}</h1>\n<p>{}</p>\n{body}", escape(what)),
+        text: first::page("", lang, "home", &[], &first::worlds(lang), &body),
         description,
         data: vec![json!({"@context": "https://schema.org", "@type": "WebSite", "name": "Calciometro", "url": format!("{ORIGIN}{BASE}")})],
         updated: leagues.iter().filter_map(|l| l.site.updated.get(..10)).max().unwrap_or_default().into(),
@@ -363,7 +363,7 @@ pub fn all(leagues: &[League], cup: Option<&Cup>) -> Vec<Page> {
     out.push(Page { other: Some("index.html"), ..front(leagues, cup, 0) });
     out.push(Page {
         other: Some("404.html"), listed: false, league: "none".into(), title: "Calciometro".into(), data: vec![],
-        text: format!("<h1>There is nothing here.</h1>\n<p>{}</p>", link(BASE, "Calciometro")), ..front(leagues, cup, 0)
+        text: first::page("", 0, "missing", &[], &first::opening("missing", "There is nothing here.", "The address may be old or mistyped."), &link(BASE, "Calciometro")), ..front(leagues, cup, 0)
     });
     if let Some(cup) = cup {
         out.extend((0..3).flat_map(|lang| cup::all(cup, lang)));

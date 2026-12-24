@@ -70,7 +70,7 @@ pub fn top(draws: u32, k: usize, first: Vec<(&'static str, String, f64)>, to: im
         <section class="cup-top dark"><div class="wrap center">
             <h1 tabindex="-1">{pick("Who wins the Champions League?", "Wer gewinnt die Champions League?", "Chi vince la Champions League?")}</h1>
             <p class="lead">{t!("Played {n} times, with every result up to matchday {k}.", "{n} Mal durchgespielt, mit allen Resultaten bis zum {k}. Spieltag.", "Simulata {n} volte, con tutti i risultati fino alla {k}ª giornata.")}</p>
-            <ol class="podium">{first.into_iter().map(|(id, url, chance)| view! { <li><a href=url><Crest id=id/><strong>{percent(chance)}</strong><span>{name(id)}</span></a></li> }).collect_view()}</ol>
+            <ol class="podium">{first.into_iter().map(|(id, url, chance)| view! { <li><a href=url><Crest id=id large=true/><strong>{percent(chance)}</strong><span>{name(id)}</span></a></li> }).collect_view()}</ol>
             <p class="ways"><a class="pill" href=to("forecast", "")>{pick("All chances", "Alle Chancen", "Tutte le probabilità")}</a><a class="more" href=to("season", "")>{pick("See the table", "Tabelle ansehen", "Guarda la classifica")}</a></p>
         </div></section>
     }.into_any()
@@ -94,7 +94,7 @@ fn Home() -> impl IntoView {
             <ol class="fixtures">{next.into_iter().take(4).enumerate().map(|(i, g)| row(i, g)).collect_view()}</ol>
         </div></section> })}
         {more.map(|(c, extra)| { let club = name(&c.id); view! { <section class="band surprise"><a class="wrap" href=club_url(c)>
-            <Crest id=c.id.clone()/>
+            <Crest id=c.id.clone() large=true/>
             <h2>{t!("{club} surprise everyone.", "{club} überrascht alle.", "La sorpresa: {club}.")}</h2>
             <p class="lead">{t!("{extra} points more than we expected before the start.", "{extra} Punkte zu dem, was wir vor dem Start erwartet haben.", "{extra} punti rispetto a quanto previsto prima del via.")}</p>
         </a></section> } })}
@@ -211,7 +211,7 @@ fn OneClub(c: &'static Club) -> impl IntoView {
     let title = club.clone();
     view! {
         <header class="wrap opening">
-            <Crest id=c.id.clone()/>
+            <Crest id=c.id.clone() large=true/>
             <h1 tabindex="-1">{title}</h1>
             <p class="lead">{t!("{points} points, {rank}. We expected {then} points after eight games, now it looks like {today}.", "{points} Punkte, {rank}. Erwartet haben wir {then} Punkte nach acht Spielen, jetzt sieht es nach {today} aus.", "{points} punti, {rank}. Ne avevamo previsti {then} dopo otto partite, ora sembrano {today}.")}</p>
             {c.home.as_ref().map(|(league, slug)| {
@@ -250,7 +250,7 @@ fn OneGame(g: &'static Game) -> impl IntoView {
     let mut goals: Vec<_> = g.goals.iter().collect();
     goals.sort_by_key(|x| minute(&x.minute));
     let (mut x, mut y) = (0, 0);
-    let side = |id: &'static String| data().club(id).map(|c| view! { <a href=club_url(c)><Crest id=id.clone()/><span>{name(id)}</span></a> });
+    let side = |id: &'static String| data().club(id).map(|c| view! { <a href=club_url(c)><Crest id=id.clone() large=true/><span>{name(id)}</span></a> });
     view! {
         <header class="wrap opening">
             <p class="soft">{round(g.matchday)}", "{day(&g.date)}</p>

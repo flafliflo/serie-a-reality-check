@@ -1,5 +1,5 @@
 //! The pages of the Champions League as text, for search engines and readers without the app.
-use super::{Page, crumbs, decimal, escape, link, list, percent, signed};
+use super::{Page, crumbs, first, decimal, escape, link, list, percent, signed};
 use model::address::{ORIGIN, path};
 use model::cup::{Club, Cup, Game, ID, NAME, PHASE};
 use model::text;
@@ -53,7 +53,7 @@ pub fn all(cup: &Cup, lang: usize) -> Vec<Page> {
         Page {
             data: vec![crumbs(&steps)],
             title: format!("{title} | {}Calciometro", if title.contains(NAME) { String::new() } else { format!("{NAME} | ") }),
-            text: format!("<p>{} \u{203a} {}</p>\n<h1>{}</h1>\n<p>{}</p>\n{body}", link(&front, "Calciometro"), link(&home, NAME), escape(&title), escape(&description)),
+            text: first::page(ID, lang, page, &["season", "matches", "forecast"], &if page == "home" { first::cup_top(cup, lang) } else { first::opening(page, &title, &description) }, &(body + &first::way(&steps[..2]))),
             league: ID.into(), lang, other: None, listed: true, updated: cup.updated.clone(), urls, description,
         }
     };

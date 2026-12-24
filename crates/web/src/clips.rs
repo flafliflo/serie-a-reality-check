@@ -109,7 +109,7 @@ pub fn Film(clip: &'static Clip) -> impl IntoView {
             };
             let drawn = match clip.art {
                 Art::Photo(..) => None,
-                Art::Crests => Some(clip.clubs.iter().map(|id| view! { <Crest id=*id/> }).collect_view().into_any()),
+                Art::Crests => Some(clip.clubs.iter().map(|id| view! { <Crest id=*id large=true/> }).collect_view().into_any()),
                 Art::Big(text) => Some(text.into_any()),
             };
             view! {

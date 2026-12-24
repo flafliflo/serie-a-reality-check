@@ -57,6 +57,19 @@ pub fn day(iso: &str) -> String {
     model::text::day(iso, lang() as usize)
 }
 
+/// Day and time of a UTC time stamp on the reader's clock. A stamp without a time stays a day.
+pub fn moment(iso: &str) -> Option<String> {
+    if !iso.contains('T') {
+        return (!iso.is_empty()).then(|| day(iso));
+    }
+    let d = js_sys::Date::new(&iso.into());
+    if d.get_time().is_nan() {
+        return None;
+    }
+    let here = day(&format!("{}-{:02}-{:02}", d.get_full_year(), d.get_month() + 1, d.get_date()));
+    Some(format!("{here}, {:02}:{:02}", d.get_hours(), d.get_minutes()))
+}
+
 pub fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }

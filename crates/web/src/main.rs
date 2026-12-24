@@ -97,6 +97,13 @@ fn origin() -> String {
     t!("Season {season}. Estimates, not betting advice. Data: {sources}. An independent fan project without ties to the {league} or any club.", "Saison {season}. Schätzungen, keine Wetttipps. Daten: {sources}. Ein unabhängiges Fanprojekt ohne Verbindung zur {league} oder zu einem Klub.", "Stagione {season}. Stime, non consigli sulle scommesse. Dati: {sources}. Progetto indipendente di un tifoso, non legato alla {league} né ad alcun club.")
 }
 
+/// When the numbers on the page last changed.
+fn updated() -> Option<String> {
+    let stamp = if let Some(c) = data::cup() { &c.updated } else if data::ready() { &data::site().updated } else { data::glances().iter().map(|g| &g.updated).filter(|u| u.contains('T')).max()? };
+    let when = fmt::moment(stamp)?;
+    Some(if stamp.contains('T') { t!("Data as of {when}.", "Stand der Daten: {when}.", "Dati aggiornati al {when}.") } else { t!("Results up to {when}.", "Ergebnisse bis {when}.", "Risultati fino al {when}.") })
+}
+
 /// Moves the keyboard focus to the first element that fits.
 fn focus(selector: &str) {
     if let Some(el) = document().query_selector(selector).ok().flatten().and_then(|el| el.dyn_into::<web_sys::HtmlElement>().ok()) {
@@ -130,17 +137,6 @@ fn Theme() -> impl IntoView {
     }
 }
 
-/// The drawing on a tab, in the lines of a 24 by 24 grid.
-fn icon(id: &str) -> &'static str {
-    match id {
-        "season" => "M4 6h16M4 12h11M4 18h7",
-        "matches" => "M4 6.500h16v13H4zM4 10.500h16M8.500 4v4M15.500 4v4",
-        "forecast" => "M4 17l5-5 4 3 7-8M15.500 7H20v4.500",
-        "players" => "M12 11.500a3.750 3.750 0 1 0 0-7.500 3.750 3.750 0 0 0 0 7.500zM4.500 20c.6-3.700 3.600-5.500 7.500-5.500s6.900 1.800 7.500 5.500",
-        _ => "M5.500 12h.01M12 12h.01M18.500 12h.01",
-    }
-}
-
 /// The tab a page belongs to.
 fn tab_of(page: &str) -> &str {
     match page {
@@ -166,7 +162,7 @@ fn TabBar(page: Memo<String>, menu: RwSignal<bool>) -> impl IntoView {
         all
     });
     let ids: Vec<_> = more.iter().flatten().map(|x| x.0).collect();
-    let drawing = |id: &str| view! { <svg viewBox="0 0 24 24" aria-hidden="true"><path d=icon(id)/></svg> };
+    let drawing = |id: &str| view! { <svg viewBox="0 0 24 24" aria-hidden="true"><path d=model::text::icon(id)/></svg> };
     view! {
         <nav class="tabbar" class:over=move || over(&page.get()) aria-label=pick("Main", "Hauptmenü", "Menu principale")>
             {tabs.into_iter().map(|(id, text)| view! { <a href=router::to(id, "") aria-current=move || (!menu.get() && tab_of(&page.get()) == id).then_some("page")>{drawing(id)}{text}</a> }).collect_view()}
@@ -273,7 +269,7 @@ fn App() -> impl IntoView {
             }}</main>
             <footer><div class="wrap">
                 <p>{data::cup().map(|_| view! { <a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}{data::ready().then(|| view! { <a href=router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}<a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
-                <p>{origin()}</p>
+                <p>{updated().map(|u| view! { <strong>{u}</strong>" " })}{origin()}</p>
             </div></footer>
             <TabBar page=page menu=menu/>
             <parts::TipLayer/>
@@ -300,6 +296,8 @@ fn main() {
             if let Err(e) = &ready {
                 arrival::finish();
                 leptos::logging::error!("{e}");
+                // The text of the page stays below the message.
+                b.set_class_name("failed");
                 b.set_text_content(Some(match lang() {
                     i18n::Lang::De => "Die Daten konnten nicht geladen werden. Lade die Seite neu.",
                     i18n::Lang::En => "The data could not be loaded. Reload the page.",
@@ -309,7 +307,7 @@ fn main() {
             }
             b.remove();
         }
-        // The builder's text for readers without the app.
+        // The page as the builder wrote it.
         if let Some(t) = document().get_element_by_id("text") {
             t.remove();
         }

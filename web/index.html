@@ -7,13 +7,17 @@
 {{head}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Calciometro">
-<meta property="og:image" content="{{origin}}{{base}}video/penalty.jpg">
+{{locales}}<meta property="og:image" content="{{origin}}{{base}}video/penalty.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="preload" href="./fonts/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="manifest" href="./manifest.webmanifest">
+<script>
+// Apple devices use their own font, everyone else needs this one for the first line.
+if (!/Mac|iP(hone|ad|od)/.test(navigator.platform)) document.head.append(Object.assign(document.createElement('link'), { rel: 'preload', as: 'font', type: 'font/woff2', crossOrigin: '', href: './fonts/inter-latin-opsz-normal.woff2' }));
+</script>
 <link rel="modulepreload" href="./{{js}}" crossorigin>
 <link rel="preload" href="./{{wasm}}" as="fetch" type="application/wasm" crossorigin>
 <link rel="stylesheet" href="./{{css}}">
@@ -25,7 +29,7 @@ try { const t = localStorage.getItem('theme'); if (t) document.documentElement.d
 <noscript><style>#boot{display:none}</style></noscript>
 </head>
 <body>
-<div id="boot" role="status"><i></i><span>Calciometro</span></div>
+<div id="boot" role="status"><span class="sr">{{loading}}</span></div>
 <script>
 // The front page has already drawn the top of this page. It stays while the page loads; arrival.rs takes it away.
 try {
@@ -37,9 +41,9 @@ try {
   }
 } catch { /* The page simply opens without it. */ }
 </script>
-<div id="text" class="wrap narrow prose">
+<div id="text">
 {{text}}
-<noscript><p>This site needs JavaScript and WebAssembly to show the predictions.</p></noscript>
+<noscript><p class="wrap narrow fine">{{script}}</p></noscript>
 </div>
 <script type="module">
 import init from './{{js}}';
@@ -47,7 +51,7 @@ init({ module_or_path: './{{wasm}}' }).catch(e => {
   console.error(e);
   document.getElementById('crest-stage')?.remove();
   const b = document.getElementById('boot');
-  if (b) b.textContent = 'This browser cannot show the site. Please update it and reload.';
+  if (b) { b.className = 'failed'; b.textContent = '{{old}}'; }
 });
 // Keeps files that rarely change for the next visit.
 if ('serviceWorker' in navigator) addEventListener('load', () => setTimeout(async () => {

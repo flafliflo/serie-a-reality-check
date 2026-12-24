@@ -38,7 +38,7 @@ pub fn Home() -> impl IntoView {
         {top.map(|m| view! { <Showdown id=&m.id home=true/> })}
         <section class="band surprise">
             <a class="wrap" href=href("team", best)>
-                <Crest id=best/>
+                <Crest id=best large=true/>
                 <h2>{t!("Nobody saw {club} coming.", "Mit {club} hat keiner gerechnet.", "Nessuno si aspettava {il}.")}</h2>
                 <p class="jump"><span>{ordinal(then)}<small>{pick("predicted", "erwartet", "previsione")}</small></span><i aria-hidden="true"></i><span class="to">{ordinal(today)}<small>{pick("now", "jetzt", "adesso")}</small></span></p>
                 <p class="lead">{t!("{extra} points against the prediction after {played} matchdays.", "{extra} Punkte gegenüber der Prognose nach {played} Spieltagen.", "{extra} punti rispetto alla previsione dopo {played} giornate.")}</p>
@@ -48,7 +48,7 @@ pub fn Home() -> impl IntoView {
         <section class="band grey">
             <div class="wrap center">
                 <h2>{t!("Who wins the title?", "Wer wird Meister?", "Chi vince {title}?")}</h2>
-                <ol class="podium">{race.into_iter().take(3).map(|id| view! { <li><a href=href("team", id)><Crest id=id/><strong>{percent(now(id).title)}</strong><span>{name(id)}</span></a></li> }).collect_view()}</ol>
+                <ol class="podium">{race.into_iter().take(3).map(|id| view! { <li><a href=href("team", id)><Crest id=id large=true/><strong>{percent(now(id).title)}</strong><span>{name(id)}</span></a></li> }).collect_view()}</ol>
                 <p><a class="more" href=to("forecast", "play")>{pick("Play the season yourself", "Spiel die Saison selbst durch", "Gioca tu la stagione")}</a></p>
             </div>
         </section>
