@@ -76,3 +76,10 @@ licences here. [web/logos/SOURCES.md](web/logos/SOURCES.md) has the details.
 The Inter typeface is under the SIL Open Font License.
 
 An independent fan project, not connected to any league or club. Not betting advice.
+
+## Pictures and checks
+
+- `python tools/crests.py` (needs Pillow) makes the small crests in `web/crests` from the logos in `web/logos`. The build stops if one is missing.
+- `node tools/share.mjs` (needs Microsoft Edge) draws the pictures in `web/share` that messengers show next to a link. A test fails if a club has none.
+- `cargo run --release -p update -- calls` stores what the model says about every played game when it knows earlier results only. The updates do it by themselves.
+- `cargo run --release -p update -- check` names games whose result is overdue. When something fails or a result is missing, the update opens a GitHub issue called "The automatic update needs attention" and closes it once everything works again.

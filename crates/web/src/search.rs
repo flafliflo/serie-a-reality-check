@@ -19,6 +19,8 @@ struct Entry {
     small: String,
     crests: Vec<String>,
     url: String,
+    /// Games: how far away. The next one comes first, then the later ones, then the past ones from the latest back.
+    order: i64,
     /// The words that are searched, folded.
     words: Vec<String>,
 }
@@ -27,23 +29,31 @@ fn words(text: &str) -> Vec<String> {
     fold(text).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect()
 }
 
+/// Days since 1970.
+fn days(date: &str) -> i64 {
+    (js_sys::Date::parse(date) / 86_400_000.) as i64
+}
+
 fn entries(all: &[Index]) -> Vec<Entry> {
+    let today = (js_sys::Date::now() / 86_400_000.) as i64;
     let mut out = vec![];
     for x in all {
         let names: Vec<&str> = x.clubs.iter().map(|(id, name, _)| model::text::club(id, name, lang() as usize)).collect();
         for ((id, plain, slug), name) in x.clubs.iter().zip(&names) {
             let mut w = words(name);
             w.extend(words(plain));
-            out.push(Entry { kind: 0, text: name.to_string(), small: x.name.clone(), crests: vec![id.clone()], url: at(&x.league, "team", slug), words: w });
+            out.push(Entry { kind: 0, text: name.to_string(), small: x.name.clone(), crests: vec![id.clone()], url: at(&x.league, "team", slug), order: 0, words: w });
         }
         for (name, club, slug) in &x.players {
-            out.push(Entry { kind: 1, text: name.clone(), small: names[*club].into(), crests: vec![x.clubs[*club].0.clone()], url: at(&x.league, "player", slug), words: words(name) });
+            out.push(Entry { kind: 1, text: name.clone(), small: names[*club].into(), crests: vec![x.clubs[*club].0.clone()], url: at(&x.league, "player", slug), order: 0, words: words(name) });
         }
         for (home, away, date, slug) in &x.games {
             let text = format!("{} \u{2013} {}", names[*home], names[*away]);
             let mut w = words(&text);
             w.extend(words(&format!("{} {}", x.clubs[*home].1, x.clubs[*away].1)));
-            out.push(Entry { kind: 2, small: format!("{}, {}", x.name, day(date)), text, crests: vec![x.clubs[*home].0.clone(), x.clubs[*away].0.clone()], url: at(&x.league, "match", slug), words: w });
+            let away_by = days(date) - today;
+            let order = if away_by < 0 { 100_000 - away_by } else { away_by };
+            out.push(Entry { kind: 2, order, small: format!("{}, {}", x.name, day(date)), text, crests: vec![x.clubs[*home].0.clone(), x.clubs[*away].0.clone()], url: at(&x.league, "match", slug), words: w });
         }
     }
     out
@@ -54,8 +64,7 @@ fn search(all: &[Entry], typed: &str) -> Vec<Entry> {
     let asked = words(typed);
     let Some(first) = asked.first() else { return vec![] };
     let mut found: Vec<(&Entry, bool)> = all.iter().filter(|e| asked.iter().all(|a| e.words.iter().any(|w| w.starts_with(a.as_str())))).map(|e| (e, e.words[0].starts_with(first.as_str()))).collect();
-    // Two clubs are typed to find their games. A single word means a club or a player.
-    found.sort_by_key(|(e, begins)| (e.kind, !begins));
+    found.sort_by_key(|(e, begins)| (e.kind, e.kind < 2 && !begins, e.order));
     found.into_iter().take(SHOWN).map(|(e, _)| e.clone()).collect()
 }
 

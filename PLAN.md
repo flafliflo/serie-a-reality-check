@@ -49,7 +49,7 @@ same data from the same pages. One model now serves both the server and the live
 - Opening scenes: freely licensed videos from Wikimedia Commons, edited, with the odds drawn on top.
 - Serie A clips: official videos in YouTube's own player, loaded only after a click. Nothing is copied.
 - Crests: the current logo where we have a file, otherwise a former crest or a drawing of our own. A file for a club can
-  be placed in `web/logos/`.
+  be placed in `web/logos/`, followed by `python tools/crests.py` and `node tools/share.mjs`.
 
 ## Main risks
 
@@ -115,7 +115,7 @@ Built on the branch `four-competitions`. It covers Serie A, Premier League and B
 
 - Address: base / language / competition / word of the page / readable name. `BASE` and `ORIGIN` in `crates/model/src/address.rs` are the only place to change for an own domain.
 - `duel` and `forecast` keep their choices after a `?`, so one file is enough for each: `duell/?harry-kane/dortmund/away`, `prognose/?play`.
-- `index.html` has a `<base href>`, so the relative files (`./logos/…`) keep working. The router uses the History API and only takes over links
+- `index.html` has a `<base href>`, so the relative files (`./crests/…`) keep working. The router uses the History API and only takes over links
   within the same competition and language. Another competition is a normal page load on the same kind of page.
 - Every page carries the names of all data files. The app picks one from the address; without a competition it opens the overview.
 - `404.html` is the same app, so unknown addresses still lead somewhere. Old `#/team/LAZ` links go to the Serie A page.
