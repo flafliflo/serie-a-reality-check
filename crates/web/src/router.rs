@@ -44,6 +44,27 @@ pub fn to(page: &str, entry: &str) -> String {
     }
 }
 
+/// Where the site says what it stores and who writes it. The front page borrows the page of the first league.
+pub fn privacy() -> String {
+    let league = if league().is_empty() { "serie-a" } else { league() };
+    format!("{}?privacy", at(league, "method", ""))
+}
+
+/// The part of a page its address asks for. Opens it and goes there.
+fn show_part() -> bool {
+    let route = current();
+    if route.page != "method" || route.args.first().is_none_or(|a| a != "privacy") {
+        return false;
+    }
+    let Some(part) = document().get_element_by_id("privacy") else { return false };
+    let _ = part.set_attribute("open", "");
+    part.scroll_into_view();
+    if let Some(title) = part.query_selector("summary").ok().flatten().and_then(|t| t.dyn_into::<web_sys::HtmlElement>().ok()) {
+        let _ = title.focus();
+    }
+    true
+}
+
 /// Address of a club, player or game, by its id.
 pub fn href(page: &str, id: &str) -> String {
     let name = slugs().map_or(id, |s| s.of(id));
@@ -76,7 +97,7 @@ fn resolve(place: Place, query: &str) -> Route {
     if wanted.is_empty() {
         return Route { page: "overview".into(), args: vec![] };
     }
-    if matches!(page.as_str(), "duel" | "forecast") {
+    if matches!(page.as_str(), "duel" | "forecast" | "method") {
         args.extend(query.trim_start_matches('?').split('/').filter(|p| !p.is_empty()).map(String::from));
     }
     if let Some(s) = slugs() {
@@ -99,6 +120,9 @@ fn write(url: &str, new: bool) {
         let _ = if new { h.push_state_with_url(&JsValue::NULL, "", Some(url)) } else { h.replace_state_with_url(&JsValue::NULL, "", Some(url)) };
     }
     SHOWN.set(address_bar());
+    if let Ok(Some(feed)) = document().query_selector("link[type='application/rss+xml']") {
+        let _ = feed.set_attribute("href", &format!("{ORIGIN}{BASE}{}/feed.xml", crate::i18n::code(lang())));
+    }
     // Shared links and bookmarks use this address, so it follows the page.
     if let Some(link) = document().query_selector("link[rel=canonical]").ok().flatten() {
         let path = url.split('?').next().unwrap_or(url);
@@ -148,6 +172,9 @@ fn arrive(route: RwSignal<Route>, y: f64) {
     crate::parts::hide_tip();
     let next = current();
     if route.get_untracked() == next {
+        if show_part() {
+            return;
+        }
         return window().scroll_to_with_x_and_y(0., y);
     }
     transition(move || {
@@ -156,6 +183,9 @@ fn arrive(route: RwSignal<Route>, y: f64) {
         // Screen readers start at the new heading.
         set_timeout(
             move || {
+                if y == 0. && show_part() {
+                    return;
+                }
                 if let Some(h) = document().query_selector("h1").ok().flatten().and_then(|h| h.dyn_into::<web_sys::HtmlElement>().ok()) {
                     let _ = h.focus();
                     window().scroll_to_with_x_and_y(0., y);
@@ -181,14 +211,15 @@ fn note() {
 /// Goes back to the place noted in the history, once the page is drawn.
 pub fn resume() {
     if let Some(y) = window().history().and_then(|h| h.state()).ok().and_then(|s| s.as_f64()) {
-        window().scroll_to_with_x_and_y(0., y);
+        return window().scroll_to_with_x_and_y(0., y);
     }
+    show_part();
 }
 
 /// A link of this site under the pointer or the focus, and its address.
 fn link(e: &web_sys::Event) -> Option<(web_sys::Element, String)> {
     let link = e.target()?.dyn_into::<web_sys::Element>().ok()?.closest("a[href]").ok().flatten()?;
-    let url = link.get_attribute("href").filter(|u| u.starts_with(BASE) && !link.has_attribute("target"))?;
+    let url = link.get_attribute("href").filter(|u| u.starts_with(BASE) && !link.has_attribute("target") && !link.has_attribute("data-file"))?;
     Some((link, url))
 }
 

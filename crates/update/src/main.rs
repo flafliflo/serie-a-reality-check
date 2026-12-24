@@ -3,7 +3,7 @@
 //!   cargo run --release -p update -- bundesliga   only one, by its id
 //!   cargo run --release -p update -- --offline    saved sample in .cache/raw
 //!   cargo run --release -p update -- check        names games whose result should be there by now
-//!   cargo run --release -p update -- calls        what the model said before every played game
+//!   cargo run --release -p update -- calls        what the model said before every played game, where it is missing
 //!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
 //!   cargo run --release -p update -- forecast     the forecast again from the saved data
 //!   cargo run --release -p update -- stats        statistics of finished games, needs HIGHLIGHTLY_KEY
@@ -26,7 +26,7 @@ mod season;
 mod squads;
 mod wikitext;
 
-use model::{fit::Settings, forecast, players, rules::{LEAGUES, Rules, SERIE_A}, site::Extras, types::{History, Players, Season}};
+use model::{fit::Settings, forecast, players, rules::{LEAGUES, Rules, SERIE_A}, site::Extras, types::{Fixture, Forecast, History, Map, Players, Season}};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::Value;
 use std::{fs, path::Path, time::SystemTime};
@@ -166,12 +166,25 @@ fn finish(rules: &Rules, mut docs: season::Documents, extra: Option<Vec<u8>>, on
         files.0.iter_mut().find(|f| f.0 == "season").unwrap().1 = bytes(&docs.season)?;
     }
     files.0.extend([("forecast", numbers(&f, "forecast")?), ("projections", numbers(&p, "projections")?)]);
-    if changed || saved::<Value>(rules, "calls")?.is_none() {
-        files.0.push(("calls", numbers(&backtest::calls(&history, &season, rules, &settings)?, "calls")?));
+    let known = saved::<Map<[f64; 3]>>(rules, "calls")?;
+    if changed || known.is_none() {
+        let published = saved::<Forecast>(rules, "forecast")?.map(|f| f.fixtures).unwrap_or_default();
+        let calls = keep_calls(backtest::calls(&history, &season, rules, &settings)?, &known.unwrap_or_default(), &published);
+        files.0.push(("calls", numbers(&calls, "calls")?));
     }
     files.save(rules)?;
     println!("{}: {} matches played, {} warnings. {}", rules.name, f.based_on_matches, docs.validation.warnings.len(), if changed { "The data has changed." } else { "Nothing new." });
     Ok(())
+}
+
+/// A call must not change once the game is played. New ones come from the forecast that was on the site before the
+/// result; only without one does the value count that was worked out afterwards from earlier games.
+fn keep_calls(worked_out: Map<[f64; 3]>, known: &Map<[f64; 3]>, published: &[Fixture]) -> Map<[f64; 3]> {
+    worked_out.into_iter().map(|(id, later)| {
+        let shown = || published.iter().find(|f| f.id == id).map(|f| [f.p_home, f.p_draw, f.p_away].map(|p| model::math::round(p, 4)));
+        let call = known.get(&id).copied().or_else(shown).unwrap_or(later);
+        (id, call)
+    }).collect()
 }
 
 fn italy(offline: bool) -> Result<()> {
@@ -336,7 +349,8 @@ fn check() -> Result<()> {
 
 fn review(rules: &Rules) -> Result<()> {
     let settings = load::<Tuned>(rules, "backtest")?.settings;
-    let calls = backtest::calls(&load(rules, "history")?, &load(rules, "season")?, rules, &settings)?;
+    let known = saved::<Map<[f64; 3]>>(rules, "calls")?.unwrap_or_default();
+    let calls = keep_calls(backtest::calls(&load(rules, "history")?, &load(rules, "season")?, rules, &settings)?, &known, &[]);
     Files(vec![("calls", numbers(&calls, "calls")?)]).save(rules)
 }
 
@@ -376,6 +390,19 @@ mod tests {
     fn time_stamps() {
         assert_eq!(super::iso(0), "1970-01-01T00:00:00+00:00");
         assert_eq!(super::iso(1_798_000_000), "2026-12-23T04:26:40+00:00");
+    }
+
+    #[test]
+    fn calls_stay_as_they_were() {
+        let all = |p: f64, ids: &[&str]| ids.iter().map(|id| (id.to_string(), [p, 0.3, 0.7 - p])).collect::<super::Map<_>>();
+        let fixture = |id: &str| -> super::Fixture {
+            serde_json::from_value(serde_json::json!({"id": id, "pHome": 0.5, "pDraw": 0.3, "pAway": 0.2, "expHome": 1., "expAway": 1., "topScores": []})).unwrap()
+        };
+        let published = [fixture("A-B"), fixture("C-D")];
+        let kept = super::keep_calls(all(0.1, &["A-B", "C-D", "E-F"]), &all(0.6, &["A-B", "X-Y"]), &published);
+        let home: Vec<(&str, f64)> = kept.iter().map(|(id, p)| (id.as_str(), p[0])).collect();
+        // Saved, published, worked out. A game that no longer counts as played is gone.
+        assert_eq!(home, [("A-B", 0.6), ("C-D", 0.5), ("E-F", 0.1)]);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 use super::Missing;
 use super::matches::{game_row, split};
 use super::method::{Part, link};
-use crate::browser::flip;
+use crate::browser::{Share, flip};
 use crate::data::{cup, name};
 use crate::fmt::{day, matchday, num, percent, place, signed};
 use crate::i18n::pick;
@@ -214,6 +214,7 @@ fn OneClub(c: &'static Club) -> impl IntoView {
             <Crest id=c.id.clone() large=true/>
             <h1 tabindex="-1">{title}</h1>
             <p class="lead">{t!("{points} points, {rank}. We expected {then} points after eight games, now it looks like {today}.", "{points} Punkte, {rank}. Erwartet haben wir {then} Punkte nach acht Spielen, jetzt sieht es nach {today} aus.", "{points} punti, {rank}. Ne avevamo previsti {then} dopo otto partite, ora sembrano {today}.")}</p>
+            <div class="actions"><Share title=club.clone()/></div>
             {c.home.as_ref().map(|(league, slug)| {
                 let league_name = model::rules::by_id(league).map_or("", |r| r.name);
                 view! { <a class="more" href=at(league, "team", slug)>{t!("{club} in the {league_name}", "{club} in der {league_name}", "{club} in {league_name}")}</a> }
@@ -256,6 +257,7 @@ fn OneGame(g: &'static Game) -> impl IntoView {
             <p class="soft">{round(g.matchday)}", "{day(&g.date)}</p>
             <h1 class="sr" tabindex="-1">{title}</h1>
             <div class="tie">{side(&g.home)}<b aria-hidden="true">{g.score.map_or("\u{2013}".into(), |(x, y)| format!("{x} \u{2013} {y}"))}</b>{side(&g.away)}</div>
+            <div class="actions"><Share title=format!("{home} – {away}")/></div>
             {g.chance.map(|p| view! { <div class="narrow-box outlook">{split(p)}</div><p class="fine">{pick("Home win, draw, away win.", "Heimsieg, Remis, Auswärtssieg.", "Vittoria in casa, pari, vittoria in trasferta.")}</p> })}
         </header>
         {g.score.map(|s| view! { <section class="wrap narrow">

@@ -175,10 +175,11 @@ pub struct Eleven {
     pub lines: Vec<Vec<&'static SitePlayer>>,
 }
 
-/// The most used eleven that forms a normal shape. Knows nothing about injuries, suspensions or tactics.
-pub fn best_eleven(team: &str) -> Option<Eleven> {
+/// The most used eleven that forms a normal shape. Knows nothing about injuries or tactics.
+/// For the next game (`coming`) it leaves out who is suspended.
+pub fn best_eleven(team: &str, coming: bool) -> Option<Eleven> {
     let role = |r: &str| {
-        let mut v: Vec<_> = db().index.squad(team).iter().copied().filter(|p| !p.left && p.apps.unwrap_or(0) > 0 && p.position.as_deref() == Some(r)).collect();
+        let mut v: Vec<_> = db().index.squad(team).iter().copied().filter(|p| !p.left && !(coming && p.suspended) && p.apps.unwrap_or(0) > 0 && p.position.as_deref() == Some(r)).collect();
         v.sort_by_key(|p| (std::cmp::Reverse((p.apps, p.goals)), &p.name));
         v
     };

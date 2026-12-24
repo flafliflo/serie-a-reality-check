@@ -355,6 +355,8 @@ mod tests {
             assert!((teams.iter().map(|t| t.positions[place]).sum::<f64>() - 1.).abs() < 1e-9);
         }
         assert!((teams.iter().map(|t| t.top4).sum::<f64>() - 4.).abs() < 1e-9);
+        // Everybody is among the first six of four.
+        assert!(teams.iter().all(|t| (t.europe() - 1.).abs() < 1e-9));
         assert!(teams[0].title > 0.5 && teams[0].p10 >= 9);
     }
 }

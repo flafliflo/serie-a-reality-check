@@ -51,6 +51,15 @@ pub fn page(league: &str, lang: usize, page: &str, menu: &[&str], first: &str, b
     format!("{}{first}\n<div class=\"wrap narrow prose\">\n{body}</div>", bars(league, lang, page, menu))
 }
 
+/// The page for unknown addresses. The builder cannot know who comes, so it speaks all languages.
+pub fn missing() -> String {
+    let words = [("There is nothing here.", "The address may be old or mistyped.", "Go to the start page"), ("Hier gibt es nichts.", "Die Adresse ist vielleicht alt oder falsch geschrieben.", "Zur Startseite"), ("Qui non c\u{2019}è nulla.", "L\u{2019}indirizzo potrebbe essere vecchio o errato.", "Vai alla pagina iniziale")];
+    words.iter().enumerate().map(|(l, (heading, lead, go))| {
+        let tag = if l == 0 { "h1" } else { "h2" };
+        format!("<header class=\"wrap opening\" lang=\"{}\"><{tag}>{heading}</{tag}><p class=\"lead\">{lead}</p><p><a class=\"more\" href=\"{}\">{go}</a></p></header>\n", LANGUAGES[l], path(l, "", "home", &[]))
+    }).collect()
+}
+
 /// Heading and first sentence of an inner page.
 pub fn opening(page: &str, heading: &str, lead: &str) -> String {
     let inner = format!("<header class=\"wrap opening\"><h1>{}</h1><p class=\"lead\">{}</p></header>", escape(heading), escape(lead));
@@ -65,7 +74,7 @@ fn crest(id: &str, large: bool) -> String {
 pub fn hero(l: &League, lang: usize) -> String {
     let league = l.rules.name;
     let heading = ["Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?"][lang];
-    let what = say!(lang, "The {league}, forecast before the season. After every matchday you see which clubs and players are beating expectations.", "Die {league}, vor der Saison vorausgerechnet. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} prevista prima del via. Dopo ogni giornata vedi quali club e giocatori superano le attese.");
+    let what = say!(lang, "The {league} against a forecast that knows nothing of this season. After every matchday you see which clubs and players are beating expectations.", "Die {league} gegen eine Prognose, die von dieser Saison nichts weiss. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} contro una previsione che non sa nulla di questa stagione. Dopo ogni giornata vedi quali club e giocatori superano le attese.");
     let before = ["The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione"][lang];
     let (see, end) = (["See the season", "Saison ansehen", "Guarda la stagione"][lang], ["How it will end", "Wie sie ausgeht", "Come finirà"][lang]);
     let clubs = predicted(&l.site);
@@ -108,9 +117,9 @@ pub fn season(l: &League, lang: usize) -> String {
     let best = by_performance(site)[0];
     let (club, then, now) = (name(best), site.forecast.performance[best].preseason_rank, rows.iter().position(|r| r.id == best).map_or(0, |i| i + 1));
     let lead = if now == 1 {
-        say!(lang, "In August we had {club} in place {then}. Now they are top.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub auf Platz 1.", "Ad agosto davamo {club} al {then}º posto. Ora è in testa.")
+        say!(lang, "Expected before the season: {club} in place {then}. Now they are top.", "Vor der Saison erwartet: {club} auf Platz {then}. Jetzt steht der Klub auf Platz 1.", "Atteso prima del via: {club} al {then}º posto. Ora è in testa.")
     } else {
-        say!(lang, "In August we had {club} in place {then}. Now they are in place {now}.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub auf Platz {now}.", "Ad agosto davamo {club} al {then}º posto. Ora è in {now}ª posizione.")
+        say!(lang, "Expected before the season: {club} in place {then}. Now they are in place {now}.", "Vor der Saison erwartet: {club} auf Platz {then}. Jetzt steht der Klub auf Platz {now}.", "Atteso prima del via: {club} al {then}º posto. Ora è in {now}ª posizione.")
     };
     let heads: String = [
         ("", ["Pl", "Sp", "G"]), ("wide", ["W", "S", "V"]), ("wide", ["D", "U", "N"]), ("wide", ["L", "N", "P"]), ("wide", ["Goals", "Tore", "Gol"]), ("", ["GD", "TD", "DR"]), ("", ["Pts", "Pkt.", "Pt"]), ("", ["+/\u{2212}"; 3]),
@@ -121,9 +130,13 @@ pub fn season(l: &League, lang: usize) -> String {
         format!("<tr><td class=\"num soft\">{}</td><th scope=\"row\"><a class=\"club\" href=\"{}\">{}<span class=\"name\">{}</span></a></th><td class=\"num\">{}</td><td class=\"num wide\">{}</td><td class=\"num wide\">{}</td><td class=\"num wide\">{}</td><td class=\"num wide\">{}:{}</td><td class=\"num\">{}</td><td class=\"num strong\">{}</td><td class=\"num\"><span class=\"diff {tone}\">{}</span></td></tr>\n",
             i + 1, path(lang, l.rules.id, "team", &[l.slugs.of(r.id)]), crest(r.id, false), name(r.id), r.played(), r.wins, r.draws, r.losses, r.gf, r.ga, signed(f64::from(r.gf) - f64::from(r.ga)), r.points, signed(diff))
     }).collect();
+    let cutoff = text::day(&site.forecast.preseason.cutoff, lang);
+    let later = if site.forecast.preseason.reconstructed {
+        say!(lang, "<p class=\"fine\">Worked out later, using only games before {cutoff}.</p>", "<p class=\"fine\">Nachträglich berechnet, nur mit Spielen vor dem {cutoff}.</p>", "<p class=\"fine\">Calcolato in seguito, solo con partite prima del {cutoff}.</p>")
+    } else { String::new() };
     let caption = say!(lang, "After {k} matchdays. The last column: points against the prediction.", "Nach {k} Spieltagen. Letzte Spalte: Punkte zur Prognose.", "Dopo {k} giornate. Ultima colonna: punti rispetto alla previsione.");
     let heading = ["The season against the prediction.", "Die Saison gegen die Prognose.", "La stagione contro la previsione."][lang];
-    format!("<header class=\"wrap opening\"><h1>{heading}</h1><p class=\"lead\">{lead}</p></header>\n<section class=\"wrap narrow standings\"><table><caption>{caption}</caption><thead><tr><th scope=\"col\" class=\"num\"></th><th scope=\"col\">{}</th>{heads}</tr></thead><tbody>\n{lines}</tbody></table></section>", ["Club", "Klub", "Club"][lang])
+    format!("<header class=\"wrap opening\"><h1>{heading}</h1><p class=\"lead\">{lead}</p>{later}</header>\n<section class=\"wrap narrow standings\"><table><caption>{caption}</caption><thead><tr><th scope=\"col\" class=\"num\"></th><th scope=\"col\">{}</th>{heads}</tr></thead><tbody>\n{lines}</tbody></table></section>", ["Club", "Klub", "Club"][lang])
 }
 
 /// Texts of index.html in the language of the page.

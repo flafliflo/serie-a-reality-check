@@ -270,7 +270,7 @@ fn App() -> impl IntoView {
                 }
             }}</main>
             <footer><div class="wrap">
-                <p>{data::cup().map(|_| view! { <a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}{data::ready().then(|| view! { <a href=router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}<a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a></p>
+                <p>{data::cup().map(|_| view! { <a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}{data::ready().then(|| view! { <a href=router::to("duel", "")>{pick("Player against opponent", "Spieler gegen Gegner", "Giocatore contro avversario")}</a><a href=router::to("method", "")>{pick("Method and sources", "Methode und Quellen", "Metodo e fonti")}</a> })}<a href=router::privacy()>{pick("Privacy and contact", "Datenschutz und Kontakt", "Privacy e contatti")}</a><a href="https://github.com/flafliflo/serie-a-reality-check" target="_blank" rel="noopener">"GitHub"</a><a data-file href=format!("{}{}/feed.xml", model::address::BASE, code(lang()))>"RSS"</a></p>
                 <p>{updated().map(|u| view! { <strong>{u}</strong>" " })}{origin()}</p>
             </div></footer>
             <TabBar page=page menu=menu/>

@@ -19,6 +19,9 @@ The code is a Rust workspace:
 - `crates/xtask` builds the site into `dist/`, with one HTML file per page and language so that search engines can read it, and serves it on your computer.
 - `web/` holds the page, styles, font, photos, video and club crests.
 
+Each league club has a calendar of its upcoming games at `calendar/<lang>/<league>/<club>.ics`.
+The RSS feed at `<lang>/feed.xml` compares recent matchday results with the model’s calls.
+
 New data is committed only when something changed, and a scheduled run without new data publishes nothing. If a source
 fails or a check does not pass, the last good version stays online.
 
@@ -63,7 +66,7 @@ Those of the two leagues were checked against the match reports in the clubs' se
 `data/premier-league`, `data/bundesliga` and `data/champions-league` are shared under the same licence. Squads, appearances and scorers there come
 from the season articles in the English Wikipedia, under CC BY-SA 4.0.
 
-Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, and counts appearances from line-ups for clubs without a table of them, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
+Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, counts appearances from line-ups for clubs without a table of them and notes the cards of each club’s last game to name likely bans, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
 The `clips.json` of each competition holds the seconds at which each goal starts and ends in the official video of its match. They were noted by watching the videos up to matchday 16; a goal without an entry simply has no button.
 
 `web/sw.js` keeps files that rarely change in the visitor's browser, because GitHub Pages allows only ten minutes. Files with a hash in their name never get old, fonts and crests are refreshed in the background.
@@ -81,5 +84,5 @@ An independent fan project, not connected to any league or club. Not betting adv
 
 - `python tools/crests.py` (needs Pillow) makes the small crests in `web/crests` from the logos in `web/logos`. The build stops if one is missing.
 - `node tools/share.mjs` (needs Microsoft Edge) draws the pictures in `web/share` that messengers show next to a link. A test fails if a club has none.
-- `cargo run --release -p update -- calls` stores what the model says about every played game when it knows earlier results only. The updates do it by themselves.
+- `cargo run --release -p update -- calls` fills in what the model said before a played game, where it is missing. The updates do it by themselves: a new game keeps the forecast that was on the site before its result, and a stored call never changes.
 - `cargo run --release -p update -- check` names games whose result is overdue. When something fails or a result is missing, the update opens a GitHub issue called "The automatic update needs attention" and closes it once everything works again.

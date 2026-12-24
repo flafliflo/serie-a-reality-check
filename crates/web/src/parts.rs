@@ -84,16 +84,21 @@ pub fn TipLayer() -> impl IntoView {
     }
 }
 
+/// Two clubs with the chances of a home win, a draw and an away win.
+pub fn chances(home: &str, away: &str, [h, d, a]: [f64; 3]) -> impl IntoView + use<> {
+    let part = |class: &'static str, p: f64| view! { <i class=class style=format!("flex-grow:{p}")></i> };
+    view! {
+        <span class="sides"><span><Crest id=home.to_string()/>{name(home)}</span><span><Crest id=away.to_string()/>{name(away)}</span></span>
+        <span class="split" aria-hidden="true">{part("s-home", h)}{part("s-draw", d)}{part("s-away", a)}</span>
+        <span class="split-text"><span>{percent(h)}</span><span>{pick("Draw", "Remis", "Pari")}" "{percent(d)}</span><span>{percent(a)}</span></span>
+    }
+}
+
 /// Two clubs and who is likely to win.
 #[component]
 pub fn Outlook(id: &'static str, #[prop(optional)] plain: bool) -> impl IntoView {
     let (m, f) = (game(id)?, fixture(id)?);
-    let part = |class: &'static str, p: f64| view! { <i class=class style=format!("flex-grow:{p}")></i> };
-    let body = view! {
-        <span class="sides"><span><Crest id=m.home.clone()/>{name(&m.home)}</span><span><Crest id=m.away.clone()/>{name(&m.away)}</span></span>
-        <span class="split" aria-hidden="true">{part("s-home", f.p_home)}{part("s-draw", f.p_draw)}{part("s-away", f.p_away)}</span>
-        <span class="split-text"><span>{percent(f.p_home)}</span><span>{pick("Draw", "Remis", "Pari")}" "{percent(f.p_draw)}</span><span>{percent(f.p_away)}</span></span>
-    };
+    let body = chances(&m.home, &m.away, [f.p_home, f.p_draw, f.p_away]);
     let label = { let (h, a) = (name(&m.home), name(&m.away)); t!("{h} against {a}: preview", "{h} gegen {a}: Vorschau", "{h} contro {a}: anteprima") };
     Some(if plain { view! { <div class="outlook">{body}</div> }.into_any() } else { view! { <a class="outlook tile" href=href("match", id)><span class="sr">{label}</span>{body}</a> }.into_any() })
 }

@@ -102,6 +102,34 @@ pub fn hype(site: &Site, rules: &Rules, m: &SiteMatch, f: Option<&Fixture>) -> f
     (6. * quality(site, rules, m) + 4. * open + if derby(m).is_some() { 1. } else { 0. }).min(10.)
 }
 
+fn open_chance(current: [f64; 3], previous: Option<[f64; 3]>) -> (crate::site::ClubChance, f64, Option<f64>) {
+    use crate::site::ClubChance::*;
+    let uncertainty = |p: f64| p * (1. - p);
+    let mut best = 0;
+    for i in 1..3 {
+        if uncertainty(current[i]) > uncertainty(current[best]) { best = i; }
+    }
+    let p = current[best];
+    ([Title, TopFour, Relegation][best], p, previous.map(|old| (p - old[best]) * 100.))
+}
+
+fn club_updates(site: &Site, slugs: &Slugs, rows: &[Row]) -> crate::types::Map<crate::site::ClubUpdate> {
+    use crate::site::{ClubGame, ClubUpdate};
+    let previous = site.forecast.snapshots.iter().find(|s| s.matchday.checked_add(1) == Some(site.forecast.matchday));
+    rows.iter().filter_map(|r| {
+        let t = site.forecast.current.teams.get(r.id)?;
+        let old = previous.and_then(|s| s.teams.get(r.id)).map(|t| [t.title, t.top4, t.relegation]);
+        let (chance, probability, change) = open_chance([t.title, t.top4, t.relegation], old);
+        let next = site.matches.iter().filter(|m| m.score.is_none() && (m.home == r.id || m.away == r.id))
+            .min_by_key(|m| (&m.date, &m.kickoff, &m.id)).and_then(|m| {
+                let f = site.forecast.fixtures.iter().find(|f| f.id == m.id)?;
+                let (opponent, win) = if m.home == r.id { (&m.away, f.p_home) } else { (&m.home, f.p_away) };
+                Some(ClubGame { opponent: opponent.clone(), slug: slugs.of(&m.id).into(), date: m.date.clone(), win })
+            });
+        Some((r.id.into(), ClubUpdate { points: r.points, chance, probability, change, next }))
+    }).collect()
+}
+
 pub fn glance(site: &Site, slugs: &Slugs) -> Option<Glance> {
     let rules = rules::by_id(&site.competition)?;
     let place = |id: &str, value: f64| {
@@ -127,6 +155,8 @@ pub fn glance(site: &Site, slugs: &Slugs) -> Option<Glance> {
         surprise: place(surprise, site.forecast.performance[surprise].diff)?,
         titles: by_title(site).into_iter().map(|id| (id.to_string(), site.forecast.current.teams[id].title)).filter(|t| t.1 >= 0.005).collect(),
         draws: site.forecast.draws,
+        record: Some(crate::record::calls(site.matches.iter())).filter(|r| r.1 > 0),
+        club_updates: club_updates(site, slugs, &now),
         next,
         home_games: crate::site::latest_home_games(site.matches.iter().filter(|m| m.score.is_some()).map(|m| (m.home.as_str(), m.date.as_str(), slugs.of(&m.id)))),
     })
@@ -135,6 +165,13 @@ pub fn glance(site: &Site, slugs: &Slugs) -> Option<Glance> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn most_open_chance_uses_the_same_previous_metric() {
+        use crate::site::ClubChance::*;
+        assert_eq!(open_chance([0., 0.25, 0.5], Some([0., 0.5, 0.25])), (Relegation, 0.5, Some(25.)));
+        assert_eq!(open_chance([0.5, 0.75, 0.], None), (Title, 0.5, None));
+    }
 
     #[test]
     fn a_pairing_is_the_same_both_ways() {

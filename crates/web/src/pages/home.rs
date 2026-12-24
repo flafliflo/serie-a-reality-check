@@ -12,7 +12,7 @@ use crate::t;
 use leptos::prelude::*;
 
 pub fn what(league: &str) -> String {
-    t!("The {league}, forecast before the season. After every matchday you see which clubs and players are beating expectations.", "Die {league}, vor der Saison vorausgerechnet. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} prevista prima del via. Dopo ogni giornata vedi quali club e giocatori superano le attese.")
+    t!("The {league} against a forecast that knows nothing of this season. After every matchday you see which clubs and players are beating expectations.", "Die {league} gegen eine Prognose, die von dieser Saison nichts weiss. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} contro una previsione che non sa nulla di questa stagione. Dopo ogni giornata vedi quali club e giocatori superano le attese.")
 }
 
 pub fn links(season: String, forecast: String) -> AnyView {

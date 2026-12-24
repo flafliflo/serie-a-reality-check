@@ -63,7 +63,7 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
     let mut calls: Map<[f64; 3]> = if folder.join("calls.json").exists() { read(rules, "calls")? } else { Map::new() };
     let clips = read_clips(&folder.join("clips.json"))?;
     let [mut videos, mut elsewhere] = read_videos(&folder.join("videos.json"))?;
-    let matches = season.matches.into_iter().map(|m| {
+    let matches: Vec<SiteMatch> = season.matches.into_iter().map(|m| {
         let score = m.score();
         let scorers = m.scorers.unwrap_or_default();
         let clips = clips.get(&m.id).filter(|_| videos.contains_key(&m.id));
@@ -77,11 +77,13 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
         let kickoff = extra.kickoffs.remove(&m.id).filter(|k| k.get(..10) == Some(m.date.as_str()));
         SiteMatch { before: calls.remove(&m.id).filter(|_| score.is_some()), video: videos.remove(&m.id), watch: elsewhere.remove(&m.id), figures: extra.games.remove(&m.id).unwrap_or_default(), kickoff, id: m.id, matchday: m.matchday, date: m.date, home: m.home, away: m.away, score, goals }
     }).collect();
-    let players = players.into_iter().map(|p| {
+    let mut players = players.into_iter().map(|p| {
         let projection = projections.remove(&p.id).ok_or_else(|| format!("no projection for {}", p.id))?;
         let against = head_to_head.remove(&p.id).unwrap_or_default();
-        Ok(SitePlayer { name: p.name, team: p.team_id, position: p.position, left: p.left_club, apps: p.apps, goals: p.goals, conceded: p.conceded, yellow: p.yellow, last: p.last_season, projection, against, id: p.id })
-    }).collect::<Result<_>>()?;
+        Ok(SitePlayer { name: p.name, team: p.team_id, position: p.position, left: p.left_club, apps: p.apps, goals: p.goals, conceded: p.conceded, yellow: p.yellow, suspended: false, last: p.last_season, projection, against, id: p.id })
+    }).collect::<Result<Vec<_>>>()?;
+    let out = model::bans::suspended(&matches, &players, &extra.cards, rules);
+    players.iter_mut().for_each(|p| p.suspended = out.contains(&p.id));
     let clubs: std::collections::BTreeSet<String> = season.teams.iter().map(|t| t.id.clone()).collect();
     let past = read::<History>(rules, "history")?.seasons.into_iter().filter(|s| s.competition == rules.name && s.season != season.season).flat_map(|s| s.results)
         .filter(|r| clubs.contains(&r.2) && clubs.contains(&r.3)).map(|(date, _, home, away, x, y)| (date, home, away, x, y)).collect();
@@ -182,6 +184,7 @@ fn build(quick: bool) -> Result<()> {
         }
         template = template.replace(mark, value);
     }
+    pages::write_subscriptions(dist, &leagues)?;
     let all = pages::all(&leagues, cup.as_ref());
     let write = |page: &pages::Page| -> std::io::Result<()> {
         let preload = files.get(&page.league).and_then(|f| f.get("season")).map(|f| format!("<link rel=\"preload\" href=\"{f}\" as=\"fetch\" crossorigin>\n")).unwrap_or_default();
@@ -235,6 +238,7 @@ fn serve() -> Result<()> {
             let body = (!path.is_empty()).then(|| fs::read(Path::new("dist").join(&path)).ok()).flatten();
             let kind = match path.rsplit('.').next() {
                 Some("html") => "text/html; charset=utf-8", Some("js") => "text/javascript", Some("css") => "text/css", Some("wasm") => "application/wasm",
+                Some("ics") => "text/calendar; charset=utf-8", Some("xml") => "application/xml",
                 Some("json") => "application/json", Some("svg") => "image/svg+xml", Some("png") => "image/png", Some("webp") => "image/webp", Some("webmanifest") => "application/manifest+json", Some("jpg") => "image/jpeg", Some("woff2") => "font/woff2", Some("mp4") => "video/mp4", _ => "application/octet-stream",
             };
             let kind = if body.is_none() { "text/html; charset=utf-8" } else { kind };

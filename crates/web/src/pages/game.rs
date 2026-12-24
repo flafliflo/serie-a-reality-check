@@ -1,21 +1,43 @@
 use super::Missing;
 use super::match_stage::MatchStage;
+use crate::browser::Share;
 use crate::analysis::{game_goals, weaknesses};
 use crate::buzz::{rate, reason};
 use crate::clips::{GoalClip, WatchGoal};
-use crate::data::{fixture, game, name, rules, db};
+use crate::data::{db, fixture, game, name, remaining, rules};
 use crate::eleven::{Lineup, lineup_note};
 use crate::fmt::{day, matchday, percent};
 use crate::i18n::pick;
 use crate::live::{Duels, LiveNow, clock};
 use crate::matchup::{Outcome, Venue, matchup};
-use crate::parts::{Choice, ClubLink, Crest, Outlook};
+use crate::parts::{Choice, ClubLink, Crest, Outlook, chances};
 use crate::router::duel;
 use crate::showdown::Meetings;
 use crate::t;
 use crate::words::metric;
 use leptos::prelude::*;
+use model::record::{given, right};
 use model::site::{GoalKind, SiteMatch};
+
+/// What the model said before the game, next to what happened.
+fn verdict(m: &'static SiteMatch) -> Option<impl IntoView> {
+    let (before, came) = (m.before?, percent(given(m)?));
+    let best = before.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).map_or(0, |b| b.0);
+    let (other, p) = (match best {
+        1 => pick("a draw", "Unentschieden", "il pareggio").to_string(),
+        k => { let club = name(if k == 0 { &m.home } else { &m.away }); t!("a win for {club}", "Sieg {club}", "la vittoria di {club}") }
+    }, percent(before[best]));
+    let text = if right(m)? {
+        t!("The model gave this result {came}. It was the likeliest one.", "Diesen Ausgang sah das Modell bei {came}. Er war der wahrscheinlichste.", "Il modello dava a questo esito il {came}. Era il più probabile.")
+    } else {
+        t!("The model gave this result {came}. It held {other} likelier, at {p}.", "Diesen Ausgang sah das Modell bei {came}. Wahrscheinlicher war {other} mit {p}.", "Il modello dava a questo esito il {came}. Riteneva più probabile {other}, al {p}.")
+    };
+    Some(view! {
+        <h2>{pick("Forecast and result", "Prognose und Ergebnis", "Previsione e risultato")}</h2>
+        <div class="outlook">{chances(&m.home, &m.away, before)}</div>
+        <p class="soft">{text}</p>
+    })
+}
 
 #[component]
 fn Played(m: &'static SiteMatch) -> impl IntoView {
@@ -25,6 +47,8 @@ fn Played(m: &'static SiteMatch) -> impl IntoView {
     view! {
         <section class="wrap opening"><div class="narrow">
             <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}</p>
+            <div class="actions"><Share title=format!("{} – {}", name(&m.home), name(&m.away))/></div>
+            {verdict(m)}
             <h2>{pick("Goals","Tore","Gol")}</h2>
             {m.goals.is_empty().then(||if m.score==Some((0,0)){pick("No goals.","Keine Tore.","Nessun gol.")}else{pick("Scorers unavailable.","Torschützen fehlen.","Marcatori non disponibili.")})}
             <ol class="flight-goals">{goals.enumerate().map(|(i, g)|{
@@ -45,7 +69,6 @@ fn Played(m: &'static SiteMatch) -> impl IntoView {
             {(!m.figures.is_empty()).then(||view!{<h2>{pick("Statistics","Statistik","Statistiche")}</h2><Duels figures=m.figures.clone()/>})}
             {rating.map(|r|view!{<h3>{pick("Match rating","Spielnote","Voto partita")}" · "{crate::fmt::num(r.score,1)}" / 10"</h3>
                 <p class="soft">{r.reasons.iter().map(reason).collect::<Vec<_>>().join(" · ")}</p>})}
-            {fixture(&m.id).map(|_|view!{<h3>{pick("Pre-match forecast","Prognose vor dem Spiel","Pronostico prepartita")}</h3><Outlook id=&m.id plain=true/>})}
             <h2>{pick("Earlier meetings","Bisherige Duelle","Precedenti")}</h2>
             <Meetings a=&m.home b=&m.away before=m.date.as_str()/>
         </div></section>
@@ -69,10 +92,11 @@ pub fn GamePage(id: String) -> impl IntoView {
             <p class="soft">{matchday(m.matchday)}", "{day(&m.date)}{m.kickoff.as_deref().map(|k| format!(", {}", clock(k)))}</p>
             <div class="narrow-box"><Outlook id=&m.id plain=true/></div>
             {likely.map(|text| view! { <p class="fine">{text}</p> })}
+            <div class="actions"><Share title=format!("{} – {}", name(&m.home), name(&m.away))/></div>
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("lineups", pick("Line-ups", "Aufstellungen", "Formazioni")), ("keys", pick("How to win", "So geht der Sieg", "Come si vince")), ("past", pick("Past games", "Bisherige Duelle", "Precedenti"))] value=tab on_pick=move |v| tab.set(v)/>
         </header>
         <section class="wrap">{move || if tab.get() == "lineups" {
-            view! { <div class="two">{sides.map(|(t, _, _)| view! { <div><h2 class="center"><ClubLink id=t/></h2><Lineup id=t/></div> }).collect_view()}</div><p class="fine center">{lineup_note()}</p> }.into_any()
+            view! { <div class="two">{sides.map(|(t, _, _)| view! { <div><h2 class="center"><ClubLink id=t/></h2><Lineup id=t coming=remaining(t).first().is_some_and(|n| n.id == m.id)/></div> }).collect_view()}</div><p class="fine center">{lineup_note()}</p> }.into_any()
         } else if tab.get() == "past" {
             view! { <div class="narrow center-box"><Meetings a=&m.home b=&m.away/><p class="fine center">{let league = rules().name; t!("{league} games since 2021.", "Spiele in der {league} seit 2021.", "Partite di {league} dal 2021.")}</p></div> }.into_any()
         } else {
