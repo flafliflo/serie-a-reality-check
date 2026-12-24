@@ -121,6 +121,7 @@ a.tile:hover{background:var(--fill)}
 .lang option{background:var(--raised);color:var(--text)}
 .theme{flex:none;width:44px;height:44px;display:grid;place-items:center}
 .theme svg{width:18px;height:18px}
+@media (max-width:1023px){.site nav{gap:16px}.site .wrap{gap:12px}.lang{margin-left:0}}
 .tabbar,.more-pages{display:none}
 /* The search lies over every page. */
 .search{width:min(560px,100% - 32px);max-width:none;max-height:min(640px,100dvh - 32px);margin:max(16px,8svh) auto auto;padding:12px;border:0;border-radius:20px;background:var(--raised);color:var(--text);font-size:17px;box-shadow:0 12px 48px rgba(0,0,0,.3);overflow:auto;overscroll-behavior:contain}
