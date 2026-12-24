@@ -2,6 +2,7 @@
 //!   cargo run --release -p update                 live sources, every competition
 //!   cargo run --release -p update -- bundesliga   only one, by its id
 //!   cargo run --release -p update -- --offline    saved sample in .cache/raw
+//!   cargo run --release -p update -- check        names games whose result should be there by now
 //!   cargo run --release -p update -- calls        what the model said before every played game
 //!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
 //!   cargo run --release -p update -- forecast     the forecast again from the saved data
@@ -313,6 +314,26 @@ fn tune(rules: &Rules) -> Result<()> {
     Files(vec![("backtest", bytes(&result)?)]).save(rules)
 }
 
+/// Games played before yesterday that still have no result, as "2026-12-20 LAZ-ROM". Yesterday's may still be on their way.
+fn overdue(season: &Value, now: u64) -> Vec<String> {
+    let yesterday = &iso(now.saturating_sub(86_400))[..10];
+    let text = |m: &Value, key: &str| m[key].as_str().unwrap_or_default().to_string();
+    let late = |m: &&Value| m["homeGoals"].is_null() && m["date"].as_str().is_some_and(|d| d < yesterday);
+    season["matches"].as_array().into_iter().flatten().filter(late).map(|m| format!("{} {}-{}", text(m, "date"), text(m, "home"), text(m, "away"))).collect()
+}
+
+/// One line per competition with missing results, for the report of the workflow.
+fn check() -> Result<()> {
+    for (id, name) in LEAGUES.into_iter().map(|r| (r.id, r.name)).chain([(model::cup::ID, model::cup::NAME)]) {
+        let path = format!("data/{id}/season.json");
+        let late = overdue(&parse_json(&fs::read(&path).map_err(|e| format!("{path}: {e}"))?, "season")?, now());
+        if !late.is_empty() {
+            println!("- {name}: {} without a result ({})", late.len(), late.iter().take(5).cloned().collect::<Vec<_>>().join(", "));
+        }
+    }
+    Ok(())
+}
+
 fn review(rules: &Rules) -> Result<()> {
     let settings = load::<Tuned>(rules, "backtest")?.settings;
     let calls = backtest::calls(&load(rules, "history")?, &load(rules, "season")?, rules, &settings)?;
@@ -338,6 +359,7 @@ fn main() -> Result<()> {
         Some("archive") => archive::import(Path::new(second.ok_or("usage: update archive FOLDER")?)),
         Some("research") => research::run(Path::new(second.ok_or("usage: update research FOLDER")?)),
         Some("backtest") => each(second, tune),
+        Some("check") => check(),
         Some("calls") => each(second, review),
         Some("forecast") => each(second, recalculate),
         Some("notable") => each(second, replay_notable),
@@ -364,6 +386,16 @@ mod tests {
         season.matches[0].home_goals = None;
         let day = |d: u64| 1_798_000_000 + d * 86_400;
         assert!(super::game_near(&season, day(0)) && super::game_near(&season, day(1)) && !super::game_near(&season, day(3)));
+    }
+
+    #[test]
+    fn only_old_games_are_overdue() {
+        let season = serde_json::json!({"matches": [
+            {"date": "2026-12-21", "home": "LAZ", "away": "ROM", "homeGoals": null},
+            {"date": "2026-12-21", "home": "INT", "away": "MIL", "homeGoals": 1},
+            {"date": "2026-12-22", "home": "NAP", "away": "JUV", "homeGoals": null},
+        ]});
+        assert_eq!(super::overdue(&season, 1_798_000_000), ["2026-12-21 LAZ-ROM"]);
     }
 
     #[test]

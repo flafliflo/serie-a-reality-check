@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   schedule:
     # UTC. Each run watches the games of the day for up to six hours and ends at once when there are none.
-    - cron: '41 9,14,18 * * *'
+    # GitHub starts late or not at all when it is busy, so there are spare starts. One that is not needed asks once and ends.
+    - cron: '41 9,11,13,15,17,19 * * *'
 
 permissions:
   contents: read
