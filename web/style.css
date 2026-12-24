@@ -244,7 +244,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 
 /* Next games */
 .outlook{display:grid;gap:14px}
-.outlook.tile{padding:24px}
+.outlook.tile{padding:24px}.outlook+.soft{margin-top:16px}
 .sides{display:grid;gap:10px;font-size:19px;font-weight:600}
 .sides>span{display:flex;align-items:center;gap:12px}
 .split{display:flex;gap:2px;height:8px}
@@ -671,6 +671,7 @@ summary{cursor:pointer;list-style:none}
 summary::-webkit-details-marker{display:none}
 .findings summary strong::after,.more-block summary::after{content:"";display:inline-block;width:.45em;height:.45em;margin-left:.6em;border:solid var(--soft);border-width:0 1.500px 1.500px 0;transform:translateY(-.2em) rotate(45deg);transition:transform .25s var(--ease)}
 [open]>summary strong::after,.more-block[open]>summary::after{transform:translateY(.05em) rotate(225deg)}
+#privacy{scroll-margin-top:calc(var(--nav) + 16px)}
 .more-block{border-top:1px solid var(--line);margin-top:0}
 .more-block:last-of-type{border-bottom:1px solid var(--line)}
 .more-block>summary{font-size:21px;font-weight:600;padding:22px 0;display:flex;justify-content:space-between;align-items:center}
@@ -741,6 +742,8 @@ table+.more-block{margin-top:48px}
   .fixture{font-size:30px}
   .fixture .crest{display:none}
   .choice button{padding:8px 13px}
+  .record td:has(.lane){width:30%}
+  .choice:has(button:nth-child(4)) button{padding-inline:9px}
   .lead{font-size:19px}
   .wide{display:none}
   .two,.whatif{grid-template-columns:1fr;gap:48px}
@@ -762,6 +765,7 @@ table+.more-block{margin-top:48px}
   .readout .xg dd{font-size:56px}
   .facts{gap:20px 32px}
   .facts dd{font-size:36px}
+  .facts.four{flex-wrap:nowrap;justify-content:space-between;gap:8px;width:100%}.facts.four div{min-width:0;flex:1}.facts.four dd{font-size:28px}.facts.four dt{font-size:12px;line-height:1.3}
   .person .facts{flex-wrap:nowrap;justify-content:space-between;gap:8px;width:100%}.person .facts div{min-width:0;flex:1}.person .facts dd{font-size:30px}.person .facts dt{font-size:12px;line-height:1.3}
   .career li{grid-template-columns:1fr auto}
   .career li>small{grid-column:1/-1}
@@ -826,6 +830,8 @@ table+.more-block{margin-top:48px}
 .hype b{font-size:24px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
 .hype small{font-size:12px}
 .call{color:var(--soft)}.call.right{color:var(--above-ink)}
+.record h2{margin-top:72px}.record h2:first-child{margin-top:0;font-size:var(--title)}.record .lead{margin:12px 0 28px}.record th{white-space:nowrap}.record th small{display:block}.record .miss{white-space:normal}.record .fine a{font-size:inherit}.record .keys,.record .fine{margin-top:20px}.record td:has(.lane){width:44%}.miss:hover{color:var(--link)}
+.calls-total{margin-block:var(--gap) 0}
 .calls{margin-bottom:20px;color:var(--soft)}.calls strong{color:var(--text)}
 .marks-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 56px;margin-bottom:44px}
 .marks-list li{display:flex;align-items:center;gap:20px;animation:rise .6s calc(var(--i)*45ms) cubic-bezier(.2,.8,.2,1) backwards}
@@ -1062,3 +1068,19 @@ p.live-on>b::before{content:"";display:inline-block;width:8px;height:8px;margin-
   .road section{animation:arrive linear both;animation-timeline:view();animation-range:entry 10% cover 32%}
 }}
 @keyframes arrive{from{opacity:.15;transform:translateY(48px) scale(.9)}}
+.actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 24px}
+.actions .fine{margin:0}.actions .fine:empty{display:none}
+.link.file{display:inline-flex;align-items:center;min-height:44px;margin-top:8px}
+.picks button:disabled{opacity:.6;cursor:default}
+.my-club{display:grid;grid-template-columns:1.3fr 1fr 1.3fr;align-items:center;gap:4px 24px;margin-top:var(--gap);padding:14px clamp(17px,2.4vw,32px);border-radius:24px;background:var(--surface)}
+.my-club a{display:flex;align-items:center;gap:14px;min-height:56px}
+.my-club .crest{width:40px;height:40px}
+.my-club strong{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.my-club small{display:block;font-size:14px;color:var(--soft)}
+.my-club a:hover strong{color:var(--link)}
+aside:has(.my-club)+.calls-total{margin-top:40px}
+@media (max-width:734px){
+  .wrap:has(>.my-club){width:92%}
+  .my-club{grid-template-columns:1fr 1.7fr}
+  .my-club>a:first-child{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:10px}
+}

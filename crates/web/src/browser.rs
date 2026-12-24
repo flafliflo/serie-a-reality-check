@@ -16,6 +16,54 @@ extern "C" {
     fn start_view_transition(this: &Doc, change: &js_sys::Function) -> JsValue;
 }
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(extends = web_sys::Navigator)]
+    type Sharing;
+    #[wasm_bindgen(method, catch)]
+    fn share(this: &Sharing, data: &JsValue) -> Result<js_sys::Promise, JsValue>;
+    #[wasm_bindgen(method, getter, catch)]
+    fn clipboard(this: &Sharing) -> Result<Clipboard, JsValue>;
+    type Clipboard;
+    #[wasm_bindgen(method, catch, js_name = writeText)]
+    fn write_text(this: &Clipboard, text: &str) -> Result<js_sys::Promise, JsValue>;
+}
+
+/// Hands the address of this page to the system, or copies it where that is not possible.
+#[component]
+pub fn Share(title: String) -> impl IntoView {
+    use crate::i18n::pick;
+    use wasm_bindgen_futures::JsFuture;
+    let copied = RwSignal::new(false);
+    let timer = StoredValue::new(None::<TimeoutHandle>);
+    let click = move |_| {
+        let Ok(path) = window().location().pathname() else { return };
+        let url = format!("{}{path}", model::address::ORIGIN);
+        let nav = window().navigator();
+        let share = nav.unchecked_ref::<Sharing>();
+        if js_sys::Reflect::get(&nav, &"share".into()).is_ok_and(|f| f.is_function()) {
+            let data = js_sys::Object::new();
+            let _ = js_sys::Reflect::set(&data, &"title".into(), &title.as_str().into());
+            let _ = js_sys::Reflect::set(&data, &"url".into(), &url.into());
+            if let Ok(promise) = share.share(&data) {
+                leptos::task::spawn_local(async move { let _ = JsFuture::from(promise).await; });
+            }
+        } else if let Ok(promise) = share.clipboard().and_then(|c| c.write_text(&url)) {
+            leptos::task::spawn_local(async move {
+                if JsFuture::from(promise).await.is_ok() && timer.try_get_value().is_some() {
+                    if let Some(previous) = timer.get_value() { previous.clear(); }
+                    copied.set(true);
+                    timer.set_value(set_timeout_with_handle(move || { copied.try_set(false); }, std::time::Duration::from_secs(2)).ok());
+                }
+            });
+        }
+    };
+    view! {
+        <button type="button" class="link" on:click=click>{pick("Share", "Teilen", "Condividi")}</button>
+        <span role="status" class="fine">{move || copied.get().then(|| pick("Link copied", "Link kopiert", "Link copiato"))}</span>
+    }
+}
+
 /// The visitor asked for less motion.
 pub fn calm() -> bool {
     window().match_media("(prefers-reduced-motion: reduce)").ok().flatten().is_some_and(|m| m.matches())

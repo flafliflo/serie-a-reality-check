@@ -8,6 +8,7 @@ use crate::router::href;
 use crate::showdown::Showdown;
 use crate::t;
 use leptos::prelude::*;
+use model::record::{calls, right};
 use model::site::SiteMatch;
 
 /// The chances of a game as a bar and as numbers.
@@ -38,18 +39,6 @@ pub fn game_row(i: usize, url: String, date: &str, home: &str, away: &str, score
     }
 }
 
-/// Whether the result the model held most likely before the game came true.
-fn right(m: &SiteMatch) -> Option<bool> {
-    let ((x, y), p) = (m.score?, m.before?);
-    let came = match x.cmp(&y) { std::cmp::Ordering::Greater => 0, std::cmp::Ordering::Equal => 1, std::cmp::Ordering::Less => 2 };
-    Some(p.iter().all(|q| *q <= p[came]))
-}
-
-/// Right calls and games with a call.
-pub fn calls(games: impl Iterator<Item = &'static SiteMatch>) -> (usize, usize) {
-    games.filter_map(right).fold((0, 0), |(hits, n), r| (hits + usize::from(r), n + 1))
-}
-
 #[component]
 fn Round(k: usize) -> impl IntoView {
     let mut games: Vec<&'static SiteMatch> = site().matches.iter().filter(|m| m.matchday == k).collect();
@@ -60,7 +49,7 @@ fn Round(k: usize) -> impl IntoView {
         game_row(i, href("match", &m.id), &m.date, &m.home, &m.away, m.score, chance, m.score.is_none().then(|| hype(m)), right(m))
     }).collect_view();
     view! {
-        {(n > 0).then(|| view! { <p class="calls"><strong>{t!("{hits} of {n} right.", "{hits} von {n} richtig.", "{hits} su {n} giuste.")}</strong>" "{t!("The result we held most likely, season so far: {all} of {of}.", "Gezählt wird der wahrscheinlichste Ausgang, bisher in der Saison: {all} von {of}.", "Conta l\u{2019}esito più probabile, finora in stagione: {all} su {of}.")}</p> })}
+        {(n > 0).then(|| view! { <p class="calls"><strong>{t!("{hits} of {n} right.", "{hits} von {n} richtig.", "{hits} su {n} giuste.")}</strong>" "{t!("The result we held most likely, season so far: {all} of {of}.", "Gezählt wird der wahrscheinlichste Ausgang, bisher in der Saison: {all} von {of}.", "Conta l\u{2019}esito più probabile, finora in stagione: {all} su {of}.")}" "<a class="link" href=crate::router::to("forecast", "record")>{pick("Track record", "Zur Bilanz", "Bilancio")}</a></p> })}
         <ol class="fixtures">{rows}</ol>
     }
 }

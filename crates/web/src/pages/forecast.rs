@@ -1,22 +1,16 @@
 use crate::browser::flip;
 use crate::chart::{LineChart, Look, Series};
-use crate::data::{august, fc, ids, name, now, rules};
-use crate::fmt::{num, ordinal, percent};
-use crate::i18n::{pick, the_title, title_word};
+use crate::data::{august, fc, ids, name, now, rules, site};
+use crate::fmt::{day, num, ordinal, percent};
+use crate::i18n::{pick, the_title};
 use crate::parts::{Choice, ClubLink, Rolling, hide_tip, show_tip};
-use crate::router::replace;
-use crate::sim::WhatIf;
+use crate::router::{href, replace, to};
+use crate::sim::{WhatIf, europe_note, metrics, value};
 use crate::t;
 use leptos::html::Tbody;
 use leptos::prelude::*;
+use model::record;
 use model::types::TeamForecast;
-
-fn metrics() -> Vec<(&'static str, &'static str)> {
-    vec![("title", title_word()), ("top4", pick("Top four", "Top 4", "Prime 4")), ("relegation", pick("Relegation", "Abstieg", "Retrocessione"))]
-}
-fn value(t: &TeamForecast, metric: &str) -> f64 {
-    match metric { "title" => t.title, "top4" => t.top4, _ => t.relegation }
-}
 
 /// The heat strip in words: the most likely final place and its chance.
 fn likeliest(t: &TeamForecast) -> String {
@@ -40,14 +34,14 @@ fn FinalTable() -> impl IntoView {
     view! {
         <div class="controls">
             <Choice label=pick("Forecast date", "Stand der Prognose", "Data della previsione") options=vec![("now", pick("Now", "Jetzt", "Ora")), ("august", pick("August", "August", "Agosto"))] value=when on_pick=move |v| flip(body.get_untracked().map(|b| (*b).clone().into()), move || when.set(v))/>
-            <Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=metrics() value=metric on_pick=move |v| metric.set(v)/>
+            <Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=metrics(true) value=metric on_pick=move |v| metric.set(v)/>
         </div>
         <table class="final">
             <thead><tr>
                 <th scope="col"><span class="sr">{pick("Place", "Platz", "Posizione")}</span></th><th scope="col">{pick("Club", "Klub", "Club")}</th>
                 <th scope="col" class="wide">{let n = rules().clubs; t!("Final place, 1st to {n}th", "Endplatz, 1 bis {n}", "Posizione finale, da 1 a {n}")}</th>
                 <th scope="col" class="num">{pick("Points", "Punkte", "Punti")}</th>
-                <th scope="col" class="num">{move || metrics().into_iter().find(|m| m.0 == metric.get()).map(|m| m.1)}</th>
+                <th scope="col" class="num">{move || metrics(true).into_iter().find(|m| m.0 == metric.get()).map(|m| m.1)}</th>
             </tr></thead>
             <tbody node_ref=body>
                 <For each=move || place.get() key=|id| *id let:id>
@@ -64,6 +58,7 @@ fn FinalTable() -> impl IntoView {
                 </For>
             </tbody>
         </table>
+        <p class="fine center" hidden=move || metric.get() != "europe">{europe_note()}</p>
         {rules().playoff.map(|n| { let o = ordinal(n); let below = rules().below; view! { <p class="fine center">{t!("Relegation means the direct places. The club that finishes {o} plays off against the third of the {below}, which is not counted here.", "Abstieg heisst hier direkter Abstieg. Der Klub auf Platz {n} spielt noch gegen den Dritten der {below}, das ist nicht eingerechnet.", "Retrocessione significa retrocessione diretta. Chi arriva in {o} posizione gioca lo spareggio contro la terza della {below}, qui non incluso.")}</p> } })}
     }
 }
@@ -72,7 +67,7 @@ fn FinalTable() -> impl IntoView {
 fn History() -> impl IntoView {
     let metric = RwSignal::new("title");
     view! {
-        <div class="controls"><Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=metrics() value=metric on_pick=move |v| metric.set(v)/></div>
+        <div class="controls"><Choice label=pick("Chance of", "Chance auf", "Probabilità di") options=metrics(false) value=metric on_pick=move |v| metric.set(v)/></div>
         {move || {
             let m = metric.get();
             let mut order: Vec<&'static str> = ids().collect();
@@ -89,9 +84,54 @@ fn History() -> impl IntoView {
     }
 }
 
+/// Every call of the season against the results.
+#[component]
+fn Record() -> impl IntoView {
+    let games = || site().matches.iter();
+    let (hits, n) = record::calls(games());
+    if n == 0 {
+        return view! { <p class="soft center">{pick("Nothing to count yet.", "Noch gibt es nichts zu zählen.", "Non c\u{2019}è ancora nulla da contare.")}</p> }.into_any();
+    }
+    let (you, model, total) = record::tip_record(&crate::sim::saved_tips(), &site().matches);
+    let home = record::home_wins(games());
+    let groups = record::calibration(games()).into_iter().zip(["<20%", "20\u{2013}40%", "40\u{2013}60%", ">60%"]).filter(|(g, _)| g.n > 0).map(|(g, range)| {
+        let said = percent(g.said);
+        view! { <tr>
+            <th scope="row">{range}<small>{t!("average {said}", "im Schnitt {said}", "in media {said}")}</small></th>
+            <td><span class="lane" aria-hidden="true"><i style=format!("width:{:.1}%", g.came * 100.)></i><u style=format!("left:{:.1}%", g.said * 100.)></u></span></td>
+            <td class="num strong">{percent(g.came)}</td><td class="num soft">{g.n}</td>
+        </tr> }
+    }).collect_view();
+    let misses = record::misses(games(), 5).into_iter().map(|(m, p)| {
+        let (x, y) = m.score.unwrap_or_default();
+        view! { <tr><th scope="row"><a class="miss" href=href("match", &m.id)>{format!("{} \u{2013} {} {x}:{y}", name(&m.home), name(&m.away))}<small>{day(&m.date)}</small></a></th><td class="num strong">{percent(p)}</td></tr> }
+    }).collect_view();
+    let since = day(record::PUBLISHED_SINCE);
+    view! {
+        <div class="narrow center-box record">
+            {(total > 0).then(|| view! { <p class="lead">{t!("You: {you} of {total} right. The model: {model} of {total}.", "Du: {you} von {total} richtig. Das Modell: {model} von {total}.", "Tu: {you} su {total} giuste. Il modello: {model} su {total}.")}</p> })}
+            <h2>{t!("{hits} of {n} right.", "{hits} von {n} richtig.", "{hits} su {n} giuste.")}</h2>
+            <p class="lead">{t!("What counts is the likeliest result. Always naming the home side would have been right {home} times.", "Gezählt wird der wahrscheinlichste Ausgang. Wer immer auf Heimsieg tippt, läge {home} Mal richtig.", "Conta l\u{2019}esito più probabile. Puntando sempre sulla squadra di casa: {home} giuste.")}</p>
+            <h2>{pick("Do the percentages hold?", "Stimmen die Prozente?", "Le percentuali reggono?")}</h2>
+            <p class="lead">{pick("What the model puts at 50% should happen every second time.", "Was das Modell bei 50% sieht, sollte jedes zweite Mal eintreffen.", "Ciò che il modello dà al 50% dovrebbe accadere una volta su due.")}</p>
+            <table>
+                <thead><tr><th scope="col">{pick("Stated", "Angabe", "Indicato")}</th><th aria-hidden="true"></th><th scope="col" class="num">{pick("Came true", "Eingetroffen", "Avverato")}</th><th scope="col" class="num">{pick("Cases", "Fälle", "Casi")}</th></tr></thead>
+                <tbody>{groups}</tbody>
+            </table>
+            <p class="keys" aria-hidden="true"><span><i></i>{pick("came true", "eingetroffen", "avverato")}</span><span class="tick"><i></i>{pick("stated", "angegeben", "indicato")}</span></p>
+            <h2>{pick("Furthest off.", "Am weitesten daneben.", "Gli errori più grandi.")}</h2>
+            <table>
+                <thead><tr><th scope="col">{pick("Game", "Spiel", "Partita")}</th><th scope="col" class="num">{pick("Chance of this result", "Chance für diesen Ausgang", "Probabilità di questo esito")}</th></tr></thead>
+                <tbody>{misses}</tbody>
+            </table>
+            <p class="fine">{t!("Every call uses only results from before the game. Games before {since} were worked out later; since then the forecast shown here before the game counts. ", "Jede Prognose nutzt nur Ergebnisse von vor dem Spiel. Spiele vor dem {since} haben wir nachträglich berechnet, seither zählt die Prognose, die vor dem Spiel hier stand. ", "Ogni previsione usa solo i risultati precedenti. Le partite prima del {since} sono state calcolate dopo; da allora conta la previsione pubblicata qui prima della partita. ")}<a class="link" href=to("method", "")>{pick("Method", "Methode", "Metodo")}</a></p>
+        </div>
+    }.into_any()
+}
+
 #[component]
 pub fn ForecastPage(tab: String) -> impl IntoView {
-    let tabs = vec![("table", pick("Table", "Tabelle", "Classifica")), ("play", pick("Play yourself", "Selbst spielen", "Gioca tu")), ("history", pick("History", "Verlauf", "Andamento"))];
+    let tabs = vec![("table", pick("Table", "Tabelle", "Classifica")), ("play", pick("Play yourself", "Selbst spielen", "Gioca tu")), ("history", pick("History", "Verlauf", "Andamento")), ("record", pick("Record", "Bilanz", "Bilancio"))];
     let first = tabs.iter().find(|t| t.0 == tab).map_or("table", |t| t.0);
     let shown = RwSignal::new(first);
     let mut race: Vec<&'static str> = ids().collect();
@@ -100,11 +140,12 @@ pub fn ForecastPage(tab: String) -> impl IntoView {
     view! {
         <header class="wrap opening">
             <h1 tabindex="-1">{t!("{club}: {chance} for the title.", "{club}: {chance} für den Titel.", "{club}: {chance} di vincere {title}.")}</h1>
-            <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=shown on_pick=move |v| { shown.set(v); replace(&crate::router::to("forecast", v)); }/>
+            <Choice label=pick("View", "Ansicht", "Vista") options=tabs value=shown on_pick=move |v| { shown.set(v); replace(&to("forecast", v)); }/>
         </header>
         <section class="wrap">{move || match shown.get() {
             "play" => view! { <p class="lead center">{pick("Pick the winners. Your browser then plays the season 10,000 times.", "Tippe die Sieger. Dein Browser spielt die Saison dann 10\u{2019}000 Mal durch.", "Scegli chi vince. Il tuo browser gioca poi la stagione 10.000 volte.")}</p><WhatIf/> }.into_any(),
             "history" => view! { <History/> }.into_any(),
+            "record" => view! { <Record/> }.into_any(),
             _ => view! { <FinalTable/> }.into_any(),
         }}</section>
     }

@@ -135,6 +135,13 @@ pub struct TeamForecast {
     pub relegation: f64,
 }
 
+impl TeamForecast {
+    /// Chance of the places 1 to 6, which usually lead to a European cup. The winner of a national cup can shift them.
+    pub fn europe(&self) -> f64 {
+        self.positions.iter().take(6).sum::<f64>().min(1.)
+    }
+}
+
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Odds {

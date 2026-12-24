@@ -66,6 +66,7 @@ impl Page {
     pub fn head(&self) -> String {
         let (title, description, url) = (escape(&self.title), escape(&self.description), format!("{ORIGIN}{}", self.urls[self.lang]));
         let mut out = format!("<title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n<meta property=\"og:title\" content=\"{title}\">\n<meta property=\"og:description\" content=\"{description}\">\n");
+        out += &format!("<link rel=\"alternate\" type=\"application/rss+xml\" href=\"{ORIGIN}{BASE}{}/feed.xml\">\n", LANGUAGES[self.lang]);
         if self.other == Some("404.html") {
             return out + "<meta name=\"robots\" content=\"noindex\">\n";
         }
@@ -100,7 +101,9 @@ macro_rules! say {
 
 mod cup;
 mod first;
+mod subscriptions;
 pub use first::notes;
+pub use subscriptions::write_subscriptions;
 
 fn percent(p: f64) -> String {
     match p { p if p < 0.005 => "<1%".into(), p if p > 0.995 => ">99%".into(), p => format!("{:.0}%", (p * 100.).round()) }
@@ -358,7 +361,11 @@ impl Writer<'_> {
             let own = if g.kind == GoalKind::Own { [", own goal", ", Eigentor", ", autogol"][lang] } else { "" };
             format!("{}\u{2032} {}{own} ({})", escape(&g.minute), escape(&g.player), self.name(if g.home { &m.home } else { &m.away }))
         }));
-        let mut page = self.page("match", &m.id, title, description, format!("<p>{}, {}</p>\n{goals}", self.club(&m.home), self.club(&m.away)));
+        let before = m.before.filter(|_| m.score.is_some()).map(|p| {
+            let [h, d, a] = p.map(|p| escape(&percent(p)));
+            say!(lang, "<p>Forecast before the game: {home} {h}, draw {d}, {away} {a}.</p>\n", "<p>Prognose vor dem Spiel: {home} {h}, Remis {d}, {away} {a}.</p>\n", "<p>Previsione prima della partita: {home} {h}, pareggio {d}, {away} {a}.</p>\n")
+        }).unwrap_or_default();
+        let mut page = self.page("match", &m.id, title, description, format!("<p>{}, {}</p>\n{before}{goals}", self.club(&m.home), self.club(&m.away)));
         let team = |name: &str| json!({"@type": "SportsTeam", "name": name});
         page.data.push(json!({"@context": "https://schema.org", "@type": "SportsEvent", "name": pair, "sport": "Soccer", "startDate": m.kickoff.as_deref().unwrap_or(&m.date),
             "url": format!("{ORIGIN}{}", page.urls[lang]), "homeTeam": team(home), "awayTeam": team(away), "superEvent": {"@type": "SportsEvent", "name": format!("{league} {}", self.l.site.season.replace('-', "/"))}}));
@@ -388,7 +395,7 @@ pub fn all(leagues: &[League], cup: Option<&Cup>) -> Vec<Page> {
     out.push(Page { other: Some("index.html"), ..front(leagues, cup, 0) });
     out.push(Page {
         other: Some("404.html"), listed: false, league: "none".into(), title: "Calciometro".into(), data: vec![],
-        text: first::page("", 0, "missing", &[], &first::opening("missing", "There is nothing here.", "The address may be old or mistyped."), &link(BASE, "Calciometro")), ..front(leagues, cup, 0)
+        text: first::page("", 0, "missing", &[], &first::missing(), ""), ..front(leagues, cup, 0)
     });
     if let Some(cup) = cup {
         out.extend((0..3).flat_map(|lang| cup::all(cup, lang)));

@@ -9,16 +9,16 @@ pub fn link(url: &'static str, text: &'static str) -> impl IntoView {
 }
 
 #[component]
-pub fn Part(title: &'static str, #[prop(optional)] open: bool, children: Children) -> impl IntoView {
-    view! { <details class="more-block" open=open><summary>{title}</summary><div>{children()}</div></details> }
+pub fn Part(title: &'static str, #[prop(optional)] open: bool, #[prop(optional, into)] id: Option<&'static str>, children: Children) -> impl IntoView {
+    view! { <details class="more-block" id=id open=open><summary>{title}</summary><div>{children()}</div></details> }
 }
 
 /// What the site stores and whom the browser talks to, and where to write.
 #[component]
 pub fn Privacy() -> impl IntoView {
     view! {
-        <Part title=pick("Privacy and contact", "Datenschutz und Kontakt", "Privacy e contatti")>
-            <p>{pick("No cookies, no accounts, no tracking and no advertising. Your browser only remembers the language and the light or dark mode, and keeps files for the next visit.", "Keine Cookies, keine Konten, kein Tracking, keine Werbung. Dein Browser merkt sich nur Sprache und helles oder dunkles Design und behält Dateien für den nächsten Besuch.", "Niente cookie, account, tracciamento o pubblicità. Il browser ricorda solo la lingua e il tema chiaro o scuro e conserva alcuni file per la visita successiva.")}</p>
+        <Part id="privacy" title=pick("Privacy and contact", "Datenschutz und Kontakt", "Privacy e contatti")>
+            <p>{pick("No cookies, no accounts, no tracking and no advertising. Your browser remembers your language and theme and keeps files for the next visit. Your club and tips stay on this device.", "Keine Cookies, keine Konten, kein Tracking, keine Werbung. Dein Browser merkt sich Sprache und Design und behält Dateien für den nächsten Besuch. Dein Klub und deine Tipps bleiben auf diesem Gerät.", "Niente cookie, account, tracciamento o pubblicità. Il browser ricorda la lingua e il tema e conserva alcuni file per la visita successiva. La tua squadra e i tuoi pronostici restano su questo dispositivo.")}</p>
             <p>{pick("The site is hosted by GitHub, which processes your IP address to deliver it. Live scores of the Serie A come from GitHub too. ", "Die Seite liegt bei GitHub. GitHub verarbeitet deine IP-Adresse, um sie auszuliefern. Auch die Live-Resultate der Serie A kommen von dort. ", "Il sito è ospitato da GitHub, che elabora il tuo indirizzo IP per fornirlo. Anche i risultati in diretta della Serie A arrivano da lì. ")}{link("https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement", pick("GitHub privacy statement", "Datenschutz von GitHub", "Privacy di GitHub"))}</p>
             <p>{pick("Highlights are loaded from YouTube only when you start one. Google then receives your IP address and may store data in your browser. ", "Highlights lädt die Seite erst von YouTube, wenn du eines startest. Google erhält dann deine IP-Adresse und kann Daten im Browser speichern. ", "I video vengono caricati da YouTube solo quando li avvii. Google riceve allora il tuo indirizzo IP e può salvare dati nel browser. ")}{link("https://policies.google.com/privacy", pick("Google privacy policy", "Datenschutz von Google", "Privacy di Google"))}</p>
             <p>{pick("Found a mistake or have a question? ", "Fehler gefunden oder eine Frage? ", "Hai trovato un errore o hai una domanda? ")}{link("https://github.com/flafliflo/serie-a-reality-check/issues", pick("Write to us on GitHub", "Schreib uns auf GitHub", "Scrivici su GitHub"))}</p>
@@ -30,7 +30,7 @@ pub fn Privacy() -> impl IntoView {
 pub fn Method() -> impl IntoView {
     let b = &site().backtest;
     let label = |y: &str| y.parse::<u32>().map_or_else(|_| y.into(), |n| format!("{n}/{:02}", (n + 1) % 100));
-    let (hits, played) = super::matches::calls(site().matches.iter());
+    let (hits, played) = model::record::calls(site().matches.iter());
     let years: Vec<&String> = b.evaluation.keys().collect();
     let misses: Vec<f64> = b.preseason.values().flat_map(|s| [s.dc.mae_bounds.0, s.dc.mae_bounds.1]).collect();
     let low = num(misses.iter().copied().fold(f64::MAX, f64::min), 0);

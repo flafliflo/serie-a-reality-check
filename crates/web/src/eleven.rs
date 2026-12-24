@@ -18,9 +18,10 @@ fn halves(name: &str) -> Vec<&str> {
     }
 }
 
+/// `coming`: this is about the next league game, the only one a known ban applies to.
 #[component]
-pub fn Lineup(id: &'static str) -> impl IntoView {
-    let Some(eleven) = best_eleven(id) else {
+pub fn Lineup(id: &'static str, #[prop(default = true)] coming: bool) -> impl IntoView {
+    let Some(eleven) = best_eleven(id, coming) else {
         let counted = db().index.squad(id).iter().any(|p| p.apps.is_some());
         return view! { <p class="soft center">{if counted || latest() < 3 {
             pick("Not enough games yet for a line-up.", "Noch zu wenige Spiele für eine Aufstellung.", "Ancora troppo poche partite per una formazione.")
@@ -32,6 +33,7 @@ pub fn Lineup(id: &'static str) -> impl IntoView {
     let colors = colors(id);
     let (a, b) = (colors.first().cloned().unwrap_or("#888".into()), colors.get(1).cloned().unwrap_or("#fff".into()));
     let games = db().profiles[id].games;
+    let out: Vec<_> = db().index.squad(id).iter().filter(|p| coming && p.suspended).map(|p| p.name.as_str()).collect();
     let risk: Vec<_> = eleven.lines.iter().flatten().filter(|p| one_from_ban(p)).map(|p| p.name.as_str()).collect();
     let men = eleven.lines.iter().zip([6., 27., 52., 78.]).flat_map(|(line, x)| {
         let n = line.len() as f64;
@@ -61,11 +63,12 @@ pub fn Lineup(id: &'static str) -> impl IntoView {
         <figure class="lineup">
             <figcaption>{shape}</figcaption>
             <svg viewBox="0 45 360 425"><path class="grass" d=grass/><path class="chalk" d=markings(&camera)/>{men}</svg>
+            {(!out.is_empty()).then(|| { let names = out.join(", "); view! { <p class="fine">{t!("Likely suspended: {names}", "Wohl gesperrt: {names}", "Probabili squalificati: {names}")}</p> } })}
             {(!risk.is_empty()).then(|| { let names = risk.join(", "); view! { <p class="fine">{t!("One yellow card from a ban: {names}", "Eine Gelbe Karte vor der Sperre: {names}", "In diffida: {names}")}</p> } })}
         </figure>
     }.into_any()
 }
 
 pub fn lineup_note() -> &'static str {
-    pick("Estimated from appearances. We do not know sides, injuries or suspensions.", "Geschätzt nach Einsätzen. Seiten, Verletzungen und Sperren kennen wir nicht.", "Stima in base alle presenze. Non conosciamo fasce, infortuni e squalifiche.")
+    pick("Estimated from appearances. Bans come from the cards of the last league game. We do not know sides or injuries.", "Geschätzt nach Einsätzen. Sperren folgen aus den Karten des letzten Ligaspiels. Seiten und Verletzungen kennen wir nicht.", "Stima in base alle presenze. Le squalifiche derivano dai cartellini dell\u{2019}ultima partita di campionato. Non conosciamo fasce e infortuni.")
 }

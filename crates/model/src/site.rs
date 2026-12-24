@@ -77,6 +77,9 @@ pub struct SitePlayer {
     pub goals: Option<u32>,
     pub conceded: Option<u32>,
     pub yellow: Option<u32>,
+    /// Likely banned for the next league game.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub suspended: bool,
     pub last: Option<LastSeason>,
     pub projection: Projection,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -216,10 +219,35 @@ pub struct Glance {
     pub titles: Vec<(String, f64)>,
     /// How many seasons were simulated.
     pub draws: u32,
+    /// Right calls and played games with a call, where the competition has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<(usize, usize)>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub club_updates: BTreeMap<String, ClubUpdate>,
     pub next: Option<NextGame>,
     /// Latest completed home game per club (date and match slug).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub home_games: BTreeMap<String, (String, String)>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ClubUpdate {
+    pub points: u32,
+    pub chance: ClubChance,
+    pub probability: f64,
+    pub change: Option<f64>,
+    pub next: Option<ClubGame>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub enum ClubChance { Title, TopFour, Relegation }
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ClubGame {
+    pub opponent: String,
+    pub slug: String,
+    pub date: String,
+    pub win: f64,
 }
 
 /// What the search knows about a competition. Players and games name a club by its position in `clubs`.

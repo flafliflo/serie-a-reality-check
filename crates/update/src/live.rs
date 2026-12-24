@@ -2,7 +2,7 @@
 use crate::{Result, iso};
 use model::{live::*, players::key};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::Path, time::Duration};
+use std::{collections::{BTreeMap, BTreeSet}, path::Path, time::Duration};
 
 const BASE: &str = "https://soccer.highlightly.net";
 const SEASON: &str = "2026";
@@ -118,12 +118,49 @@ impl Api {
         Ok(self.get(&format!("/statistics/{number}"), &[])?.map(|v| figures(feed, &v, id)).unwrap_or_default())
     }
 
-    /// Statistics and everyone who played, with two requests.
-    fn details(&mut self, feed: &Feed, number: u64, id: &str) -> Result<(Figures, Option<Appearances>)> {
-        let Some(game) = self.get(&format!("/matches/{number}"), &[])? else { return Ok(Default::default()) };
-        let lineups = self.get(&format!("/lineups/{number}"), &[])?.unwrap_or_default();
-        Ok((figures(feed, &game[0]["statistics"], id), appearances(feed, &game[0]["events"], &lineups, id)))
+    /// Statistics and cards with one request. The players of both sides cost a second one.
+    fn details(&mut self, feed: &Feed, number: u64, id: &str, counted: bool) -> Result<Details> {
+        let Some(game) = self.get(&format!("/matches/{number}"), &[])? else { return Ok(Details::default()) };
+        let game = &game[0];
+        let mut found = Details { figures: figures(feed, &game["statistics"], id), cards: cards(feed, &game["events"]), lineups: None };
+        if found.figures.is_empty() {
+            found.figures = self.figures(feed, number, id)?;
+        }
+        if counted {
+            let lineups = self.get(&format!("/lineups/{number}"), &[])?.unwrap_or_default();
+            found.lineups = appearances(feed, &game["events"], &lineups, id);
+        }
+        Ok(found)
     }
+}
+
+/// What is known about a finished game.
+#[derive(Default)]
+struct Details {
+    figures: Figures,
+    cards: Vec<Card>,
+    lineups: Option<Appearances>,
+}
+
+fn cards(feed: &Feed, events: &Value) -> Vec<Card> {
+    events.as_array().into_iter().flatten().filter_map(|e| {
+        let kind = e["type"].as_str()?.to_lowercase();
+        let red = kind.contains("red card");
+        (red || kind.contains("yellow card")).then_some(())?;
+        Some(Card { club: feed.club(e["team"]["name"].as_str()?)?.into(), player: e["player"].as_str()?.into(), red })
+    }).collect()
+}
+
+/// The last finished game of every club. Only its cards can mean a ban for the next one.
+fn latest(played: &[(String, String)]) -> BTreeSet<&String> {
+    let mut last = BTreeMap::<&str, &(String, String)>::new();
+    for game in played {
+        for club in game.1.split('-') {
+            let seen = last.entry(club).or_insert(game);
+            *seen = (*seen).max(game);
+        }
+    }
+    last.into_values().map(|g| &g.1).collect()
 }
 
 /// Starters and the players who came on. None unless both sides are complete.
@@ -345,11 +382,13 @@ pub fn busy(stats: &Statistics, now: u64) -> bool {
     stats.kickoffs.values().filter(|k| k.get(..10) == iso(now).get(..10)).filter_map(|k| seconds(k)).any(|k| now < k + 3 * 3600)
 }
 
-/// Fetches statistics and line-ups that finished games still lack, the newest first.
+/// Fetches statistics, cards and line-ups that finished games still lack, the newest first.
 pub fn complete(api: &mut Api, feed: &Feed, stats: &mut Statistics, played: &[(String, String)], now: u64) -> Result<usize> {
     let counted = |id: &str| id.split('-').any(|c| feed.counted.contains(&c));
+    let latest = latest(played);
+    stats.cards.retain(|id, _| latest.contains(id));
     let missing: Vec<&String> = {
-        let lacks = |id: &String| !stats.games.contains_key(id) || counted(id) && !stats.lineups.contains_key(id);
+        let lacks = |id: &String| !stats.games.contains_key(id) || counted(id) && !stats.lineups.contains_key(id) || latest.contains(id) && !stats.cards.contains_key(id);
         let mut m: Vec<_> = played.iter().filter(|(_, id)| lacks(id)).collect();
         // Line-ups first: without them a club has no numbers for its players at all.
         m.sort_by(|a, b| (counted(&b.1), b).cmp(&(counted(&a.1), a)));
@@ -377,17 +416,19 @@ pub fn complete(api: &mut Api, feed: &Feed, stats: &mut Statistics, played: &[(S
         if api.left <= RESERVE {
             break;
         }
-        let found = if counted(id) { api.details(feed, *number, id) } else { api.figures(feed, *number, id).map(|f| (f, None)) };
-        match found {
-            Ok((f, who)) => {
-                if f.is_empty() && who.is_none() {
+        match api.details(feed, *number, id, counted(id)) {
+            Ok(found) => {
+                if found.figures.is_empty() && found.lineups.is_none() {
                     println!("{id}: no statistics yet");
                     continue;
                 }
-                if !f.is_empty() {
-                    stats.games.insert(id.clone(), f);
+                if !found.figures.is_empty() {
+                    stats.games.insert(id.clone(), found.figures);
                 }
-                stats.lineups.extend(who.map(|w| (id.clone(), w)));
+                if latest.contains(id) {
+                    stats.cards.insert(id.clone(), found.cards);
+                }
+                stats.lineups.extend(found.lineups.map(|w| (id.clone(), w)));
                 added += 1;
             }
             // Keep what is already there.
@@ -521,7 +562,15 @@ mod tests {
             let mut b = row("Inter", "Como", "2026-11-08T19:45:00.000Z", "Finished", Some(90), Some("2 - 0"));
             b["id"] = json!(2);
             let body = if path == "/matches" { json!({"data": [b, a], "pagination": {"totalCount": 2}}) } else {
-                json!(["AS Roma", "Juventus", "Inter", "Como"].map(|n| json!({"team": {"name": n}, "statistics": [{"value": 3, "displayName": "Corners"}]})))
+                let corners = ["AS Roma", "Juventus", "Inter", "Como"].map(|n| json!({"team": {"name": n}, "statistics": [{"value": 3, "displayName": "Corners"}]}));
+                json!([{
+                    "statistics": corners,
+                    "events": [
+                        {"type": "Yellow Card", "team": {"name": "AS Roma"}, "player": "B. Cristante", "time": "31"},
+                        {"type": "Goal", "team": {"name": "AS Roma"}, "player": "P. Dybala", "time": "40"},
+                        {"type": "Red Card", "team": {"name": "Juventus"}, "player": "Bremer", "time": "88"},
+                    ],
+                }])
             };
             Ok(Answer { status: 200, left: Some(if path == "/matches" { 10 } else { RESERVE }), body: body.to_string().into_bytes() })
         };
@@ -529,13 +578,21 @@ mod tests {
         let mut stats = Statistics::default();
         let played = [("2026-11-08".to_string(), "INT-COM".to_string()), ("2026-12-19".into(), "ROM-JUV".into())];
         assert_eq!(complete(&mut api, &italy(), &mut stats, &played, seconds("2026-12-22T10:00:00Z").unwrap()).unwrap(), 1);
-        assert_eq!(*asked.borrow(), ["/matches", "/statistics/1"]);
+        assert_eq!(*asked.borrow(), ["/matches", "/matches/1"]);
         assert_eq!(stats.games["ROM-JUV"]["corners"], (3., 3.));
         assert_eq!(stats.kickoffs.len(), 2);
+        let cards: Vec<_> = stats.cards["ROM-JUV"].iter().map(|c| (c.club.as_str(), c.player.as_str(), c.red)).collect();
+        assert_eq!(cards, [("ROM", "B. Cristante", false), ("JUV", "Bremer", true)]);
         // Another game today: not a single request.
         stats.kickoffs.insert("TOR-LAZ".into(), "2026-12-22T17:00:00.000Z".into());
         assert_eq!(complete(&mut api, &italy(), &mut stats, &played, seconds("2026-12-22T12:00:00Z").unwrap()).unwrap(), 0);
         assert_eq!(asked.borrow().len(), 2);
+    }
+
+    #[test]
+    fn only_the_last_game_of_a_club_counts() {
+        let played = [("2026-12-20", "INT-COM"), ("2026-12-13", "COM-ROM"), ("2026-12-06", "INT-ROM")].map(|(d, id)| (d.to_string(), id.to_string()));
+        assert_eq!(latest(&played).into_iter().collect::<Vec<_>>(), ["COM-ROM", "INT-COM"]);
     }
 
     #[test]

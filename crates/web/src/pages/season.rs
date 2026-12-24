@@ -1,7 +1,7 @@
 use crate::analysis::by_performance;
 use crate::browser::flip;
-use crate::data::{by_diff, diff, diff_at, latest, name, perf, rank_now, table};
-use crate::fmt::{num, place, signed, tone};
+use crate::data::{by_diff, diff, diff_at, fc, latest, name, perf, rank_now, table};
+use crate::fmt::{day, num, place, signed, tone};
 use crate::i18n::pick;
 use crate::parts::{Choice, ClubLink, Crest, Diff};
 use crate::replay::Replay;
@@ -107,7 +107,8 @@ pub fn SeasonPage() -> impl IntoView {
     view! {
         <header class="wrap opening">
             <h1 tabindex="-1">{pick("The season against the prediction.", "Die Saison gegen die Prognose.", "La stagione contro la previsione.")}</h1>
-            <p class="lead">{t!("In August we had {club} in place {then}. Now they are {today}.", "Im August sahen wir {club} auf Platz {then}. Jetzt steht der Klub {today}.", "Ad agosto davamo {club} al {then}º posto. Ora è {today}.")}</p>
+            <p class="lead">{t!("Expected before the season: {club} in place {then}. Now they are {today}.", "Vor der Saison erwartet: {club} auf Platz {then}. Jetzt steht der Klub {today}.", "Atteso prima del via: {club} al {then}º posto. Ora è {today}.")}</p>
+            {fc().preseason.reconstructed.then(|| { let cutoff = day(&fc().preseason.cutoff); view! { <p class="fine">{t!("Worked out later, using only games before {cutoff}.", "Nachträglich berechnet, nur mit Spielen vor dem {cutoff}.", "Calcolato in seguito, solo con partite prima del {cutoff}.")}</p> } })}
         </header>
         <Standings/>
         <Replay/>

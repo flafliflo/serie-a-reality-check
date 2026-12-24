@@ -1,4 +1,5 @@
 use super::Missing;
+use crate::browser::Share;
 use crate::analysis::{Finding, strengths, targets, weaknesses};
 use crate::clips::ClubFilms;
 use crate::chart::{LineChart, Look, Series};
@@ -13,6 +14,28 @@ use crate::t;
 use crate::words::{advice, club_name, conceded, deal, metric, metric_value, paid, roles_for};
 use leptos::prelude::*;
 
+/// League and id of the club the visitor chose.
+pub(super) fn favourite() -> Option<(String, String)> {
+    let value = crate::i18n::storage()?.get_item("club").ok()??;
+    serde_json::from_str(&value).ok()
+}
+
+#[component]
+fn MyClub(id: &'static str) -> impl IntoView {
+    let league = rules().id;
+    let chosen = RwSignal::new(favourite().is_some_and(|(l, c)| l == league && c == id));
+    let toggle = move |_| {
+        let Some(s) = crate::i18n::storage() else { return };
+        let stored = if chosen.get_untracked() { s.remove_item("club") } else { s.set_item("club", &serde_json::json!([league, id]).to_string()) };
+        if stored.is_ok() {
+            chosen.update(|c| *c = !*c);
+        }
+    };
+    view! { <button type="button" class="link" aria-pressed=move || chosen.get().to_string() on:click=toggle>
+        <span aria-hidden="true">{move || chosen.get().then_some("✓ ")}</span>{pick("My club", "Mein Klub", "La mia squadra")}
+    </button> }
+}
+
 #[component]
 fn Overview(id: &'static str) -> impl IntoView {
     let actual: Vec<f64> = (0..=latest()).map(|k| table(k).iter().find(|r| r.id == id).map_or(0., |r| f64::from(r.points))).collect();
@@ -20,9 +43,10 @@ fn Overview(id: &'static str) -> impl IntoView {
     let t = now(id);
     let next = remaining(id);
     view! {
-        <dl class="facts">
+        <dl class="facts four">
             <div><dd>{percent(t.title)}</dd><dt>{title_word()}</dt></div>
             <div><dd>{percent(t.top4)}</dd><dt>{pick("Top four", "Top 4", "Prime 4")}</dt></div>
+            <div><dd>{percent(t.europe())}</dd><dt>{pick("Europe", "Europa", "Europa")}</dt></div>
             <div><dd>{percent(t.relegation)}</dd><dt>{pick("Relegation", "Abstieg", "Retrocessione")}</dt></div>
         </dl>
         <h2>{pick("Points", "Punkte", "Punti")}</h2>
@@ -34,6 +58,7 @@ fn Overview(id: &'static str) -> impl IntoView {
         {(!next.is_empty()).then(|| view! {
             <h2>{pick("Next games", "Nächste Spiele", "Prossime partite")}</h2>
             <div class="cards">{next.into_iter().take(3).map(|m| view! { <Outlook id=&m.id/> }).collect_view()}</div>
+            <a class="link file" data-file href=format!("{}calendar/{}/{}/{}.ics", model::address::BASE, crate::i18n::code(crate::i18n::lang()), rules().id, crate::data::slugs().map_or(id, |s| s.of(id)))>{pick("Add to calendar", "In den Kalender", "Aggiungi al calendario")}</a>
         })}
         <ClubFilms id=id/>
     }
@@ -123,6 +148,7 @@ pub fn TeamPage(id: String) -> impl IntoView {
             <Crest id=id large=true/>
             <h1 tabindex="-1">{name(id)}</h1>
             <p class="lead">{t!("Predicted in place {then}, now {today}. {points} points, {extra} against the prediction.", "Erwartet auf Platz {then}, jetzt {today}. {points} Punkte, {extra} zur Prognose.", "Previsto al {then}º posto, ora {today}. {points} punti, {extra} rispetto alla previsione.")}</p>
+            <div class="actions"><MyClub id=id/><Share title=name(id)/></div>
             <Choice label=pick("View", "Ansicht", "Vista") options=vec![("overview", pick("Overview", "Überblick", "Panoramica")), ("style", pick("Goals and style", "Tore und Stil", "Gol e stile")), ("squad", pick("Line-up", "Aufstellung", "Formazione"))] value=tab on_pick=move |v| tab.set(v)/>
         </header>
         {super::notable::club(id)}
