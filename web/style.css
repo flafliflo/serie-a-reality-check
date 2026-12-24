@@ -185,7 +185,7 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 #text .theme{pointer-events:none}
 #text .lang{display:flex;align-items:center;margin-right:13px}
 /* The app goes on below the first screen, so the glass of the tabs is as dark here. */
-#text>.hero{border-bottom:var(--bar,0px) solid #000}
+#text>.hero{box-shadow:0 var(--bar,0px) #000}
 #text .static-balls .orb{animation:appear .6s 1.500s both}
 @keyframes appear{from{opacity:0}}
 .under{margin-top:calc(var(--nav)*-1);padding-top:var(--nav)}
