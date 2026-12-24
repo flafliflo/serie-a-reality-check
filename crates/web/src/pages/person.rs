@@ -1,11 +1,12 @@
 use super::Missing;
 use super::duel::DuelBoard;
-use crate::clips::{GoalClip, WatchGoal};
+use crate::clips::{GoalClip, WatchGoal, WatchThere};
 use crate::data::{db, diff, name, player, rules};
 use crate::fmt::{day, num, percent, plural};
 use crate::i18n::pick;
 use crate::matchup::typical;
 use crate::parts::{Choice, ClubLink, Crest, Diff};
+use crate::router::href;
 use crate::t;
 use crate::words::{age, club_name, deal, position};
 use leptos::prelude::*;
@@ -65,14 +66,24 @@ fn ThisSeason(p: &'static SitePlayer) -> impl IntoView {
             <ol class="goals-list">{goals.into_iter().enumerate().map(|(i, (g, m))| {
                 let them = if m.home == p.team { &m.away } else { &m.home };
                 let score = m.score.map_or(String::new(), |(x, y)| format!("{x}:{y}"));
-                let film = m.video.as_deref().zip(g.clip);
+                let film = m.video.as_deref();
                 let against = name(them);
                 let title = { let (who, minute) = (&p.name, &g.minute); t!("{who} against {against}, minute {minute}", "{who} gegen {against}, Minute {minute}", "{who} contro {against}, minuto {minute}") };
                 let shown = Signal::derive(move || open.get() == Some(i));
-                let label = { let title = &title; t!("Watch the goal: {title}", "Tor ansehen: {title}", "Guarda il gol: {title}") };
+                let whole = g.clip.is_none();
+                let label = {
+                    let title = &title;
+                    if whole { t!("Watch the highlights of the match: {title}", "Highlights des Spiels ansehen: {title}", "Guarda gli highlights della partita: {title}") } else { t!("Watch the goal: {title}", "Tor ansehen: {title}", "Guarda il gol: {title}") }
+                };
+                let there = m.watch.as_deref().filter(|_| film.is_none()).map(|video| { let title = &title; view! { <WatchThere video label=t!("Highlights on YouTube: {title}", "Highlights auf YouTube: {title}", "Highlights su YouTube: {title}")/> } });
+                let minute = &g.minute;
+                let hint = whole.then(|| t!("Highlights of the whole match. The goal came in minute {minute}.", "Highlights des ganzen Spiels. Das Tor fiel in Minute {minute}.", "Highlights di tutta la partita. Il gol è arrivato al minuto {minute}."));
                 view! { <li><b>{g.minute.clone()}"\u{2032}"</b><Crest id=them.clone()/><span class="name">{name(them)}{(g.kind == GoalKind::Penalty).then(|| view! { <small>{pick("penalty", "Elfmeter", "rigore")}</small> })}</span><small>{score}", "{day(&m.date)}</small>
                     {film.map(|_| view! { <WatchGoal open=shown label=label on_press=move || open.update(|o| *o = if *o == Some(i) { None } else { Some(i) })/> })}
-                    {film.map(|(video, clip)| view! { <Show when=move || shown.get()><GoalClip video clip title=title.clone() game=&m.id/></Show> })}
+                    {there}
+                    {film.map(|video| view! { <Show when=move || shown.get()>
+                        <GoalClip video clip=g.clip title=title.clone() game=href("match", &m.id) hint=hint.clone()/>
+                    </Show> })}
                 </li> }
             }).collect_view()}</ol>
         })}

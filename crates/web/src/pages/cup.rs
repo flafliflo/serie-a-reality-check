@@ -3,6 +3,7 @@ use super::Missing;
 use super::matches::{game_row, split};
 use super::method::{Part, link};
 use crate::browser::{Share, flip};
+use crate::clips::{GoalClip, WatchGoal, on_youtube};
 use crate::data::{cup, name};
 use crate::fmt::{day, matchday, num, percent, place, signed};
 use crate::i18n::pick;
@@ -251,23 +252,40 @@ fn OneGame(g: &'static Game) -> impl IntoView {
     let mut goals: Vec<_> = g.goals.iter().collect();
     goals.sort_by_key(|x| minute(&x.minute));
     let (mut x, mut y) = (0, 0);
+    let film = g.video.as_deref();
+    // What plays: nothing, the whole video, or the goal with this number.
+    let open = RwSignal::new(None::<Option<usize>>);
+    let toggle = move |what: Option<usize>| open.update(|o| *o = if *o == Some(what) { None } else { Some(what) });
+    let all = Signal::derive(move || open.get() == Some(None));
+    let named = format!("Highlights: {home} \u{2013} {away}");
     let side = |id: &'static String| data().club(id).map(|c| view! { <a href=club_url(c)><Crest id=id.clone() large=true/><span>{name(id)}</span></a> });
     view! {
         <header class="wrap opening">
             <p class="soft">{round(g.matchday)}", "{day(&g.date)}</p>
             <h1 class="sr" tabindex="-1">{title}</h1>
             <div class="tie">{side(&g.home)}<b aria-hidden="true">{g.score.map_or("\u{2013}".into(), |(x, y)| format!("{x} \u{2013} {y}"))}</b>{side(&g.away)}</div>
+            {film.map(|video| view! {
+                <button type="button" class="pill" aria-expanded=move || all.get().to_string() on:click=move |_| toggle(None)>{move || if all.get() { pick("Close highlights", "Highlights schliessen", "Chiudi gli highlights") } else { pick("Play highlights", "Highlights abspielen", "Guarda gli highlights") }}</button>
+                <Show when=move || all.get()><div class="narrow-film"><GoalClip video clip=None title=named.clone()/></div></Show>
+            })}
+            {g.watch.as_deref().filter(|_| film.is_none()).map(|v| view! { <a class="pill" href=on_youtube(v) target="_blank" rel="noopener">{pick("Highlights on YouTube", "Highlights auf YouTube", "Highlights su YouTube")}</a> })}
             <div class="actions"><Share title=format!("{home} – {away}")/></div>
             {g.chance.map(|p| view! { <div class="narrow-box outlook">{split(p)}</div><p class="fine">{pick("Home win, draw, away win.", "Heimsieg, Remis, Auswärtssieg.", "Vittoria in casa, pari, vittoria in trasferta.")}</p> })}
         </header>
         {g.score.map(|s| view! { <section class="wrap narrow">
             <h2>{pick("Goals", "Tore", "Gol")}</h2>
             {g.goals.is_empty().then(|| view! { <p class="soft">{if s == (0, 0) { pick("No goals.", "Keine Tore.", "Nessun gol.") } else { pick("Scorers unavailable.", "Torschützen fehlen.", "Marcatori non disponibili.") }}</p> })}
-            <ol class="flight-goals">{goals.into_iter().map(|goal| {
+            <ol class="flight-goals">{goals.into_iter().enumerate().map(|(i, goal)| {
                 if goal.home { x += 1 } else { y += 1 }
                 let kind = match goal.kind { GoalKind::Goal => "", GoalKind::Penalty => pick("Penalty", "Penalty", "Rigore"), GoalKind::Own => pick("Own goal", "Eigentor", "Autogol") };
                 let id = if goal.home { &g.home } else { &g.away };
-                view! { <li class:flight-away=!goal.home><span class="flight-scorer"><Crest id=id.clone()/><span class="sr">{name(id)}" "</span><span>{goal.player.clone()}<small>{kind}</small></span></span><span class="flight-minute">{goal.minute.clone()}"\u{2032}"<b>{format!("{x} \u{2013} {y}")}</b></span></li> }
+                let clip = film.zip(goal.clip);
+                let shown = Signal::derive(move || open.get() == Some(Some(i)));
+                let title = { let (who, minute) = (&goal.player, &goal.minute); t!("{who}, minute {minute}", "{who}, Minute {minute}", "{who}, minuto {minute}") };
+                let label = { let title = &title; t!("Watch the goal: {title}", "Tor ansehen: {title}", "Guarda il gol: {title}") };
+                view! { <li class:flight-away=!goal.home><span class="flight-scorer"><Crest id=id.clone()/><span class="sr">{name(id)}" "</span><span>{goal.player.clone()}<small>{kind}</small></span></span><span class="flight-minute">{goal.minute.clone()}"\u{2032}"<b>{format!("{x} \u{2013} {y}")}</b></span>
+                    {clip.map(|_| view! { <WatchGoal open=shown label=label on_press=move || toggle(Some(i))/> })}
+                    {clip.map(|(video, clip)| view! { <Show when=move || shown.get()><GoalClip video clip=Some(clip) title=title.clone()/></Show> })}</li> }
             }).collect_view()}</ol>
         </section> })}
     }

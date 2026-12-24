@@ -1,7 +1,7 @@
 use crate::{
     approach::{self, Approach, FilmCredits, film},
     browser::calm,
-    clips::notice,
+    clips::{notice, on_youtube},
     data::{name, site},
     flight::{Flight, venue},
     fmt::day,
@@ -124,7 +124,7 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
                         <button class="pill" type="button" on:click=move |_|if still{finish.run(false)}else{phase.set(Phase::Flying)}>{button}</button>
                     </Show>
                     <Show when=move ||phase.get()!=Phase::Idle>
-                        {if let Some(v)=&m.watch{view!{<a class="pill" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Watch on YouTube","Auf YouTube ansehen","Guarda su YouTube")}</a>}.into_any()}
+                        {if let Some(v)=&m.watch{view!{<a class="pill" href=on_youtube(v) target="_blank" rel="noopener">{pick("Watch on YouTube","Auf YouTube ansehen","Guarda su YouTube")}</a>}.into_any()}
                         else if m.score.is_some(){let videos=site().matches.iter().any(|m|m.video.is_some());view!{<p hidden=!videos>{pick("We have no video of this game.","Zu diesem Spiel haben wir kein Video.","Non abbiamo un video di questa partita.")}</p>}.into_any()}
                         else{view!{<Outlook id=&m.id plain=true/>}.into_any()}}
                     </Show>
@@ -151,8 +151,8 @@ pub fn MatchStage(m: &'static SiteMatch) -> impl IntoView {
         </header>
         <aside class="wrap flight-notes">
             {video.map(|v|view!{<div>
-                <Show when=move ||ground && phase.get()==Phase::Idle><a class="link" href=format!("https://www.youtube.com/watch?v={v}") on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
-                <a class="link" href=format!("https://www.youtube.com/watch?v={v}") target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
+                <Show when=move ||ground && phase.get()==Phase::Idle><a class="link" href=on_youtube(v) on:click=move |e|{e.prevent_default();finish.run(false)}>{pick("Video only","Nur Video","Solo video")}</a>" · "</Show>
+                <a class="link" href=on_youtube(v) target="_blank" rel="noopener">{pick("Open on YouTube","Auf YouTube öffnen","Apri su YouTube")}</a>
             </div><p>{notice()}</p>})}
             <details><summary>{pick("Picture sources", "Bildquellen", "Fonti delle immagini")}</summary>
             {film.map(|film| view! { <FilmCredits film/> })}

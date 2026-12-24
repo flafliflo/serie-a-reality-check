@@ -64,7 +64,7 @@ fn Played(m: &'static SiteMatch) -> impl IntoView {
                 view!{<li class:flight-away=!g.ours><span class="flight-scorer"><Crest id=id.clone()/><span class="sr">{name(id)}" "</span><span>{g.goal.player.clone()}<small>{kind}</small></span></span>
                     <span class="flight-minute">{g.goal.minute.clone()}"′"<b>{format!("{} – {}",g.us,g.them)}</b></span>
                     {film.map(|_| view! { <WatchGoal open=shown label=label on_press=move || open.update(|o| *o = if *o == Some(i) { None } else { Some(i) })/> })}
-                    {film.map(|(video, clip)| view! { <Show when=move || shown.get()><GoalClip video clip title=title.clone() game=&m.id/></Show> })}</li>}
+                    {film.map(|(video, clip)| view! { <Show when=move || shown.get()><GoalClip video clip=Some(clip) title=title.clone()/></Show> })}</li>}
             }).collect_view()}</ol>
             {(!m.figures.is_empty()).then(||view!{<h2>{pick("Statistics","Statistik","Statistiche")}</h2><Duels figures=m.figures.clone()/>})}
             {rating.map(|r|view!{<h3>{pick("Match rating","Spielnote","Voto partita")}" · "{crate::fmt::num(r.score,1)}" / 10"</h3>

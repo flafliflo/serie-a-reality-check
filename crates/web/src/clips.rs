@@ -173,18 +173,52 @@ pub fn ClubFilms(id: &'static str) -> impl IntoView {
     })
 }
 
-/// A goal in the video of its game. Loads from YouTube only after the visitor asked for it.
+/// The part of a video that shows one goal, or all of it while nobody noted where the goal is.
+fn part(clip: Option<(u16, u16)>) -> String {
+    clip.map_or_else(String::new, |(start, end)| format!("&start={start}&end={end}"))
+}
+
+/// A goal in the video of its game, or the whole video. Loads from YouTube only after the visitor asked for it.
 #[component]
-pub fn GoalClip(video: &'static str, clip: (u16, u16), title: String, game: &'static str) -> impl IntoView {
+pub fn GoalClip(
+    video: &'static str,
+    clip: Option<(u16, u16)>,
+    title: String,
+    /// Address of the game, unless the clip stands on its page.
+    #[prop(optional)]
+    game: Option<String>,
+    /// What the visitor should know about this video.
+    #[prop(optional_no_strip)]
+    hint: Option<String>,
+) -> impl IntoView {
     let run = RwSignal::new(0);
-    let (start, end) = clip;
-    let src = move || format!("https://www.youtube-nocookie.com/embed/{video}?autoplay=1&playsinline=1&rel=0&start={start}&end={end}&hl={}", crate::i18n::code(crate::i18n::lang()));
+    let src = move || format!("https://www.youtube-nocookie.com/embed/{video}?autoplay=1&playsinline=1&rel=0{}&hl={}", part(clip), crate::i18n::code(crate::i18n::lang()));
+    let next = match game {
+        Some(url) => view! { <a class="link" href=url>{pick("Go to the match", "Zum Spiel", "Vai alla partita")}</a> }.into_any(),
+        None => view! { <a class="link" href=on_youtube(video) target="_blank" rel="noopener">{pick("Open on YouTube", "Auf YouTube öffnen", "Apri su YouTube")}</a> }.into_any(),
+    };
     view! {
         <div class="goal-clip">
             <div class="goal-screen dark">{move || { run.track(); view! { <iframe src=src() title=title.clone() allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe> } }}</div>
-            <p><button type="button" class="link" on:click=move |_| run.update(|n| *n += 1)>{pick("Watch again", "Nochmals ansehen", "Rivedi")}</button><a class="link" href=crate::router::href("match", game)>{pick("Go to the match", "Zum Spiel", "Vai alla partita")}</a></p>
+            <p><button type="button" class="link" on:click=move |_| run.update(|n| *n += 1)>{pick("Watch again", "Nochmals ansehen", "Rivedi")}</button>{next}</p>
+            {hint.map(|text| view! { <p class="fine">{text}</p> })}
             <p class="fine">{notice()}</p>
         </div>
+    }
+}
+
+pub fn on_youtube(video: &str) -> String {
+    format!("https://www.youtube.com/watch?v={video}")
+}
+
+/// Leads to a video that its owner only lets play on YouTube.
+#[component]
+pub fn WatchThere(video: &'static str, #[prop(into)] label: String) -> impl IntoView {
+    view! {
+        <a class="watch-goal" href=on_youtube(video) target="_blank" rel="noopener" aria-label=label>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path style="fill:none" d="M8 5H5v10h10v-3M11 4h5v5M16 4l-7 7"/></svg>
+            <span>"YouTube"</span>
+        </a>
     }
 }
 
@@ -201,8 +235,19 @@ pub fn WatchGoal(open: Signal<bool>, #[prop(into)] label: String, on_press: impl
 
 pub fn notice() -> &'static str {
     pick(
-        "Official videos of the league and the clubs. They load from YouTube when you press play, and YouTube then receives your IP address. Some may be blocked in your country.",
-        "Offizielle Videos der Liga und der Klubs. Sie laden erst beim Abspielen von YouTube, das dabei deine IP-Adresse erhält. Einzelne können in deinem Land gesperrt sein.",
-        "Video ufficiali della lega e dei club. Si caricano da YouTube solo quando li avvii, e YouTube riceve allora il tuo indirizzo IP. Alcuni potrebbero essere bloccati nel tuo Paese.",
+        "Official videos of the leagues, clubs and broadcasters. They load from YouTube when you press play, and YouTube then receives your IP address. Some may be blocked in your country.",
+        "Offizielle Videos der Ligen, Klubs und Sender. Sie laden erst beim Abspielen von YouTube, das dabei deine IP-Adresse erhält. Einzelne können in deinem Land gesperrt sein.",
+        "Video ufficiali di leghe, club ed emittenti. Si caricano da YouTube solo quando li avvii, e YouTube riceve allora il tuo indirizzo IP. Alcuni potrebbero essere bloccati nel tuo Paese.",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::part;
+
+    #[test]
+    fn a_goal_without_seconds_plays_the_whole_video() {
+        assert_eq!(part(Some((93, 112))), "&start=93&end=112");
+        assert_eq!(part(None), "");
+    }
 }

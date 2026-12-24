@@ -1,10 +1,10 @@
 //! Puts the numbers of the Champions League together for the website.
-use crate::{Result, pages::League};
+use crate::{Result, clip, pages::League, read_clips, read_videos};
 use model::cup::{Chances, Club, Cup, Game, Trial, game_slug, plain};
 use model::site::{Goal, GoalKind};
 use model::types::{Map, Season};
 use serde::{Deserialize, de::DeserializeOwned};
-use std::fs;
+use std::{fs, path::Path};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -103,16 +103,22 @@ pub fn data(leagues: &[League]) -> Result<Cup> {
         })
     }).collect::<Result<Vec<Club>>>()?;
     let address = |id: &str| clubs.iter().find(|c| c.id == id).map(|c| c.slug.as_str()).ok_or_else(|| format!("no club {id}"));
+    // By the number of the game, because a pairing can come twice in a season.
+    let folder = Path::new("data").join(model::cup::ID);
+    let [videos, elsewhere] = read_videos(&folder.join("videos.json"))?;
+    let clips = read_clips(&folder.join("clips.json"))?;
     let games = season.matches.iter().map(|m| {
+        let clips = clips.get(&m.id).filter(|_| videos.contains_key(&m.id));
         let scorers = m.scorers.clone().unwrap_or_default();
         let goals = [(true, scorers.home), (false, scorers.away)].into_iter().flat_map(|(home, list)| list.into_iter().map(move |g| Goal {
-            home, clip: None, player: model::players::plain(&g.player).into(), minute: g.minute,
+            home, clip: clip(clips, &g.minute, home), player: model::players::plain(&g.player).into(), minute: g.minute,
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },
         })).collect();
         Ok(Game {
             slug: game_slug(address(&m.home)?, address(&m.away)?, m.matchday),
             chance: forecast.fixtures.iter().find(|f| f.id == m.id && m.score().is_none()).map(|f| [f.p_home, f.p_draw, f.p_away]),
             id: m.id.clone(), matchday: m.matchday, date: m.date.clone(), home: m.home.clone(), away: m.away.clone(), score: m.score(), goals,
+            video: videos.get(&m.id).cloned(), watch: elsewhere.get(&m.id).cloned(),
         })
     }).collect::<Result<Vec<Game>>>()?;
     let updated = games.iter().filter(|g| g.score.is_some()).map(|g| g.date.clone()).max().unwrap_or_else(|| "2026-09-08".into());

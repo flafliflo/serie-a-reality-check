@@ -16,6 +16,7 @@ fn read<T: DeserializeOwned>(rules: &Rules, name: &str) -> Result<T> {
     Ok(serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))?)
 }
 
+/// Official highlights by game: those that play on this site, then those that only play on YouTube.
 fn read_videos(path: &Path) -> Result<[Map<String>; 2]> {
     #[derive(serde::Deserialize, Default)]
     struct Videos {
@@ -45,6 +46,11 @@ fn read_clips(path: &Path) -> Result<Map<Map<(u16, u16)>>> {
     }
 }
 
+/// The seconds of one goal in the video of its game.
+fn clip(clips: Option<&Map<(u16, u16)>>, minute: &str, home: bool) -> Option<(u16, u16)> {
+    clips?.get(&format!("{minute}{}", if home { 'h' } else { 'a' })).copied()
+}
+
 fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
     #[derive(serde::Deserialize)]
     #[serde(rename_all = "camelCase")]
@@ -69,7 +75,7 @@ fn site_data(rules: &Rules) -> Result<(Site, Map<Career>)> {
         let clips = clips.get(&m.id).filter(|_| videos.contains_key(&m.id));
         let goals = [(true, scorers.home), (false, scorers.away)].into_iter().flat_map(|(home, list)| list.into_iter().map(move |g| Goal {
             home,
-            clip: clips.and_then(|c| c.get(&format!("{}{}", g.minute, if home { 'h' } else { 'a' })).copied()),
+            clip: clip(clips, &g.minute, home),
             player: model::players::plain(&g.player).into(),
             minute: g.minute,
             kind: match g.kind.as_str() { "penalty" => GoalKind::Penalty, "ownGoal" => GoalKind::Own, _ => GoalKind::Goal },
@@ -279,6 +285,14 @@ mod tests {
         let there = names("share", ".jpg");
         let missing: Vec<String> = names("crests", "-s.webp").into_iter().filter(|id| !there.contains(id)).collect();
         assert!(missing.is_empty(), "run `node tools/share.mjs` for {missing:?}");
+    }
+
+    #[test]
+    fn a_goal_is_found_by_minute_and_side() {
+        let clips = Map::from_iter([("90+6h".to_string(), (93, 112))]);
+        assert_eq!(clip(Some(&clips), "90+6", true), Some((93, 112)));
+        assert_eq!(clip(Some(&clips), "90+6", false), None);
+        assert_eq!(clip(None, "90+6", true), None);
     }
 
     #[test]

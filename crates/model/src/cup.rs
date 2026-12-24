@@ -58,6 +58,12 @@ pub struct Game {
     /// Home win, draw, away win.
     pub chance: Option<[f64; 3]>,
     pub goals: Vec<Goal>,
+    /// Official highlights that play on this site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub video: Option<String>,
+    /// Official highlights that only play on YouTube itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<String>,
 }
 
 /// How far the model was off in one season (log loss), next to simpler ways.

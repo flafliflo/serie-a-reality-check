@@ -67,7 +67,8 @@ Those of the two leagues were checked against the match reports in the clubs' se
 from the season articles in the English Wikipedia, under CC BY-SA 4.0.
 
 Live scores and match statistics come from [Highlightly](https://highlightly.net/football-api/) (free plan, 100 requests a day). The key is the repository secret `HIGHLIGHTLY_KEY`; without it the site works as before. `update -- stats` fills the `statistics.json` of each competition, counts appearances from line-ups for clubs without a table of them and notes the cards of each club’s last game to name likely bans, `update -- live` watches the games of the day and keeps `live.json` on the branch `live`, which holds a single commit.
-The `clips.json` of each competition holds the seconds at which each goal starts and ends in the official video of its match. They were noted by watching the videos up to matchday 16; a goal without an entry simply has no button.
+The `clips.json` of each competition holds the seconds at which each goal starts and ends in the official video of its match. They were noted by watching the videos up to matchday 16; a goal without an entry plays the highlights of the whole match on the page of its scorer.
+`videos.json` names the official highlights of each match, from the channels of the league, the clubs and broadcasters: `videos` play on the site (each was started there once), `onlyOnYouTube` are linked. The Champions League counts by the number of the game, because a pairing can come twice.
 
 `web/sw.js` keeps files that rarely change in the visitor's browser, because GitHub Pages allows only ten minutes. Files with a hash in their name never get old, fonts and crests are refreshed in the background.
 
