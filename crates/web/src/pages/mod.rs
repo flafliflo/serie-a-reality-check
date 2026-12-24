@@ -25,6 +25,7 @@ pub use home::Home;
 pub use matches::Matches;
 pub use method::Method;
 pub use moments::Moments;
+pub use opening::balls_seen;
 pub use overview::Overview;
 pub use person::Person;
 pub use players::Players;

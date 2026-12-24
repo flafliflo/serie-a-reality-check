@@ -311,6 +311,7 @@ fn main() {
         }
         // The page as the builder wrote it.
         if let Some(t) = document().get_element_by_id("text") {
+            if t.query_selector(".orb").ok().flatten().is_some() { pages::balls_seen(); }
             t.remove();
         }
         match old {
