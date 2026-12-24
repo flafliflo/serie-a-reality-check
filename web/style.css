@@ -243,35 +243,20 @@ main>section:last-child,main>.wrap:last-child{padding-bottom:var(--gap)}
 .playing:not(.formed) [data-hollow] .orb,.flying [data-hollow] .orb{box-shadow:none}
 .flying.formed .orb{background:transparent;box-shadow:none}.journey.flying .worlds strong{opacity:0!important}
 .flying .first{opacity:0;transition:opacity .25s}
-/* The departure, loading screen and arrival share one viewport-sized ring. */
-.crest-ring,#boot:target,html[data-arriving] #boot{--ground:radial-gradient(ellipse at center,color-mix(in srgb,var(--glow,#2997ff) 18%,black),#000 68%)}
-html:has(link[rel=canonical][href*="/premier-league/"]){--glow:#b45cff}
-html:has(link[rel=canonical][href*="/bundesliga/"]){--glow:#ff4b3e}
-html:has(link[rel=canonical][href*="/champions-league/"]){--glow:#4a7dff}
-@media(prefers-reduced-motion:no-preference){
-  #boot:target,html[data-arriving] #boot{background:var(--ground)}
-  #boot:target>*,html[data-arriving] #boot>*{visibility:hidden}
-}
-.crest-ring{position:fixed;inset:0;z-index:101;pointer-events:none;overflow:clip;--radius:min(33vw,30vh,220px);--badge:clamp(24px,5vmin,52px)}
-.crest-ring.dark{background:none}
-.crest-ring::before{content:"";position:absolute;inset:0;background:var(--ground)}
-.crest-ring.leaving::before{animation:ring-ground .45s .4s both}
-.crest-ring.landing::before{animation:ring-ground .32s reverse both}
-@keyframes ring-ground{from{opacity:0}to{opacity:1}}
-.crest-ring .crest{position:absolute;left:calc(50% + cos(var(--angle))*var(--radius) - var(--badge)/2);top:calc(50% + sin(var(--angle))*var(--radius) - var(--badge)/2);width:var(--badge);height:var(--badge)}
-html[data-arriving] .hero .screen{visibility:hidden}
-html[data-arriving]:not([data-landing]) :is(.order .crest,.cup-top .podium .crest){opacity:0}
-html[data-arriving] :is(.intro .what,.order p,.order .n,.intro .go,.hero-foot,.cup-top .lead,.cup-top .ways,.cup-top .podium strong,.cup-top .podium a>span:not(.crest)){opacity:0}
-html[data-landing] :is(.intro .what,.order p,.order .n,.intro .go,.hero-foot,.cup-top .lead,.cup-top .ways,.cup-top .podium strong,.cup-top .podium a>span:not(.crest)){animation:arrival-label .12s ease-out var(--last-crest) both}
-@keyframes arrival-label{from{opacity:0}to{opacity:1}}
-[data-crest-flight]{animation:crest-land .72s cubic-bezier(.2,.65,.28,1) var(--delay) backwards}
-@keyframes crest-land{
-  from{transform:translate(var(--dx),var(--dy)) scale(var(--scale))}
-  46%{transform:translate(var(--mx),var(--my)) scale(calc(.42 * var(--scale) + .58))}
-  to{transform:none}
-}
-.crest-ring [data-extra]{animation:crest-away .72s ease-out var(--delay) both}
-@keyframes crest-away{to{transform:translate(var(--dx),var(--dy)) scale(.48);opacity:0}}
+/* The top of the next page, drawn over the front page. It stays through the page change. */
+@property --sky{syntax:"<color>";inherits:true;initial-value:#0a2a6b}
+/* The scrollbar keeps its place, so nothing jumps sideways. */
+html:has(#crest-stage){overflow-y:scroll}
+#boot:target{background:#000}
+#boot:target>*{visibility:hidden}
+#crest-stage{position:fixed;inset:0;z-index:101;overflow:clip;pointer-events:none;color:#f5f5f7;background:#000}
+#crest-stage.open,#crest-stage.open :is(.hero,.intro,.cup-top){background:none}
+#crest-stage .hero-foot,#crest-stage .n{transition:none}
+#crest-stage .cup-top{transition:--sky .5s}
+#crest-stage.dim .cup-top{--sky:#000}
+#crest-stage .crest{will-change:transform,opacity}
+#crest-stage>.extra{position:absolute;left:0;top:0;width:44px;height:44px}
+#crest-stage.done{opacity:0;transition:opacity .24s}
 .stadium{position:relative;isolation:isolate;display:grid;align-content:end;min-height:100svh;padding:10svh 7% calc(var(--bar) + 8svh);overflow:clip}
 .stadium video,.stadium::before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .stadium::before{content:"";z-index:-1;background:linear-gradient(transparent 20%,#0006 55%,#000e)}
@@ -383,6 +368,14 @@ html[data-landing] :is(.intro .what,.order p,.order .n,.intro .go,.hero-foot,.cu
 .scenes button:hover i{background:#fff}
 .scenes [aria-current] i{width:36px;background:#fff}
 .hero-foot a{text-decoration:underline;text-underline-offset:2px}
+/* A phone held sideways: everything in one glance. */
+@media (max-height:500px) and (min-aspect-ratio:1/1){
+  .intro{gap:10px;padding-bottom:52px}
+  .intro h1{max-width:none;font-size:clamp(26px,4.4vw,40px)}
+  .intro .what{display:none}
+  .order{margin-block:6px}
+  .order p{margin-bottom:10px}
+}
 @media (max-width:834px),(max-aspect-ratio:1/1){
   .hero{min-height:min(100svh - var(--bar),760px);grid-template:1fr auto auto 1fr/minmax(0,1fr)}
   .hero-text{order:0;align-self:end;padding-top:calc(var(--nav) + 48px);padding-bottom:32px}
@@ -937,7 +930,7 @@ p.live-on>b::before{content:"";display:inline-block;width:8px;height:8px;margin-
 @keyframes tour-climb{from{transform:scale(1.02);object-position:50% 85%}to{transform:scale(1.08);object-position:50% 12%}}
 
 /* Champions League */
-.cup-top{margin-top:calc(var(--nav)*-1);padding-block:calc(var(--nav) + 104px) var(--gap);background:radial-gradient(120% 90% at 50% 0,#0a2a6b,#000 70%);color:#f5f5f7;color-scheme:dark}
+.cup-top{margin-top:calc(var(--nav)*-1);padding-block:calc(var(--nav) + 104px) var(--gap);background:radial-gradient(120% 90% at 50% 0,var(--sky),#000 70%);color:#f5f5f7;color-scheme:dark}
 .cup-top .lead{margin-top:20px;color:#d2d2d7}
 .ways{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:16px 28px}
 .road{display:grid;gap:56px;margin-top:64px}

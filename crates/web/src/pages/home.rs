@@ -11,6 +11,14 @@ use crate::showdown::Showdown;
 use crate::t;
 use leptos::prelude::*;
 
+pub fn what(league: &str) -> String {
+    t!("The {league}, forecast before the season. After every matchday you see which clubs and players are beating expectations.", "Die {league}, vor der Saison vorausgerechnet. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} prevista prima del via. Dopo ogni giornata vedi quali club e giocatori superano le attese.")
+}
+
+pub fn links(season: String, forecast: String) -> AnyView {
+    view! { <a class="pill" href=season>{pick("See the season", "Saison ansehen", "Guarda la stagione")}</a><a class="more" href=forecast>{pick("How it will end", "Wie sie ausgeht", "Come finirà")}</a> }.into_any()
+}
+
 #[component]
 pub fn Home() -> impl IntoView {
     let best = by_performance()[0];
@@ -20,13 +28,12 @@ pub fn Home() -> impl IntoView {
     let race = model::glance::by_title(site());
     let league = rules().name;
     let clubs = predicted_order().into_iter().enumerate().map(|(then, id)| (id, then, rank_now(id) - 1)).collect();
-    let what = t!("The {league}, forecast before the season. After every matchday you see which clubs and players are beating expectations.", "Die {league}, vor der Saison vorausgerechnet. Nach jedem Spieltag siehst du, welche Klubs und Spieler die Erwartung schlagen.", "La {league} prevista prima del via. Dopo ogni giornata vedi quali club e giocatori superano le attese.");
     let title = the_title();
     let top = highlight(&next_round());
     let played = latest();
     view! {
-        <Hero clubs=clubs what=what>
-            <a class="pill" href=to("season", "")>{pick("See the season", "Saison ansehen", "Guarda la stagione")}</a><a class="more" href=to("forecast", "")>{pick("How it will end", "Wie sie ausgeht", "Come finirà")}</a>
+        <Hero clubs=clubs what=what(league)>
+            {links(to("season", ""), to("forecast", ""))}
         </Hero>
         {top.map(|m| view! { <Showdown id=&m.id home=true/> })}
         <section class="band surprise">

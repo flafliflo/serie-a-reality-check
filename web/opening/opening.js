@@ -125,7 +125,7 @@ void main() {
 
 const VERTEX = `
 attribute vec3 bar, flow, inkBall, inkBar, inkFlow, inkWorld; attribute vec4 world; attribute float chance;
-uniform float at, time, size, radius, span, middle, chosen, zoom, arrived;
+uniform float at, time, size, radius, span, middle, arrived;
 uniform float growth[WORLDS], solid[WORLDS], loaded[WORLDS], hollow[WORLDS], phase;
 uniform mat3 rotations[WORLDS];
 uniform vec3 accents[WORLDS];
@@ -145,10 +145,6 @@ void main() {
   int g = int(world.w + .5);
   vec3 m = rotations[g] * world.xyz, d = centres[g] + m * radius * growth[g];
   vec3 p = (phase < .5 ? mix(a, d, one) : mix(bar, c, two));
-  if (phase < .5 && abs(chosen - world.w) < .5) {
-    p += m * zoom * zoom * (.4 + chance * 2.);
-    p.z += zoom * zoom * chance * 2.5;
-  }
   float air = phase < .5 ? sin(3.14159 * one) : sin(3.14159 * two);
   p += air * vec3(sin(chance * 91. + time * .6), cos(chance * 57. + time * .5), sin(chance * 33.)) * vec3(.9, .7, 1.5) * (.35 + chance);
   vec3 sun = normalize(vec3(-.48, .6, .63));
@@ -171,8 +167,7 @@ void main() {
   ink = phase < .5 ? mix(inkBall * (.18 + diffuse * .15 + .9 * max(0.,dot(n,sun))),lit,one) : mix(inkBar,inkFlow,two);
   float front = phase < .5 ? mix(smoothstep(-.1,.1,n.z),smoothstep(-.08,.12,dot(m, normalize(cameraPosition - d))),one) : 1.;
   float ends = phase < .5 ? 1. : mix(1.,smoothstep(0.,.05,t) * (1. - smoothstep(.95,1.,t)),two);
-  float mine = chosen < -.5 || abs(world.w - chosen) < .5 ? 1. : 1. - zoom;
-  seen = mask * (phase < .5 ? 1. - solid[g] : 1.) * front * ends * mine * smoothstep(0., .5, arrived);
+  seen = mask * (phase < .5 ? 1. - solid[g] : 1.) * front * ends * smoothstep(0., .5, arrived);
   vec4 view = modelViewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * view;
   gl_PointSize = size * (phase < .5 ? 1.6 : .82) * (10. / -view.z);
@@ -187,7 +182,7 @@ void main() {
 }`;
 
 /** Brings the opening to life. Gives back a function that removes everything again. */
-export function start(root) {
+export function start(root, drawNext) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const video = root.querySelector('.stadium video');
   let visible = false, stopCloud;
@@ -213,7 +208,7 @@ export function start(root) {
     stopCloud = null;
     playback();
     if (!motion.matches && root.isConnected) {
-      try { root.classList.remove('static-balls'); stopCloud = animate(root); } catch (error) { console.warn('Static opening', error); }
+      try { root.classList.remove('static-balls'); stopCloud = animate(root, drawNext); } catch (error) { console.warn('Static opening', error); }
     }
     root.classList.toggle('static-balls', !stopCloud);
   }
@@ -229,7 +224,7 @@ export function start(root) {
   };
 }
 
-function animate(root) {
+function animate(root, drawNext) {
   const $ = q => root.querySelector(q), $$ = q => [...root.querySelectorAll(q)];
   const hero = $('.world-stage'), stage = $('.journey-stage'), scenes = $('.season-scenes'), canvas = $('canvas');
   const tells = $$('.journey-stage .tell'), champions = $$('.champions li'), actual = $$('.actual li'), worlds = $$('.worlds a');
@@ -246,7 +241,7 @@ function animate(root) {
   const gl = new WebGLRenderer({ canvas, context, ...options });
   gl.debug.onShaderError = () => { throw new Error('Opening shader could not be linked'); };
   const scene = new Scene(), camera = new PerspectiveCamera(ANGLE, 1, .1, 60);
-  const state = { chosen: -1 }, view = { x: 0, y: 0, z: FAR };
+  const state = { chosen: -1 }, calm = { leave: 0, lift: 0, turn: 0, open: 0, sink: 0 }, flight = { ...calm };
   const leaving = new AbortController(), { signal } = leaving;
   let width = 1, height = 1, wide = true, half = 5, count = MANY;
 
@@ -257,7 +252,7 @@ function animate(root) {
   const { chance } = attribute;
   for (let i = 0; i < MANY; i++) chance.array[i] = Math.random();
   const uniforms = Object.fromEntries(Object.entries({
-    at: 0, time: 0, size: 1, radius: 1, span: 4, middle: 0, chosen: -1, zoom: 0, arrived: 0,
+    at: 0, time: 0, size: 1, radius: 1, span: 4, middle: 0, arrived: 0,
     hollow: worlds.map(a => Number(a.hasAttribute('data-hollow'))), phase: 0, solid: worlds.map(() => 0), loaded: worlds.map(() => 0),
     rotations: worlds.map(() => new Matrix3()), accents: worlds.map((_, i) => new Color(WORLDS[i % WORLDS.length])),
     growth: worlds.map(() => 1), ball: new Vector4(), turn: new Matrix3(), centres: worlds.map(() => new Vector3()),
@@ -390,8 +385,8 @@ function animate(root) {
   function orbit(shown) {
     const r = uniforms.radius.value, k = r * .27;
     for (const m of moons) {
-      const { g, angle } = m.userData, a = angle + angles[g], x = Math.cos(a), z = Math.sin(a), c = centres[g];
-      const mine = state.chosen < 0 || state.chosen === g ? 1 : 1 - uniforms.zoom.value;
+      const { g, angle } = m.userData, a = angle + angles[g], x = Math.cos(a), z = Math.sin(a), c = balls[g].position;
+      const mine = state.chosen < 0 || state.chosen === g ? 1 : 1 - flight.leave;
       const behind = z < 0 && Math.abs(x) * 1.28 < .98;
       m.material.opacity = shown * mine * (behind ? 0 : z < 0 ? .45 : 1);
       m.visible = m.material.opacity > .01 && g !== state.chosen;
@@ -401,7 +396,7 @@ function animate(root) {
     }
   }
 
-  let intro = 0, sceneProgress = 0, inHero = true, near = true, hover = -1, timer, over = false;
+  let intro = 0, sceneProgress = 0, inHero = true, near = true, hover = -1, over = false;
   const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
   if (back) intro = 3;
   const spin = new Euler(.35, 0, -.25), turned = new Matrix4();
@@ -417,50 +412,113 @@ function animate(root) {
     near = inHero || (box.top < innerHeight && box.bottom > 0);
     sceneProgress = clamp(-box.top / Math.max(1, box.height - height));
   }
-  let handoff;
-  function gather(a, g) {
-    const files = a.dataset.crests.split(' ');
-    const ring = document.createElement('div');
-    ring.className = 'crest-ring leaving dark';
-    ring.setAttribute('aria-hidden', 'true');
-    ring.style.setProperty('--glow', WORLDS[g]);
-    const orb = a.querySelector('.orb').getBoundingClientRect(), box = canvas.getBoundingClientRect();
-    const badges = files.map((src, i) => {
-      const badge = document.createElement('span');
-      badge.className = 'crest';
-      badge.style.setProperty('--angle', (i / files.length - .25) + 'turn');
-      if (src !== '-') {
-        const image = new Image();
-        image.alt = '';
-        image.src = src;
-        badge.append(image);
-      }
-      ring.append(badge);
-      return badge;
+  // ---- one shot from the ball to the row of the next page
+  let next, badges = [], home, act;
+  /** Draws the head of the next page over this one and notes where its crests belong. */
+  function prepare(a, g) {
+    next = document.createElement('div');
+    next.id = 'crest-stage';
+    next.className = 'dark open dim';
+    next.inert = true;
+    next.setAttribute('aria-hidden', 'true');
+    for (const bar of document.querySelectorAll('nav.leagues,header.site')) {
+      const copy = bar.cloneNode(true);
+      if (copy.matches('.leagues')) copy.querySelectorAll('a')[g]?.setAttribute('aria-current', 'true');
+      next.append(copy);
+    }
+    const main = document.createElement('div');
+    next.append(main);
+    document.body.append(next);
+    drawNext(main, a.dataset.league);
+    const tabs = next.querySelector('.leagues .wrap'), here = tabs?.querySelector('[aria-current]');
+    if (here) tabs.scrollLeft = here.offsetLeft + here.offsetWidth - tabs.clientWidth;
+    const box = canvas.getBoundingClientRect(), pixel = height / (2 * REACH);
+    const seats = [...next.querySelectorAll(':is(.order,.podium) .crest')];
+    const extras = a.hasAttribute('data-hollow') ? a.dataset.crests.split(' ').slice(seats.length).filter(src => src !== '-').map(src => {
+      const el = document.createElement('span'), image = new Image();
+      el.className = 'crest extra';
+      image.alt = '';
+      image.src = src;
+      el.append(image);
+      next.append(el);
+      return el;
+    }) : [];
+    for (const image of next.querySelectorAll('img')) { image.loading = 'eager'; image.decoding = 'sync'; }
+    const spots = seats.map(el => { const r = el.getBoundingClientRect(); return { el, x: r.left + r.width / 2, y: r.top + r.height / 2, w: Math.min(r.width, r.height) }; });
+    // One ring for every line of the row, in the order of the row.
+    const lines = [...new Set(spots.map(p => Math.round(p.y)))];
+    badges = lines.flatMap((y, line) => {
+      const mine = spots.filter(p => Math.round(p.y) === y), n = mine.length, away = extras.length;
+      const wide = n > 1 ? (mine[n - 1].x - mine[0].x) * n / (n - 1) : 0, middle = (mine[0].x + mine[n - 1].x) / 2;
+      return [...mine.map((p, i) => ({ ...p, line, lines: lines.length, wide, middle, share: (i - (n - 1) / 2) / n, part: n / (n + away) })),
+        ...extras.map((el, i) => ({ el, line, lines: 1, share: n / (n + away) / 2 + (i + .5) / (n + away) }))];
     });
-    document.body.append(ring);
-    handoff = ring;
-    badges.forEach((badge, i) => {
-      const moon = moons.find(m => m.userData.g === g && m.userData.slot === i);
-      const end = badge.getBoundingClientRect(), p = moon?.position.clone().project(camera);
-      const x = p ? box.left + (1 + p.x) * box.width / 2 : orb.left + orb.width / 2;
-      const y = p ? box.top + (1 - p.y) * box.height / 2 : orb.top + orb.height / 2;
-      const dx = x - end.left - end.width / 2, dy = y - end.top - end.height / 2;
-      badge.animate([
-        { transform: `translate(${dx}px,${dy}px) scale(${orb.width * .135 / end.width})`, opacity: moon?.material.opacity ?? 0 },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 780, easing: 'cubic-bezier(.38,0,.18,1)', fill: 'backwards' });
-    });
-    return files;
+    const r = Math.min(width * .29, height * .235);
+    home = { x: box.left + width / 2, y: box.top + height * (wide ? .47 : .46), r, pixel, box, badge: Math.max(26, r * (badges.length > 14 ? .27 : .34)) };
+  }
+  /** A ring around the ball that opens at the back and straightens into the row. */
+  function place(ball) {
+    const { open, turn, lift, sink } = flight, size = home.r * 1.42, rise = clamp(lift * 1.25);
+    for (const b of badges) {
+      const flat = b.wide === undefined ? 0 : open, bend = Math.max(1e-4, 1 - flat);
+      const length = Math.PI * 2 * size, whole = b.wide === undefined ? length : length + (b.wide - length) * (1 - (1 - flat) ** 2.5);
+      const share = b.wide === undefined ? b.share : b.share * (b.part + (1 - b.part) * flat);
+      const angle = Math.PI * 2 * share * bend + turn, radius = whole / (Math.PI * 2 * bend);
+      const reach = .62 + .38 * rise;
+      const x = radius * Math.sin(angle) * reach, z = (radius * (Math.cos(angle) - 1) + size * bend) * reach;
+      const gap = b.lines > 1 ? (b.line - .5) * home.r * .92 : 0;
+      const depth = 1 + z / size * .24 * bend;
+      const cx = ball.x + ((b.middle ?? ball.x) - ball.x) * flat, cy = ball.y + gap + ((b.y ?? ball.y) - ball.y - gap) * flat;
+      const px = cx + x, py = cy + z * .3 * bend;
+      const base = home.badge * (b.w ? 1 + (b.w / home.badge - 1) * flat : 1) * depth * (.5 + .5 * rise);
+      // Behind the ball a crest is hidden, at its edge it slips away softly.
+      const cover = z < 0 ? clamp((Math.hypot(px - ball.x, py - ball.y) - ball.r + 4) / 14) : 1;
+      const shade = 1 - .5 * clamp(-z / size) * bend;
+      const own = b.x === undefined ? { x: 22, y: 22, w: 44 } : b;
+      b.el.style.transform = `translate(${px - own.x}px,${py - own.y}px) scale(${base / own.w})`;
+      b.el.style.opacity = clamp(lift * 3) * (cover + (1 - cover) * clamp(sink * 1.6)) * shade * (b.wide === undefined ? 1 - clamp(sink * 1.5) : 1);
+      b.el.style.zIndex = Math.round(100 + z / size * 50);
+    }
+  }
+  function open(a, g) {
+    prepare(a, g);
+    const words = next.querySelectorAll('.intro .what,.order p,.order .n,.intro .go,.cup-top .lead,.cup-top .ways,.cup-top .podium strong,.cup-top .podium a>span:not(.crest)');
+    const bars = next.querySelectorAll('.leagues,.site'), title = next.querySelector('h1');
+    flight.turn = -Math.PI * 1.5;
+    root.classList.add('flying');
+    // The next page is fetched while this one still moves.
+    const early = document.createElement('link');
+    early.rel = 'prefetch';
+    early.href = a.href;
+    document.head.append(early);
+    act = gsap.timeline({ onComplete: () => leave(a) })
+      .to(flight, { leave: 1, duration: .5, ease: 'power2.out' }, 0)
+      .to(flight, { lift: 1, duration: .85, ease: 'power3.out' }, 0)
+      .to(flight, { turn: 0, duration: 1.5, ease: 'power3.out' }, 0)
+      .fromTo(bars, { opacity: 0 }, { opacity: 1, duration: .4, ease: 'none' }, .1)
+      .to(flight, { open: 1, duration: 1, ease: 'power3.inOut' }, .62)
+      .to(flight, { sink: 1, duration: .7, ease: 'power2.inOut' }, .72)
+      .fromTo(title, { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: .6, ease: 'power2.out' }, 1.12)
+      .add(() => next.classList.remove('dim', 'open'), 1.44)
+      .fromTo(words, { opacity: 0 }, { opacity: 1, duration: .35, ease: 'none' }, 1.42);
+  }
+  /** Nothing moves any more: the same picture is shown again by the next page until that page is ready. */
+  function leave(a) {
+    let url = a.href;
+    try {
+      for (const b of badges) { b.el.removeAttribute('style'); if (b.wide === undefined) b.el.remove(); }
+      gsap.set(next.querySelectorAll('h1,.leagues,.site,.what,.order p,.n,.go,.lead,.ways,strong,.podium span'), { clearProps: 'opacity,transform,translate,rotate,scale' });
+      sessionStorage.setItem('crest-arrival', JSON.stringify({ league: a.dataset.league, time: Date.now(), scroll: next.querySelector('.leagues .wrap')?.scrollLeft ?? 0, html: next.outerHTML }));
+      url += '#boot';
+    } catch { /* Storage may be disabled. */ }
+    location.assign(url);
   }
   function reset() {
-    handoff?.remove();
-    clearTimeout(timer);
+    act?.kill();
+    next?.remove();
     intro = 3;
-    state.chosen = uniforms.chosen.value = -1;
-    gsap.killTweensOf([view, uniforms.zoom]);
-    Object.assign(view, { x: 0, y: 0, z: FAR });
-    uniforms.zoom.value = 0;
+    state.chosen = -1;
+    Object.assign(flight, calm);
     root.classList.remove('flying');
     updateScroll();
   }
@@ -473,21 +531,9 @@ function animate(root) {
       if (e.detail === 0 || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank') return;
       e.preventDefault();
       if (state.chosen >= 0) return;
-      state.chosen = uniforms.chosen.value = g;
+      state.chosen = g;
       intro = 3;
-      const c = centres[g];
-      const crests = gather(a, g);
-      root.classList.add('flying');
-      gsap.to(view, { x: c.x, y: c.y, z: .12, duration: .83, ease: 'power2.in' });
-      gsap.to(uniforms.zoom, { value: 1, duration: .76, ease: 'power2.in' });
-      timer = setTimeout(() => {
-        let url = a.href;
-        try {
-          sessionStorage.setItem('crest-arrival', JSON.stringify({ league: a.dataset.league, time: Date.now(), crests }));
-          url += '#boot';
-        } catch { /* Storage may be disabled. */ }
-        location.assign(url);
-      }, 890);
+      open(a, g);
     }, { signal });
   });
   function draw(_, delta) {
@@ -506,19 +552,31 @@ function animate(root) {
       const growth = uniforms.growth.value;
       worlds.forEach((_, i) => {
         growth[i] += ((i === hover ? 1.07 : 1) - growth[i]) * Math.min(1, dt * 8);
-        const mesh = balls[i], zoom = uniforms.zoom.value;
-        if (intro > 2.36) longitude[i] += dt * (Math.PI / 10 + (growth[i] - 1) * 2);
+        const mesh = balls[i], mine = i === state.chosen;
+        if (intro > 2.36) longitude[i] += dt * (Math.PI / 10 + (growth[i] - 1) * 2 + (mine ? 7 * flight.lift * (1 - flight.sink) : 0));
         mesh.position.copy(centres[i]);
+        let scale = uniforms.radius.value * growth[i];
+        if (mine) {
+          const { lift, sink } = flight, pixel = home.pixel;
+          mesh.position.x *= 1 - lift;
+          mesh.position.y += ((height / 2 - (home.y - home.box.top)) / pixel - mesh.position.y) * lift;
+          scale += (home.r / pixel - scale) * lift;
+          scale *= 1 - .45 * sink;
+        } else if (state.chosen >= 0) {
+          mesh.position.x += (centres[i].x - centres[state.chosen].x) * .22 * flight.leave;
+          mesh.position.y += (centres[i].y - centres[state.chosen].y) * .22 * flight.leave;
+          scale *= 1 - .18 * flight.leave;
+        }
         mesh.lookAt(viewer);
         mesh.rotateZ(.16);
         mesh.rotateY(longitude[i] + Math.min(intro - 2.36, 0) * Math.PI / 10);
         uniforms.rotations.value[i].setFromMatrix4(turned.makeRotationFromQuaternion(mesh.quaternion));
-        mesh.scale.setScalar(uniforms.radius.value * growth[i]);
+        mesh.scale.setScalar(scale);
         if (mesh.material.uniforms.printMap.value) uniforms.loaded.value[i] = clamp(uniforms.loaded.value[i] + dt * 5);
         const arrival = clamp((uniforms.at.value - .75) * 4);
         const solid = arrival * arrival * (3 - 2 * arrival) * uniforms.loaded.value[i];
-        uniforms.solid.value[i] = solid * (state.chosen === i ? 1 - zoom : 1);
-        mesh.material.uniforms.opacity.value = solid * (1 - zoom);
+        uniforms.solid.value[i] = state.chosen < 0 ? solid : 1;
+        mesh.material.uniforms.opacity.value = solid * (mine ? 1 - flight.sink : 1 - flight.leave);
         mesh.visible = mesh.material.uniforms.opacity.value > .001;
         angles[i] += dt * (.2 + (growth[i] - 1) * 6);
       });
@@ -533,9 +591,13 @@ function animate(root) {
         lists.forEach((el, i) => { el.hidden = Number(i > 0) !== index; });
       }
     }
+    if (state.chosen >= 0) {
+      const ball = balls[state.chosen], box = home.box;
+      place({ x: box.left + width / 2 + ball.position.x * home.pixel, y: box.top + height / 2 - ball.position.y * home.pixel, r: ball.scale.x * home.pixel });
+    }
     cloud.visible = !inHero || uniforms.solid.value.some(opacity => opacity < 1);
-    camera.position.set(view.x, view.y, view.z);
-    camera.lookAt(view.x, view.y, 0);
+    camera.position.set(0, 0, FAR);
+    camera.lookAt(0, 0, 0);
     orbit(inHero ? clamp((uniforms.at.value - .48) / .52) : 0);
     gl.render(scene, camera);
   }
@@ -552,12 +614,11 @@ function animate(root) {
   function stop() {
     if (over) return;
     over = true;
-    clearTimeout(timer);
-    handoff?.remove();
+    act?.kill();
+    next?.remove();
     leaving.abort();
     resized.disconnect();
     gsap.ticker.remove(draw);
-    gsap.killTweensOf([view, uniforms.zoom]);
     root.classList.remove('playing', 'formed', 'flying');
     root.classList.add('static-balls');
     hero.prepend(canvas);

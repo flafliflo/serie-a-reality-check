@@ -231,6 +231,30 @@ fn begin(film: Player) {
     }
 }
 
+/// Question, row of crests and links. The front page draws the same thing while its crests fly into place.
+pub fn intro(clubs: Vec<(&'static str, usize, usize)>, real: RwSignal<bool>, what: String, links: AnyView) -> AnyView {
+    let n = clubs.len();
+    let crests = clubs.into_iter().map(|(id, then, today)| {
+        let slot = move || {
+            let p = if real.get() { today } else { then };
+            format!("--p:{p};--col:{};--row:{};--wait:{}ms", p % 10, p / 10, today * 35)
+        };
+        view! { <li style=slot><Crest id=id/></li> }
+    }).collect_view();
+    let places = (0..n).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view();
+    view! {
+        <div class="intro dark">
+            <h1 tabindex="-1">{pick("Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?")}</h1>
+            <p class="what">{what}</p>
+            <div class="order" aria-hidden="true">
+                <p><span class:on=move || !real.get()>{pick("The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione")}</span><span class:on=real>{pick("The table today", "Die Tabelle heute", "La classifica di oggi")}</span></p>
+                <ol style=format!("--clubs:{n}")>{crests}{places}</ol>
+            </div>
+            <p class="go">{links}</p>
+        </div>
+    }.into_any()
+}
+
 /// The introduction and then the films. `clubs` are the clubs with their predicted place and the one of today, from 0;
 /// `what` says what the page is about, the children are its links.
 #[component]
@@ -243,26 +267,7 @@ pub fn Hero(clubs: Vec<(&'static str, usize, usize)>, #[prop(into)] what: String
             begin(film);
         }
     });
-    let n = clubs.len();
-    let crests = clubs.into_iter().map(|(id, then, today)| {
-        let slot = move || {
-            let p = if real.get() { today } else { then };
-            format!("--p:{p};--col:{};--row:{};--wait:{}ms", p % 10, p / 10, today * 35)
-        };
-        view! { <li style=slot><Crest id=id/></li> }
-    }).collect_view();
-    let places = (0..n).map(|p| view! { <li class="n" style=format!("--p:{p};--col:{};--row:{}", p % 10, p / 10)>{p + 1}</li> }).collect_view();
-    screen(film, view! {
-        <div class="intro dark">
-            <h1 tabindex="-1">{pick("Who is beating the prediction?", "Wer ist besser als die Prognose?", "Chi sta battendo la previsione?")}</h1>
-            <p class="what">{what}</p>
-            <div class="order" aria-hidden="true">
-                <p><span class:on=move || !real.get()>{pick("The prediction before the season", "Die Prognose vor der Saison", "La previsione prima della stagione")}</span><span class:on=real>{pick("The table today", "Die Tabelle heute", "La classifica di oggi")}</span></p>
-                <ol style=format!("--clubs:{n}")>{crests}{places}</ol>
-            </div>
-            <p class="go">{children()}</p>
-        </div>
-    }.into_any())
+    screen(film, intro(clubs, real, what, children().into_any()))
 }
 
 /// The films alone. They start when they come into view.

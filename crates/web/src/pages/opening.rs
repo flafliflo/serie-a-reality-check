@@ -7,19 +7,33 @@ use crate::parts::{Crest, LOGOS};
 use crate::router::at;
 use crate::t;
 use leptos::{html, prelude::*};
-use wasm_bindgen::{JsCast, JsValue};
+use wasm_bindgen::{JsCast, JsValue, prelude::Closure};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 /// How many points the picture is made of. One stands for `draws / POINTS` simulated seasons.
 const POINTS: u32 = 10_000;
 
 /// Loads the script and starts it. Gives back the function that takes everything away again.
-async fn start(root: web_sys::Element) -> Result<js_sys::Function, JsValue> {
+async fn start(root: web_sys::Element, next: JsValue) -> Result<js_sys::Function, JsValue> {
     let file = crate::file("", "opening").ok_or("no script")?;
     let url = web_sys::Url::new_with_base(&file, &document().base_uri()?.unwrap_or_default())?.href();
     let load = js_sys::Function::new_with_args("url", "return import(url)");
     let module = JsFuture::from(load.call1(&JsValue::NULL, &url.into())?.dyn_into::<js_sys::Promise>()?).await?;
-    js_sys::Reflect::get(&module, &"start".into())?.dyn_into::<js_sys::Function>()?.call1(&JsValue::NULL, &root)?.dyn_into()
+    js_sys::Reflect::get(&module, &"start".into())?.dyn_into::<js_sys::Function>()?.call2(&JsValue::NULL, &root, &next)?.dyn_into()
+}
+
+/// Draws the first screen of a competition into an element, so that its crests can fly there before the page changes.
+fn draw_next(into: web_sys::HtmlElement, id: String) {
+    let Some(g) = glances().iter().find(|g| g.league == id) else { return };
+    let to = |page: &str, entry: &str| at(&g.league, page, entry);
+    let view = if id == model::cup::ID {
+        super::cup::top(g.draws, g.matchday, g.titles.iter().take(3).map(|(id, chance)| (id.as_str(), String::new(), *chance)).collect(), to)
+    } else {
+        let clubs = g.clubs.iter().enumerate().map(|(then, p)| (p.id.as_str(), then, p.value as usize - 1)).collect();
+        let intro = crate::hero::intro(clubs, RwSignal::new(false), super::home::what(league(g)), super::home::links(to("season", ""), to("forecast", "")));
+        view! { <section class="hero telling">{intro}</section> }.into_any()
+    };
+    leptos::mount::mount_to(into, move || view).forget();
 }
 
 #[component]
@@ -31,7 +45,8 @@ pub fn Opening() -> impl IntoView {
         let Some(section) = root.get().filter(|_| begun != Some(true)) else { return begun == Some(true) };
         // The words are painted first.
         request_animation_frame(move || request_animation_frame(move || spawn_local(async move {
-            match start(section.into()).await {
+            let next = Closure::<dyn Fn(web_sys::HtmlElement, String)>::new(draw_next).into_js_value();
+            match start(section.into(), next).await {
                 // The reader may have left while it was loading.
                 Ok(stop) if end.try_set_value(Some(stop.clone())).is_some() => { let _ = stop.call0(&JsValue::NULL); }
                 Ok(_) => {}

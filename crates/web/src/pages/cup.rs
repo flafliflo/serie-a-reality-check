@@ -63,20 +63,28 @@ fn Road() -> impl IntoView {
     view! { <div class="road">{rows}</div> }
 }
 
-#[component]
-fn Home() -> impl IntoView {
-    let d = data();
-    let (n, k) = (num(d.draws.into(), 0), d.matchday());
-    let next = d.next();
-    let when = round(d.coming());
-    let more = d.surprise().map(|c| (c, signed(c.now.points - c.before.points, 0)));
+/// The question and the three favourites. The front page draws the same thing while its crests fly into place.
+pub fn top(draws: u32, k: usize, first: Vec<(&'static str, String, f64)>, to: impl Fn(&str, &str) -> String) -> AnyView {
+    let n = num(draws.into(), 0);
     view! {
         <section class="cup-top dark"><div class="wrap center">
             <h1 tabindex="-1">{pick("Who wins the Champions League?", "Wer gewinnt die Champions League?", "Chi vince la Champions League?")}</h1>
             <p class="lead">{t!("Played {n} times, with every result up to matchday {k}.", "{n} Mal durchgespielt, mit allen Resultaten bis zum {k}. Spieltag.", "Simulata {n} volte, con tutti i risultati fino alla {k}ª giornata.")}</p>
-            <ol class="podium">{d.by_stage(5).into_iter().take(3).map(|c| view! { <li><a href=club_url(c)><Crest id=c.id.clone()/><strong>{percent(c.now.title())}</strong><span>{name(&c.id)}</span></a></li> }).collect_view()}</ol>
+            <ol class="podium">{first.into_iter().map(|(id, url, chance)| view! { <li><a href=url><Crest id=id/><strong>{percent(chance)}</strong><span>{name(id)}</span></a></li> }).collect_view()}</ol>
             <p class="ways"><a class="pill" href=to("forecast", "")>{pick("All chances", "Alle Chancen", "Tutte le probabilità")}</a><a class="more" href=to("season", "")>{pick("See the table", "Tabelle ansehen", "Guarda la classifica")}</a></p>
         </div></section>
+    }.into_any()
+}
+
+#[component]
+fn Home() -> impl IntoView {
+    let d = data();
+    let k = d.matchday();
+    let next = d.next();
+    let when = round(d.coming());
+    let more = d.surprise().map(|c| (c, signed(c.now.points - c.before.points, 0)));
+    view! {
+        {top(d.draws, k, d.by_stage(5).into_iter().take(3).map(|c| (c.id.as_str(), club_url(c), c.now.title())).collect(), to)}
         <section class="band"><div class="wrap center">
             <h2>{pick("The likeliest road to the title.", "So geht es wohl weiter.", "La strada più probabile.")}</h2>
             <Road/>

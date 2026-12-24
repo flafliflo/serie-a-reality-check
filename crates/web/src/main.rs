@@ -201,7 +201,7 @@ fn App() -> impl IntoView {
         menu.set(false);
         // On a phone the row of competitions is wider than the screen.
         request_animation_frame(|| {
-            let here = document().query_selector(".leagues [aria-current]").ok().flatten().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok());
+            let here = document().query_selector("body>.leagues [aria-current]").ok().flatten().and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok());
             if let Some((here, row)) = here.and_then(|h| { let row = h.parent_element()?; Some((h, row)) }) {
                 row.set_scroll_left(here.offset_left() + here.offset_width() - row.client_width());
             }
