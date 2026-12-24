@@ -62,7 +62,6 @@ pub fn Opening() -> impl IntoView {
     let playing = RwSignal::new(false);
     // The competition whose simulated seasons are on show. The script moves on by itself.
     let shown = RwSignal::new(0usize);
-    let named = move || glances().get(shown.get()).map_or("", league);
     let end = StoredValue::new_local(None::<js_sys::Function>);
     Effect::new(move |begun: Option<bool>| {
         let Some(section) = root.get().filter(|_| begun != Some(true)) else { return begun == Some(true) };
@@ -110,13 +109,13 @@ pub fn Opening() -> impl IntoView {
         <super::overview::Stadium/>
         <div class="season-scenes"><div class="journey-stage">
             {tell("tell beside", view! { <h2><span class="count">{num(draws.into(), 0)}</span>{pick(" seasons played through", " Saisons durchgespielt", " stagioni simulate")}</h2> }.into_any(),
-                view! { <p>{move || if playing.get() { view! { {pick("One point stands for ", "Ein Punkt steht für ", "Un punto vale ")}<span class="each">{num((draws / POINTS).into(), 0)}</span>{move || { let name = named(); t!(" simulated seasons of the {name}. It lies with the club that wins them.", " simulierte Saisons der {name}. Er liegt bei dem Klub, der sie gewinnt.", " stagioni simulate di {name}. Si trova dalla squadra che le vince.") }} }.into_any() } else {
+                view! { <p>{move || if playing.get() { view! { {pick("One point stands for ", "Ein Punkt steht für ", "Un punto vale ")}<span class="each">{num((draws / POINTS).into(), 0)}</span>{pick(" simulated seasons. It lies with the club that wins them.", " simulierte Saisons. Er liegt bei dem Klub, der sie gewinnt.", " stagioni simulate. Si trova dalla squadra che le vince.")} }.into_any() } else {
                     pick("How often each club wins the simulated season.", "So oft gewinnt jeder Klub die simulierte Saison.", "Quante volte ogni squadra vince la stagione simulata.").into_any()
                 }}</p>
                 <div class="which" role="group" aria-label=pick("Competition", "Wettbewerb", "Competizione")>{glances().iter().enumerate().map(|(i, g)| view! {
                     <button type="button" aria-pressed=move || (shown.get() == i).to_string()>{league(g)}</button>
                 }).collect_view()}</div> }.into_any())}
-            <div class="odds">{glances().iter().map(|g| {
+            <div class="title-odds">{glances().iter().map(|g| {
                 let (best, others) = g.titles.split_at(g.titles.len().min(FAVOURITES));
                 let rest: f64 = others.iter().map(|t| t.1).sum();
                 view! {
@@ -161,7 +160,7 @@ mod tests {
             assert!(exports.contains(&format!(" as {name}")) || exports.contains(&format!("{name},")) || exports.contains(&format!("{name}}}")), "{name}");
         }
         let page = include_str!("opening.rs").split("#[cfg(test)]").next().unwrap();
-        for class in ["journey-stage", "tell", "champions", "expected", "actual", "worlds", "world-stage", "season-scenes", "each", "orb", "odds", "which"] {
+        for class in ["journey-stage", "tell", "champions", "expected", "actual", "worlds", "world-stage", "season-scenes", "each", "orb", "title-odds", "which"] {
             assert!(script.contains(&format!(".{class}")) && page.contains(class), "{class}");
         }
     }

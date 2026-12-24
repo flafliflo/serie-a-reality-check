@@ -234,7 +234,7 @@ function animate(root, drawNext) {
   const hero = $('.world-stage'), stage = $('.journey-stage'), scenes = $('.season-scenes'), canvas = $('canvas');
   const tells = $$('.journey-stage .tell'), actual = $$('.actual li'), worlds = $$('.worlds a');
   if (!worlds.length || !$('.champions li') || actual.length < 2) return;
-  const lists = [$('.odds'), $('.expected'), $('.actual')], tabs = $$('.which button');
+  const lists = [$('.title-odds'), $('.expected'), $('.actual')], tabs = $$('.which button');
   // The title chances of every league. All columns share one scale, so a point is worth the same everywhere.
   const odds = $$('.champions').map(list => {
     const items = [...list.children], raw = items.map(li => +li.dataset.chance), sum = raw.reduce((a, b) => a + b, 0);
@@ -334,7 +334,7 @@ function animate(root, drawNext) {
     bar.needsUpdate = inkBar.needsUpdate = true;
   }
   const FLOOR = -1.75;
-  const pitch = n => Math.min(1.1, half * (wide ? 1.22 : 1.86) / n);
+  const pitch = n => Math.min(1.1, half * (wide ? 1.22 : 1.86) / Math.max(5, n));
   const column = (n, i) => (wide ? half * .33 : 0) + (i - (n - 1) / 2) * pitch(n);
 
   /** Tells the page which league is on show. */

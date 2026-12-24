@@ -313,7 +313,7 @@ html:has(#crest-stage){overflow-y:scroll}
 .journey:not(.playing) .journey-stage .tell{align-self:end}
 .expected{display:none}
 .count{font-variant-numeric:tabular-nums}
-.odds h3{margin-top:44px;font-size:21px}.odds .champions{margin-top:20px}
+.title-odds h3{margin-top:44px;font-size:21px}.title-odds .champions{margin-top:20px}
 .champions i{display:grid;place-items:center;font-style:normal;font-size:15px;font-weight:600;color:#a1a1a6}
 .which{display:none}
 .playing .which{display:flex;flex-wrap:wrap;gap:0 20px}
@@ -335,8 +335,8 @@ html:has(#crest-stage){overflow-y:scroll}
 .playing .journey-stage{position:sticky;top:0;width:100%;height:100svh;padding:0;display:block;overflow:clip;text-align:left}
 .playing .beside{position:absolute;z-index:2;top:50%;left:5%;transform:translateY(-50%);width:28%;margin:0;justify-items:start}
 .playing .beside h2{font-size:clamp(24px,3.5vw,52px)}
-.playing :is(.odds,.champions,.expected,.actual){display:block;position:absolute;z-index:2;inset:0;margin:0;pointer-events:none}
-.playing .odds h3{display:none}.playing .champions{animation:appear .5s .7s both}
+.playing :is(.title-odds,.champions,.expected,.actual){display:block;position:absolute;z-index:2;inset:0;margin:0;pointer-events:none}
+.playing .title-odds h3{display:none}.playing .champions{animation:appear .5s .7s both}
 .playing .champions li{position:absolute;top:0;left:0;margin-left:-46px;text-align:center}
 .playing :is(.expected,.actual){inset:0 auto auto 0;width:0;height:0;columns:auto}
 .playing :is(.expected,.actual) li{position:absolute;top:calc(var(--n)*var(--step));translate:0 -50%;gap:5px;padding:0;font-size:clamp(10px,calc(var(--step)*.42),15px)}
@@ -352,7 +352,7 @@ html:has(#crest-stage){overflow-y:scroll}
   .playing .beside h2{font-size:clamp(23px,5.6vw,34px)}
   .playing .which{width:100%;flex-wrap:nowrap;justify-content:space-between;gap:6px}
   .which button{font-size:clamp(10.5px,3.1vw,14px)}
-  .playing .champions li{width:58px;margin-left:-29px;font-size:10px}
+  .playing .champions li{width:min(58px,15.4vw);margin-left:max(-29px,-7.7vw);font-size:clamp(9px,2.6vw,10px)}
   .playing .champions .crest{width:25px;height:25px}
   .playing .champions b{font-size:14px}
   .actual{columns:1}
