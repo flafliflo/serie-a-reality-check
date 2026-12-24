@@ -173,7 +173,7 @@ still use the old `#/` addresses, and all of them the path of Edge on Windows. `
 4. Over the edge of the roof into the bowl: stands full of people, scarves and flags in club colours, floodlight haze.
 5. The camera settles behind the halfway line; the official video starts in the same frame.
 
-**Sound:** off at first, a small button for stadium noise from a free recording.
+**Sound:** none. The user decided against it on 24 December 2026.
 
 **What each ground is made of**
 - Roof and surroundings: laser data and aerial photograph where open (checked: North Rhine-Westphalia, Bavaria photograph). England has open laser data; the service refused our test for now. Italy differs by region; for San Siro nothing free was found yet.
@@ -194,7 +194,7 @@ still use the old `#/` addresses, and all of them the path of Edge on Windows. `
 2. **Life.** Fans jump, scarves and flags wave, floodlights glare; no stiff rows, no toy figures.
 3. **Camera.** One unbroken move, never through a roof or lamp; every tenth picture of the dive is checked.
 4. **Surroundings.** Real streets, houses, trees and street lamps up to the horizon, no visible edge of the map.
-5. **Sound.** Stadium noise that swells on the way in, from a free recording, off until tapped.
+5. **Sound.** Dropped: the films stay silent (decided 24 December 2026).
 6. **Handover.** The last picture stays until the official video plays, so there is no black gap.
 7. **Second look.** The finished film is watched in full on a phone and a computer; anything below 9 goes back.
 
