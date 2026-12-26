@@ -191,6 +191,7 @@ pub fn GoalClip(
     #[prop(optional_no_strip)]
     hint: Option<String>,
 ) -> impl IntoView {
+    // Each run needs a frame of its own: one with the same address would stay as it is.
     let run = RwSignal::new(0);
     let src = move || format!("https://www.youtube-nocookie.com/embed/{video}?autoplay=1&playsinline=1&rel=0{}&hl={}", part(clip), crate::i18n::code(crate::i18n::lang()));
     let next = match game {
@@ -199,7 +200,7 @@ pub fn GoalClip(
     };
     view! {
         <div class="goal-clip">
-            <div class="goal-screen dark">{move || { run.track(); view! { <iframe src=src() title=title.clone() allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe> } }}</div>
+            <div class="goal-screen dark"><For each=move || [run.get()] key=|n| *n let(_n)><iframe src=src title=title.clone() allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></For></div>
             <p><button type="button" class="link" on:click=move |_| run.update(|n| *n += 1)>{pick("Watch again", "Nochmals ansehen", "Rivedi")}</button>{next}</p>
             {hint.map(|text| view! { <p class="fine">{text}</p> })}
             <p class="fine">{notice()}</p>
