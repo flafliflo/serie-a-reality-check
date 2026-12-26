@@ -246,7 +246,7 @@ fn figures(feed: &Feed, list: &Value, id: &str) -> Figures {
 }
 
 /// Seconds since 1970 of a UTC time stamp.
-fn seconds(text: &str) -> Option<u64> {
+pub(crate) fn seconds(text: &str) -> Option<u64> {
     let part = |a: usize, b: usize| text.get(a..b)?.parse::<i64>().ok();
     let (y, m, d) = (part(0, 4)?, part(5, 7)?, part(8, 10)?);
     let y = y - i64::from(m <= 2);

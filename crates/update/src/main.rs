@@ -3,6 +3,7 @@
 //!   cargo run --release -p update -- bundesliga   only one, by its id
 //!   cargo run --release -p update -- --offline    saved sample in .cache/raw
 //!   cargo run --release -p update -- check        names games whose result should be there by now
+//!   cargo run --release -p update -- next         seconds until the next result check, or none
 //!   cargo run --release -p update -- calls        what the model said before every played game, where it is missing
 //!   cargo run --release -p update -- backtest     repeats the tuning and the accuracy checks
 //!   cargo run --release -p update -- forecast     the forecast again from the saved data
@@ -336,11 +337,45 @@ fn overdue(season: &Value, now: u64) -> Vec<String> {
     season["matches"].as_array().into_iter().flatten().filter(late).map(|m| format!("{} {}-{}", text(m, "date"), text(m, "home"), text(m, "away"))).collect()
 }
 
+fn next_look(seasons: &[Value], now: u64) -> Option<u64> {
+    let wait = |game: &Value| {
+        if game.get("homeGoals") != Some(&Value::Null) { return None }
+        if let Some(kickoff) = game["kickoff"].as_str() {
+            let start = live::seconds(kickoff)?;
+            if now >= start + 8 * 3600 { return None }
+            let first = start + 125 * 60;
+            return Some(if now > first { 30 * 60 } else { (first - now).max(300) });
+        }
+        // Without a kickoff, try several times on match day and once after midnight.
+        let date = game["date"].as_str()?;
+        let day = live::seconds(&format!("{date}T00:00:00Z"))?;
+        [(14, 30), (16, 30), (18, 45), (20, 15), (22, 15), (23, 15), (24, 15)]
+            .into_iter().filter_map(|(h, m)| (day + h * 3600 + m * 60).checked_sub(now))
+            .find(|&delay| delay >= 300)
+    };
+    seasons.iter().filter_map(|s| s["matches"].as_array()).flatten()
+        .filter_map(wait).min().filter(|&delay| delay <= 86_400)
+}
+
+fn season_value(id: &str) -> Result<Value> {
+    let path = format!("data/{id}/season.json");
+    parse_json(&fs::read(&path).map_err(|e| format!("{path}: {e}"))?, &path)
+}
+
+fn next() -> Result<()> {
+    let seasons = LEAGUES.into_iter().map(|r| r.id).chain([model::cup::ID])
+        .map(season_value).collect::<Result<Vec<_>>>()?;
+    match next_look(&seasons, now()) {
+        Some(delay) => println!("{delay}"),
+        None => println!("none"),
+    }
+    Ok(())
+}
+
 /// One line per competition with missing results, for the report of the workflow.
 fn check() -> Result<()> {
     for (id, name) in LEAGUES.into_iter().map(|r| (r.id, r.name)).chain([(model::cup::ID, model::cup::NAME)]) {
-        let path = format!("data/{id}/season.json");
-        let late = overdue(&parse_json(&fs::read(&path).map_err(|e| format!("{path}: {e}"))?, "season")?, now());
+        let late = overdue(&season_value(id)?, now());
         if !late.is_empty() {
             println!("- {name}: {} without a result ({})", late.len(), late.iter().take(5).cloned().collect::<Vec<_>>().join(", "));
         }
@@ -375,6 +410,7 @@ fn main() -> Result<()> {
         Some("research") => research::run(Path::new(second.ok_or("usage: update research FOLDER")?)),
         Some("backtest") => each(second, tune),
         Some("check") => check(),
+        Some("next") => next(),
         Some("calls") => each(second, review),
         Some("forecast") => each(second, recalculate),
         Some("notable") => each(second, replay_notable),
@@ -387,6 +423,50 @@ fn main() -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::{live::seconds, next_look};
+    use serde_json::json;
+
+    #[test]
+    fn looks_after_kickoff_then_retries_for_late_results() {
+        let kickoff = "2026-12-26T20:00:00Z";
+        let start = seconds(kickoff).unwrap();
+        let seasons = [json!({"matches": [{"kickoff": kickoff, "homeGoals": null}]})];
+        let first = start + 125 * 60;
+        assert_eq!(next_look(&seasons, first - 86_401), None);
+        assert_eq!(next_look(&seasons, first - 86_400), Some(86_400));
+        assert_eq!(next_look(&seasons, start), Some(125 * 60));
+        assert_eq!(next_look(&seasons, first - 1), Some(300));
+        assert_eq!(next_look(&seasons, first), Some(300));
+        assert_eq!(next_look(&seasons, first + 1), Some(1800));
+        assert_eq!(next_look(&seasons, start + 8 * 3600 - 1), Some(1800));
+        assert_eq!(next_look(&seasons, start + 8 * 3600), None);
+    }
+
+    #[test]
+    fn looks_at_match_day_slots_and_after_midnight() {
+        let day = seconds("2026-12-26T00:00:00Z").unwrap();
+        let seasons = [json!({"matches": [{"date": "2026-12-26", "homeGoals": null}]})];
+        let mut previous = day;
+        for (h, m) in [(14, 30), (16, 30), (18, 45), (20, 15), (22, 15), (23, 15), (24, 15)] {
+            let slot = day + h * 3600 + m * 60;
+            assert_eq!(next_look(&seasons, previous), Some(slot - previous));
+            assert_eq!(next_look(&seasons, slot - 300), Some(300));
+            previous = slot - 299;
+        }
+        assert_eq!(next_look(&seasons, previous), None);
+        assert_eq!(next_look(&seasons, day + 25 * 3600), None);
+    }
+
+    #[test]
+    fn earliest_unplayed_game_across_seasons_wins() {
+        let seasons = [
+            json!({"matches": [{"date": "2026-12-26", "homeGoals": 0},
+                               {"date": "2026-12-27", "homeGoals": null}]}),
+            json!({"matches": [{"kickoff": "2026-12-26T14:00:00Z", "homeGoals": null}]}),
+        ];
+        assert_eq!(next_look(&seasons, seconds("2026-12-26T14:00:00Z").unwrap()), Some(125 * 60));
+    }
+
     #[test]
     fn time_stamps() {
         assert_eq!(super::iso(0), "1970-01-01T00:00:00+00:00");

@@ -1,0 +1,44 @@
+name: Wait for the next result
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+# A newer site run may already have found the result.
+concurrency:
+  group: next
+  cancel-in-progress: true
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Install OpenSSL headers if missing
+        run: |
+          if ! pkg-config --exists openssl; then
+            sudo apt-get update
+            sudo apt-get install -y libssl-dev pkg-config
+          fi
+      - run: cargo build --release -p update
+      - name: Wait and start the update
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          wait=$(target/release/update next)
+          if [[ "$wait" == none ]]; then exit 0; fi
+          if ! [[ "$wait" =~ ^[0-9]+$ ]]; then echo "Invalid wait" >&2; exit 1; fi
+          # Leave enough time to start the next run before this job times out.
+          sleep "$((10#$wait < 18000 ? 10#$wait : 18000))"
+          gh workflow run site.yml --ref main -f quiet=true
